@@ -28,6 +28,8 @@ class IndikatorPenilaianResource extends JsonResource
             'sasaran_penilaian_id' => $this->sasaran_penilaian_id,
             'kode_indikator' => $this->kode_indikator,
             'indikator' => $this->indikator,
+            'target' => $this->target,
+            'satuan' => $this->satuan,
             'jenis' => $this->jenis,
             'urutan' => $this->urutan,
             'keterangan' => $this->keterangan,

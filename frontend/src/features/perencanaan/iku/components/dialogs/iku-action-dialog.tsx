@@ -50,6 +50,8 @@ const ikuFormSchema = z.object({
     .string()
     .min(5, 'Pernyataan indikator minimal 5 karakter.')
     .max(1000, 'Pernyataan indikator maksimal 1000 karakter.'),
+  target: z.string().max(100, 'Target maksimal 100 karakter.').optional(),
+  satuan: z.string().max(100, 'Satuan maksimal 100 karakter.').optional(),
   urutan: z.number().int().min(1, 'Urutan minimal 1').optional(),
   keterangan: z.string().max(2000).optional(),
 })
@@ -92,6 +94,8 @@ export function IkuActionDialog({
       jenis: 'IKU',
       kode_indikator: 'IKU-01',
       indikator: '',
+      target: '',
+      satuan: '',
       urutan: 1,
       keterangan: '',
     },
@@ -115,6 +119,8 @@ export function IkuActionDialog({
           jenis: currentRow.jenis,
           kode_indikator: currentRow.kode_indikator || '',
           indikator: currentRow.indikator,
+          target: currentRow.target || '',
+          satuan: currentRow.satuan || '',
           urutan: currentRow.urutan,
           keterangan: currentRow.keterangan || '',
         })
@@ -125,6 +131,8 @@ export function IkuActionDialog({
           jenis: 'IKU',
           kode_indikator: 'IKU-01',
           indikator: '',
+          target: '',
+          satuan: '',
           urutan: 1,
           keterangan: '',
         })
@@ -141,6 +149,8 @@ export function IkuActionDialog({
         jenis: values.jenis,
         kode_indikator: values.kode_indikator?.trim() || undefined,
         indikator: values.indikator.trim(),
+        target: values.target?.trim() || null,
+        satuan: values.satuan?.trim() || null,
         urutan: values.urutan,
         keterangan: values.keterangan?.trim() || undefined,
       }
@@ -395,6 +405,48 @@ export function IkuActionDialog({
                   </FormItem>
                 )}
               />
+
+              <div className='grid grid-cols-1 sm:grid-cols-2 gap-4'>
+                <FormField
+                  control={form.control}
+                  name='target'
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel className='text-xs font-semibold'>
+                        Target
+                      </FormLabel>
+                      <FormControl>
+                        <Input
+                          placeholder='Contoh: 85 atau 100'
+                          disabled={isSubmitting}
+                          {...field}
+                        />
+                      </FormControl>
+                      <FormMessage className='text-xs' />
+                    </FormItem>
+                  )}
+                />
+
+                <FormField
+                  control={form.control}
+                  name='satuan'
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel className='text-xs font-semibold'>
+                        Satuan
+                      </FormLabel>
+                      <FormControl>
+                        <Input
+                          placeholder='Contoh: %, Poin, Nilai, Dokumen'
+                          disabled={isSubmitting}
+                          {...field}
+                        />
+                      </FormControl>
+                      <FormMessage className='text-xs' />
+                    </FormItem>
+                  )}
+                />
+              </div>
 
               <FormField
                 control={form.control}

@@ -33,6 +33,8 @@ class IndikatorPenilaian extends Model
         'sasaran_penilaian_id',
         'kode_indikator',
         'indikator',
+        'target',
+        'satuan',
         'jenis',
         'urutan',
         'keterangan',

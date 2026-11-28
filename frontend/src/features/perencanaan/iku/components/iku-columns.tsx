@@ -255,6 +255,36 @@ export const ikuColumns: ColumnDef<IndikatorPenilaianItem>[] = [
     },
   },
   {
+    id: 'target_satuan',
+    header: 'Target & Satuan',
+    meta: {
+      className: 'w-44 min-w-[150px]',
+    },
+    cell: ({ row }) => {
+      const item = row.original
+      return (
+        <div className='space-y-1 py-1 text-xs'>
+          <div className='flex items-center gap-1.5'>
+            <span className='text-[10px] font-semibold text-muted-foreground uppercase w-12 shrink-0'>
+              Target:
+            </span>
+            <span className='font-semibold text-foreground'>
+              {item.target || '-'}
+            </span>
+          </div>
+          <div className='flex items-center gap-1.5'>
+            <span className='text-[10px] font-semibold text-muted-foreground uppercase w-12 shrink-0'>
+              Satuan:
+            </span>
+            <span className='font-medium text-foreground'>
+              {item.satuan || '-'}
+            </span>
+          </div>
+        </div>
+      )
+    },
+  },
+  {
     id: 'actions',
     header: () => <div className='text-right'>Aksi</div>,
     meta: {

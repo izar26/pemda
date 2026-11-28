@@ -29,6 +29,7 @@ import {
   FormLabel,
   FormMessage,
 } from '@/components/ui/form'
+import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
 
 export const indikatorFormSchema = z.object({
@@ -38,6 +39,8 @@ export const indikatorFormSchema = z.object({
     .string()
     .min(5, 'Pernyataan indikator minimal 5 karakter.')
     .max(1000, 'Pernyataan indikator maksimal 1000 karakter.'),
+  target: z.string().max(100, 'Target maksimal 100 karakter.').optional(),
+  satuan: z.string().max(100, 'Satuan maksimal 100 karakter.').optional(),
 })
 
 export type IndikatorFormValues = z.infer<typeof indikatorFormSchema>
@@ -66,6 +69,8 @@ export function IndikatorActionDialog({
       sasaran_penilaian_id: '',
       jenis: 'IKU',
       indikator: '',
+      target: '',
+      satuan: '',
     },
   })
 
@@ -79,12 +84,16 @@ export function IndikatorActionDialog({
         sasaran_penilaian_id: currentIndikator.sasaran_penilaian_id,
         jenis: currentIndikator.jenis,
         indikator: currentIndikator.indikator,
+        target: currentIndikator.target || '',
+        satuan: currentIndikator.satuan || '',
       })
     } else if (parentSasaran) {
       form.reset({
         sasaran_penilaian_id: parentSasaran.id,
         jenis: 'IKU',
         indikator: '',
+        target: '',
+        satuan: '',
       })
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -100,6 +109,8 @@ export function IndikatorActionDialog({
         opd_id: parentSasaran?.opd_id || currentIndikator?.opd_id,
         jenis: values.jenis,
         indikator: values.indikator.trim(),
+        target: values.target?.trim() || null,
+        satuan: values.satuan?.trim() || null,
       }
 
       if (isEdit && currentIndikator) {
@@ -256,6 +267,50 @@ export function IndikatorActionDialog({
                   </FormItem>
                 )}
               />
+
+              <div className='grid grid-cols-1 sm:grid-cols-2 gap-3'>
+                <FormField
+                  control={form.control}
+                  name='target'
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel className='text-xs font-semibold'>
+                        Target
+                      </FormLabel>
+                      <FormControl>
+                        <Input
+                          placeholder='Contoh: 85 atau 100'
+                          className='h-9 text-xs'
+                          disabled={isSubmitting}
+                          {...field}
+                        />
+                      </FormControl>
+                      <FormMessage className='text-xs' />
+                    </FormItem>
+                  )}
+                />
+
+                <FormField
+                  control={form.control}
+                  name='satuan'
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel className='text-xs font-semibold'>
+                        Satuan
+                      </FormLabel>
+                      <FormControl>
+                        <Input
+                          placeholder='Contoh: %, Poin, Nilai, Dokumen'
+                          className='h-9 text-xs'
+                          disabled={isSubmitting}
+                          {...field}
+                        />
+                      </FormControl>
+                      <FormMessage className='text-xs' />
+                    </FormItem>
+                  )}
+                />
+              </div>
             </form>
           </Form>
         </div>

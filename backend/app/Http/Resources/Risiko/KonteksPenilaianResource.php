@@ -82,6 +82,8 @@ class KonteksPenilaianResource extends JsonResource
                         'sasaran_penilaian_id' => $indikator->sasaran_penilaian_id,
                         'kode_indikator' => $indikator->kode_indikator,
                         'indikator' => $indikator->indikator,
+                        'target' => $indikator->target,
+                        'satuan' => $indikator->satuan,
                         'jenis' => $indikator->jenis,
                         'urutan' => $indikator->pivot?->urutan ?? $indikator->urutan,
                     ];

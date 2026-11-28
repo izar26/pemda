@@ -126,6 +126,8 @@ class IndikatorPenilaianTest extends TestCase
                         'id',
                         'kode_indikator',
                         'indikator',
+                        'target',
+                        'satuan',
                         'jenis',
                         'urutan',
                         'opd' => ['id', 'nama', 'kode'],
@@ -535,5 +537,104 @@ class IndikatorPenilaianTest extends TestCase
             'ids' => [$ind2->id, $ind1->id],
         ]);
         $res->assertStatus(403);
+    }
+
+    public function test_bapperida_can_store_update_copy_and_export_target_and_satuan(): void
+    {
+        $bapperida = User::factory()->create([
+            'email' => 'bapperida_test@pemda.go.id',
+            'status' => 'active',
+        ]);
+        $bapperida->assignRole('Bapperida');
+
+        $createRes = $this->actingAs($bapperida)->postJson('/api/perencanaan/iku', [
+            'sasaran_penilaian_id' => $this->sasaranPupr->id,
+            'indikator' => 'Indeks Keterbukaan Informasi Publik',
+            'target' => '90',
+            'satuan' => 'Poin',
+            'jenis' => 'IKU',
+        ]);
+
+        $createRes->assertStatus(201)
+            ->assertJsonPath('data.target', '90')
+            ->assertJsonPath('data.satuan', 'Poin');
+
+        $id = $createRes->json('data.id');
+        $this->assertDatabaseHas('indikator_penilaians', [
+            'id' => $id,
+            'target' => '90',
+            'satuan' => 'Poin',
+        ]);
+
+        // Validation error when exceeding 100 characters
+        $this->actingAs($bapperida)->putJson("/api/perencanaan/iku/{$id}", [
+            'target' => str_repeat('9', 101),
+        ])->assertStatus(422)->assertJsonValidationErrors(['target']);
+
+        // Update target & satuan
+        $updateRes = $this->actingAs($bapperida)->putJson("/api/perencanaan/iku/{$id}", [
+            'target' => '95.5',
+            'satuan' => 'Nilai',
+        ]);
+        $updateRes->assertStatus(200)
+            ->assertJsonPath('data.target', '95.5')
+            ->assertJsonPath('data.satuan', 'Nilai');
+
+        // Clearing target & satuan is persisted cleanly as null
+        $clearRes = $this->actingAs($bapperida)->putJson("/api/perencanaan/iku/{$id}", [
+            'target' => null,
+            'satuan' => null,
+        ]);
+        $clearRes->assertStatus(200)
+            ->assertJsonPath('data.target', null)
+            ->assertJsonPath('data.satuan', null);
+
+        // Copy from past period preserves target and satuan
+        $pastTujuan = TujuanPenilaian::create([
+            'periode_penilaian_id' => $this->pastPeriode->id,
+            'opd_id' => $this->puprOpd->id,
+            'kode_tujuan' => 'TUJ-01',
+            'tujuan' => $this->tujuanPupr->tujuan,
+            'urutan' => 1,
+            'created_by' => $bapperida->id,
+        ]);
+        $pastSasaran = SasaranPenilaian::create([
+            'periode_penilaian_id' => $this->pastPeriode->id,
+            'tujuan_penilaian_id' => $pastTujuan->id,
+            'opd_id' => $this->puprOpd->id,
+            'kode_sasaran' => 'SAS-01',
+            'sasaran' => $this->sasaranPupr->sasaran,
+            'urutan' => 1,
+            'created_by' => $bapperida->id,
+        ]);
+        IndikatorPenilaian::create([
+            'periode_penilaian_id' => $this->pastPeriode->id,
+            'tujuan_penilaian_id' => $pastTujuan->id,
+            'sasaran_penilaian_id' => $pastSasaran->id,
+            'opd_id' => $this->puprOpd->id,
+            'kode_indikator' => 'IKU-99',
+            'indikator' => 'Indikator Pemerintah Digital',
+            'target' => '4.2',
+            'satuan' => 'Indeks',
+            'jenis' => 'IKU',
+            'urutan' => 1,
+            'created_by' => $bapperida->id,
+        ]);
+
+        $this->actingAs($bapperida)->postJson('/api/perencanaan/iku/copy', [
+            'source_periode_id' => $this->pastPeriode->id,
+            'opd_id' => $this->puprOpd->id,
+        ])->assertStatus(200);
+
+        $this->assertDatabaseHas('indikator_penilaians', [
+            'periode_penilaian_id' => $this->activePeriode->id,
+            'indikator' => 'Indikator Pemerintah Digital',
+            'target' => '4.2',
+            'satuan' => 'Indeks',
+        ]);
+
+        // Export Tujuan and IKU Excel endpoints succeed
+        $this->actingAs($bapperida)->get('/api/perencanaan/tujuan/export')->assertStatus(200);
+        $this->actingAs($bapperida)->get('/api/perencanaan/iku/export')->assertStatus(200);
     }
 }

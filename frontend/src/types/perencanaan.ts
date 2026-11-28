@@ -322,6 +322,8 @@ export interface IndikatorFormData {
   tujuan_penilaian_id?: string
   sasaran_penilaian_id: string
   kode_indikator?: string
+  target?: string | null
+  satuan?: string | null
   indikator: string
   jenis: IndikatorJenis
   urutan?: number

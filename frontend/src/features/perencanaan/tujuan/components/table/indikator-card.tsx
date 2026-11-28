@@ -172,6 +172,26 @@ export function IndikatorCard({
         </p>
       </div>
 
+      {/* Target & Satuan */}
+      <div className='flex flex-wrap items-center gap-1.5 shrink-0'>
+        <div className='inline-flex items-center overflow-hidden rounded border border-border/80 bg-muted/20 text-[11px]'>
+          <span className='bg-muted/70 px-2 py-0.5 font-semibold text-muted-foreground border-r border-border/80'>
+            Target
+          </span>
+          <span className='px-2.5 py-0.5 font-semibold text-foreground min-w-[44px] text-center'>
+            {indikator.target || '-'}
+          </span>
+        </div>
+        <div className='inline-flex items-center overflow-hidden rounded border border-border/80 bg-muted/20 text-[11px]'>
+          <span className='bg-muted/70 px-2 py-0.5 font-semibold text-muted-foreground border-r border-border/80'>
+            Satuan
+          </span>
+          <span className='px-2.5 py-0.5 font-medium text-foreground min-w-[48px] text-center'>
+            {indikator.satuan || '-'}
+          </span>
+        </div>
+      </div>
+
       {/* Level 3 Actions */}
       <div className='flex items-center gap-0.5 shrink-0'>
         {canEdit && (
