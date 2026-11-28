@@ -30,7 +30,6 @@ class SaveRootCauseAnalysisRequest extends FormRequest
         }
 
         $canEdit = $user->can('rca.edit')
-            || $user->can('identifikasi_risiko_pemda.edit')
             || $user->can('identifikasi_risiko_opd.edit')
             || $user->can('identifikasi_risiko_opd_operasional.edit');
 
@@ -42,8 +41,7 @@ class SaveRootCauseAnalysisRequest extends FormRequest
         if ($rca instanceof RootCauseAnalysis && $user->hasRole('OPD') && ! $user->hasRole(['Superadmin', 'Admin Office'])) {
             $item = match ($rca->source_type) {
                 '3c' => $rca->itemOperasional,
-                '3b' => $rca->itemOpd,
-                default => ($rca->itemPemda ?? $rca->item),
+                default => $rca->itemOpd,
             };
             $dokumen = $item?->dokumen;
             if ($dokumen && (string) $user->opd_id !== (string) $dokumen->opd_id) {

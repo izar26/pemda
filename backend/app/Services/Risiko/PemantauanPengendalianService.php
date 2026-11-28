@@ -34,6 +34,7 @@ class PemantauanPengendalianService
                 ->join($documents.' as d', 'd.id', '=', 'i.'.$documentKey)
                 ->join('analisis_risikos as a', 'a.'.$analysisKey, '=', 'i.id')
                 ->leftJoin('tindak_pengendalian_risikos as t', 't.analisis_risiko_id', '=', 'a.id')
+                ->join('komunikasi_pengendalian_risikos as k', 'k.analisis_risiko_id', '=', 'a.id')
                 ->leftJoin('pemantauan_pengendalian_risikos as p', 'p.analisis_risiko_id', '=', 'a.id')
                 ->where('d.opd_id', $opdId)->where('d.periode_penilaian_id', $periodeId)
                 ->whereRaw(AnalisisRisikoService::COMPLETE_SQL)
@@ -46,13 +47,18 @@ class PemantauanPengendalianService
                     'i.uraian_dampak',
                     'i.urutan',
                     'a.id as analysis_id',
+                    'a.is_prioritas_manual',
                     'a.rencana_tindak',
                     't.target_waktu',
+                    'k.id as komunikasi_id',
+                    'k.media_komunikasi',
+                    'k.rencana_waktu as komunikasi_rencana_waktu',
+                    'k.realisasi_waktu as komunikasi_realisasi_waktu',
                     'p.id as pemantauan_id',
                     'p.bentuk_pemantauan',
                     'p.penanggung_jawab_pemantauan',
                     'p.rencana_waktu_pemantauan',
-                    'p.realisasi_waktu_pemantauan',
+                    DB::raw('COALESCE(p.realisasi_waktu_pemantauan, k.realisasi_waktu) as realisasi_waktu_pemantauan'),
                     'p.keterangan'
                 )
                 ->selectRaw('? as source', [$source])
@@ -61,7 +67,7 @@ class PemantauanPengendalianService
         }
 
         return DB::query()->fromSub($queries[0]->unionAll($queries[1]), 'risiko_prioritas')
-            ->where('skala_residual', '>', 9);
+            ->where(fn (Builder $q) => $q->where('skala_residual', '>', 9)->orWhere('is_prioritas_manual', true));
     }
 
     public function list(string $opdId, string $periodeId, User $user, array $filters = []): array
@@ -125,13 +131,19 @@ class PemantauanPengendalianService
                 throw ValidationException::withMessages(['risiko' => 'Risiko ini tidak termasuk risiko prioritas.']);
             }
 
+            $realisasiWaktuPemantauan = array_key_exists('realisasi_waktu_pemantauan', $data)
+                && $data['realisasi_waktu_pemantauan'] !== null
+                && trim((string) $data['realisasi_waktu_pemantauan']) !== ''
+                ? $data['realisasi_waktu_pemantauan']
+                : ($risk->komunikasi_realisasi_waktu ?? null);
+
             PemantauanPengendalianRisiko::updateOrCreate(
                 ['analisis_risiko_id' => $risk->analysis_id],
                 [
                     'bentuk_pemantauan' => $data['bentuk_pemantauan'] ?? null,
                     'penanggung_jawab_pemantauan' => $data['penanggung_jawab_pemantauan'] ?? null,
                     'rencana_waktu_pemantauan' => $data['rencana_waktu_pemantauan'] ?? null,
-                    'realisasi_waktu_pemantauan' => $data['realisasi_waktu_pemantauan'] ?? null,
+                    'realisasi_waktu_pemantauan' => $realisasiWaktuPemantauan,
                     'keterangan' => $data['keterangan'] ?? null,
                 ]
             );

@@ -8,7 +8,7 @@ import { Textarea } from '@/components/ui/textarea'
 import { RiskContextCard } from '../../shared/modal/risk-context-card'
 import type { AnalisisData, AnalisisRow } from '../api'
 
-const empty: AnalisisData = { kriteria_kemungkinan: null, inheren_kemungkinan: null, kriteria_dampak: null, inheren_dampak: null, pengendalian_ada: null, pengendalian_uraian: null, sub_unsur_spip_id: null, pengendalian_memadai: null, residual_kemungkinan: null, residual_dampak: null, residual_kriteria_kemungkinan: null, residual_kriteria_dampak: null, rencana_tindak: null }
+const empty: AnalisisData = { kriteria_kemungkinan: null, inheren_kemungkinan: null, kriteria_dampak: null, inheren_dampak: null, pengendalian_ada: null, pengendalian_uraian: null, sub_unsur_spip_id: null, pengendalian_memadai: null, residual_kemungkinan: null, residual_dampak: null, residual_kriteria_kemungkinan: null, residual_kriteria_dampak: null, rencana_tindak: null, is_prioritas_manual: false }
 const kemungkinan = ['Persentase Probabilitas (dlm 1 tahun)', 'Jumlah Frekuensi (dlm 1 tahun)']
 const dampak = ['Kerugian negara', 'Penurunan reputasi', 'Penurunan kinerja', 'Gangguan terhadap layanan organisasi', 'Tuntutan hukum']
 
@@ -24,7 +24,21 @@ interface Props {
 export function AnalisisDialog({ row, canEdit, isSaving, subUnsur, onClose, onSave }: Props) {
   const [form, setForm] = useState<AnalisisData>(() => row?.analysis ? { ...empty, ...row.analysis } : { ...empty })
   const disabled = !canEdit || isSaving
-  function field<K extends keyof AnalisisData>(name: K, value: AnalisisData[K]) { setForm((prev) => ({ ...prev, [name]: value })) }
+  function field<K extends keyof AnalisisData>(name: K, value: AnalisisData[K]) {
+    setForm((prev) => {
+      const next = { ...prev, [name]: value }
+      if (name === 'pengendalian_ada') {
+        if (value === true && !prev.pengendalian_uraian?.trim() && row?.rca_kegiatan_pengendalian?.trim()) {
+          next.pengendalian_uraian = row.rca_kegiatan_pengendalian
+        } else if (value === false) {
+          next.pengendalian_uraian = null
+          next.sub_unsur_spip_id = null
+          next.pengendalian_memadai = null
+        }
+      }
+      return next
+    })
+  }
   function choose(label: string, value: string, options: { value: string; label: string }[], onChange: (value: string) => void, placeholder: string) {
     return <div className='min-w-0 space-y-1.5'><Label className='text-xs font-semibold'>{label}</Label><Select value={value} onValueChange={(next) => onChange(next === '__clear' ? '' : next)} disabled={disabled}><SelectTrigger aria-label={label} className='w-full text-xs'><SelectValue placeholder={placeholder} /></SelectTrigger><SelectContent><SelectItem value='__clear' className='text-xs'>Belum dipilih</SelectItem>{options.map((option) => <SelectItem key={option.value} value={option.value} className='text-xs'>{option.label}</SelectItem>)}</SelectContent></Select></div>
   }
@@ -60,6 +74,10 @@ export function AnalisisDialog({ row, canEdit, isSaving, subUnsur, onClose, onSa
                 pernyataanRisiko={row.pernyataan_risiko}
                 kategoriRisiko={row.kategori_risiko}
                 pemilikRisiko={row.pemilik_risiko}
+                extraItems={[
+                  ...(row.rca_sumber_risiko ? [{ label: 'Sumber Risiko (RCA)', value: row.rca_sumber_risiko }] : []),
+                  ...(row.rca_akar_penyebab ? [{ label: 'Akar Penyebab (RCA)', value: row.rca_akar_penyebab }] : []),
+                ]}
               />
               <fieldset disabled={disabled} className='min-w-0 space-y-4'>
                 <section className='space-y-3 rounded-lg border bg-muted/20 p-3 min-w-0'>
@@ -83,7 +101,12 @@ export function AnalisisDialog({ row, canEdit, isSaving, subUnsur, onClose, onSa
                   {form.pengendalian_ada && (
                     <>
                       <div className='space-y-1.5 min-w-0'>
-                        <Label htmlFor='analisis-pengendalian' className='text-xs font-semibold'>Uraian pengendalian</Label>
+                        <div className='flex items-center justify-between gap-2'>
+                          <Label htmlFor='analisis-pengendalian' className='text-xs font-semibold'>Uraian pengendalian</Label>
+                          {row.rca_kegiatan_pengendalian && (
+                            <span className='text-[10px] text-primary'>Otomatis terisi dari RCA (dapat diedit)</span>
+                          )}
+                        </div>
                         <Textarea id='analisis-pengendalian' className='text-xs' value={form.pengendalian_uraian || ''} onChange={(event) => field('pengendalian_uraian', event.target.value || null)} />
                       </div>
                       {choose('Sub-unsur SPIP', form.sub_unsur_spip_id || '', subUnsur.map((item) => ({ value: item.id, label: item.nama })), (value) => field('sub_unsur_spip_id', value || null), 'Pilih sub-unsur')}
@@ -109,6 +132,16 @@ export function AnalisisDialog({ row, canEdit, isSaving, subUnsur, onClose, onSa
                     </div>
                     <Textarea id='analisis-rencana' className='text-xs min-h-[72px] resize-y' placeholder='Uraikan rencana tindak pengendalian untuk risiko yang memerlukan penanganan...' value={form.rencana_tindak || ''} onChange={(event) => field('rencana_tindak', event.target.value || null)} disabled={disabled} />
                   </div>
+                  <label className='flex items-center gap-2 text-xs text-foreground pt-1 cursor-pointer select-none'>
+                    <input
+                      type='checkbox'
+                      className='h-4 w-4 accent-primary'
+                      checked={Boolean(form.is_prioritas_manual)}
+                      onChange={(event) => field('is_prioritas_manual', event.target.checked)}
+                      disabled={disabled}
+                    />
+                    <span>Masukkan secara manual ke Daftar Risiko Prioritas (Form 5) meskipun skala residual &le; 9</span>
+                  </label>
                 </section>
               </fieldset>
               {canEdit && <p className='text-xs text-muted-foreground'>Analisis yang belum lengkap dapat disimpan sebagai draf. Skala dan evaluasi dihitung setelah penyimpanan.</p>}

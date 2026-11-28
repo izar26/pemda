@@ -64,11 +64,7 @@ export function LaporanTableRca({ data }: LaporanTableRcaProps) {
                 const item = rca.item
                 const source = (
                   rca.source_type ||
-                  (rca.identifikasi_risiko_opd_operasional_item_id
-                    ? '3c'
-                    : rca.identifikasi_risiko_opd_item_id
-                      ? '3b'
-                      : '3a')
+                  (rca.identifikasi_risiko_opd_operasional_item_id ? '3c' : '3b')
                 ).toUpperCase()
 
                 return (

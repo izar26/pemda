@@ -406,7 +406,6 @@ class FraudRiskAssessmentService
             $canEdit = $user->hasAnyPermission([
                 'identifikasi_risiko_opd.edit',
                 'identifikasi_risiko_opd_operasional.edit',
-                'identifikasi_risiko_pemda.edit',
             ]);
             abort_unless($canEdit, 403, 'Anda tidak memiliki hak akses untuk mengubah data Penilaian Risiko Kecurangan (FRA).');
         }

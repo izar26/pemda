@@ -18,8 +18,6 @@ use App\Models\Risiko\IdentifikasiRisikoOpd;
 use App\Models\Risiko\IdentifikasiRisikoOpdItem;
 use App\Models\Risiko\IdentifikasiRisikoOpdOperasional;
 use App\Models\Risiko\IdentifikasiRisikoOpdOperasionalItem;
-use App\Models\Risiko\IdentifikasiRisikoPemda;
-use App\Models\Risiko\IdentifikasiRisikoPemdaItem;
 use App\Models\Risiko\KonteksOperasional;
 use App\Models\Risiko\KonteksOperasionalItem;
 use App\Models\Risiko\KonteksPenilaian;
@@ -51,10 +49,6 @@ class RisikoSecurityAndIntegrationAuditTest extends TestCase
     protected MasterUrusanPemerintahan $urusan;
 
     protected MasterPemilikRisiko $pemilik;
-
-    protected IdentifikasiRisikoPemda $doc3aA;
-
-    protected IdentifikasiRisikoPemda $doc3aB;
 
     protected IdentifikasiRisikoOpd $doc3bA;
 
@@ -143,53 +137,12 @@ class RisikoSecurityAndIntegrationAuditTest extends TestCase
         $this->subKegiatanB = KonteksOperasionalItem::create(['konteks_operasional_id' => $konteks2cB->id, 'parent_id' => $kegB->id, 'kode' => 'A.1.1', 'jenis' => 'sub_kegiatan', 'nama' => 'Sub Dinkes', 'urutan' => 1]);
 
         // Documents for OPD A
-        $this->doc3aA = IdentifikasiRisikoPemda::create(['opd_id' => $this->opdA->id, 'periode_penilaian_id' => $this->activePeriode->id, 'master_urusan_pemerintahan_id' => $this->urusan->id]);
         $this->doc3bA = IdentifikasiRisikoOpd::create(['opd_id' => $this->opdA->id, 'periode_penilaian_id' => $this->activePeriode->id, 'master_urusan_pemerintahan_id' => $this->urusan->id]);
         $this->doc3cA = IdentifikasiRisikoOpdOperasional::create(['opd_id' => $this->opdA->id, 'periode_penilaian_id' => $this->activePeriode->id, 'master_urusan_pemerintahan_id' => $this->urusan->id]);
 
         // Documents for OPD B
-        $this->doc3aB = IdentifikasiRisikoPemda::create(['opd_id' => $this->opdB->id, 'periode_penilaian_id' => $this->activePeriode->id, 'master_urusan_pemerintahan_id' => $this->urusan->id]);
         $this->doc3bB = IdentifikasiRisikoOpd::create(['opd_id' => $this->opdB->id, 'periode_penilaian_id' => $this->activePeriode->id, 'master_urusan_pemerintahan_id' => $this->urusan->id]);
         $this->doc3cB = IdentifikasiRisikoOpdOperasional::create(['opd_id' => $this->opdB->id, 'periode_penilaian_id' => $this->activePeriode->id, 'master_urusan_pemerintahan_id' => $this->urusan->id]);
-    }
-
-    public function test_opd_a_cannot_mutate_opd_b_form_3a_items(): void
-    {
-        $itemB = IdentifikasiRisikoPemdaItem::create([
-            'identifikasi_risiko_pemda_id' => $this->doc3aB->id,
-            'kategori_risiko' => 'Risiko Strategis',
-            'pernyataan_risiko' => 'Risiko Dinkes B',
-            'kode_risiko' => 'RSP.26.RS.001',
-            'pemilik_risiko' => 'Kepala Dinas',
-            'sifat_risiko' => 'C',
-            'urutan' => 1,
-            'nomor_urut' => 1,
-        ]);
-
-        Sanctum::actingAs($this->userOpdA);
-
-        // Store attempt on OPD B document
-        $this->postJson("/api/risiko/identifikasi-pemda/{$this->doc3aB->id}/items", [
-            'kategori_risiko' => 'Risiko Strategis',
-            'pernyataan_risiko' => 'Malicious Insert by Disdik',
-            'sifat_risiko' => 'C',
-        ])->assertForbidden();
-
-        // Update attempt on OPD B item
-        $this->putJson("/api/risiko/identifikasi-pemda/{$this->doc3aB->id}/items/{$itemB->id}", [
-            'kategori_risiko' => 'Risiko Strategis',
-            'pernyataan_risiko' => 'Malicious Update by Disdik',
-            'sifat_risiko' => 'C',
-        ])->assertForbidden();
-
-        // Delete attempt on OPD B item
-        $this->deleteJson("/api/risiko/identifikasi-pemda/{$this->doc3aB->id}/items/{$itemB->id}")
-            ->assertForbidden();
-
-        // Reorder attempt on OPD B
-        $this->postJson("/api/risiko/identifikasi-pemda/{$this->doc3aB->id}/items/reorder", [
-            'item_ids' => [$itemB->id],
-        ])->assertForbidden();
     }
 
     public function test_opd_a_cannot_mutate_opd_b_form_3b_items(): void
@@ -300,19 +253,8 @@ class RisikoSecurityAndIntegrationAuditTest extends TestCase
         ])->assertForbidden();
     }
 
-    public function test_rca_show_endpoint_supports_3a_3b_and_3c_polymorphically(): void
+    public function test_rca_show_endpoint_supports_3b_and_3c_polymorphically(): void
     {
-        $item3a = IdentifikasiRisikoPemdaItem::create([
-            'identifikasi_risiko_pemda_id' => $this->doc3aA->id,
-            'kategori_risiko' => 'Risiko Strategis',
-            'pernyataan_risiko' => 'Risiko 3A Pemda',
-            'kode_risiko' => 'RSP.26.RS.001',
-            'pemilik_risiko' => 'Kepala Dinas',
-            'sifat_risiko' => 'C',
-            'urutan' => 1,
-            'nomor_urut' => 1,
-        ]);
-
         $item3b = IdentifikasiRisikoOpdItem::create([
             'identifikasi_risiko_opd_id' => $this->doc3bA->id,
             'kategori_risiko' => 'Risiko Strategis',
@@ -337,10 +279,6 @@ class RisikoSecurityAndIntegrationAuditTest extends TestCase
         ]);
 
         Sanctum::actingAs($this->userOpdA);
-
-        // Fetch RCA for 3A item
-        $res3a = $this->getJson("/api/risiko/rca/item/{$item3a->id}")->assertOk();
-        $this->assertSame('3a', $res3a->json('data.source_type'));
 
         // Fetch RCA for 3B item
         $res3b = $this->getJson("/api/risiko/rca/item/{$item3b->id}")->assertOk();

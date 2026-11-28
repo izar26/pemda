@@ -12,6 +12,10 @@ export interface PemantauanRow {
   skala_treated: number | null
   rencana_tindak: string | null
   target_waktu: string | null
+  komunikasi_id?: string | null
+  media_komunikasi?: string | null
+  komunikasi_rencana_waktu?: string | null
+  komunikasi_realisasi_waktu?: string | null
   pemantauan_id: string | null
   bentuk_pemantauan: string | null
   penanggung_jawab_pemantauan: string | null

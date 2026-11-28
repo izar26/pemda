@@ -38,9 +38,10 @@ class IdentifikasiRisikoOpdItemResource extends JsonResource
             'uraian_dampak' => $this->uraian_dampak,
             'pihak_terkena' => $this->pihak_terkena,
             'urutan' => $this->urutan,
-            // RCA Data connection
-            'uraian_sebab' => $this->rca?->akar_penyebab,
-            'sumber_risiko' => $this->rca?->jenis_penyebab,
+            'uraian_sebab' => $this->uraian_sebab,
+            'sumber_risiko' => $this->sumber_risiko,
+            'rca_uraian_sebab' => $this->rca?->akar_penyebab,
+            'rca_sumber_risiko' => $this->rca?->jenis_penyebab,
             'kegiatan_pengendalian' => $this->rca?->kegiatan_pengendalian,
             'has_rca' => ! empty($this->rca?->akar_penyebab) && ! empty($this->rca?->jenis_penyebab),
             'rca' => $this->whenLoaded('rca', function () {

@@ -13,8 +13,7 @@ class IndexFraudRiskAssessmentRequest extends FormRequest
         $user = $this->user();
 
         return (bool) ($user?->can('identifikasi_risiko_opd.view')
-            || $user?->can('identifikasi_risiko_opd_operasional.view')
-            || $user?->can('identifikasi_risiko_pemda.view'));
+            || $user?->can('identifikasi_risiko_opd_operasional.view'));
     }
 
     public function rules(): array

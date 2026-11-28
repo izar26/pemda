@@ -6,7 +6,7 @@ export interface RiskContextExtraItem {
 }
 
 export interface RiskContextCardProps {
-  source?: '3a' | '3b' | '3c' | string | null
+  source?: '3b' | '3c' | string | null
   kodeRisiko: string
   pernyataanRisiko: string
   kategoriRisiko?: string | null
@@ -25,13 +25,11 @@ export function RiskContextCard({
   className = '',
 }: RiskContextCardProps) {
   const sourceLabel = source
-    ? source.toLowerCase() === '3a'
-      ? 'Form 3A (Pemda)'
-      : source.toLowerCase() === '3b'
-        ? 'Form 3B (Strategis OPD)'
-        : source.toLowerCase() === '3c'
-          ? 'Form 3C (Operasional OPD)'
-          : `Form ${source.toUpperCase()}`
+    ? source.toLowerCase() === '3b'
+      ? 'Form 3B (Strategis OPD)'
+      : source.toLowerCase() === '3c'
+        ? 'Form 3C (Operasional OPD)'
+        : `Form ${source.toUpperCase()}`
     : null
 
   return (

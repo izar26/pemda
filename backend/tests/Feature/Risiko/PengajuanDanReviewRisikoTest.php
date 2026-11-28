@@ -17,8 +17,6 @@ use App\Models\Risiko\IdentifikasiRisikoOpd;
 use App\Models\Risiko\IdentifikasiRisikoOpdItem;
 use App\Models\Risiko\IdentifikasiRisikoOpdOperasional;
 use App\Models\Risiko\IdentifikasiRisikoOpdOperasionalItem;
-use App\Models\Risiko\IdentifikasiRisikoPemda;
-use App\Models\Risiko\IdentifikasiRisikoPemdaItem;
 use App\Models\Risiko\KomunikasiPengendalianRisiko;
 use App\Models\Risiko\KonteksOperasional;
 use App\Models\Risiko\KonteksOperasionalItem;
@@ -198,46 +196,14 @@ class PengajuanDanReviewRisikoTest extends TestCase
     }
 
     /**
-     * Helper to complete Form 3A and RCA for the OPD.
+     * Helper to complete Form 3B, 3C, and RCA for the OPD.
      */
-    protected function completeForm3AAndRca(bool $includeForm4 = true): IdentifikasiRisikoPemda
+    protected function completeForm3B3CAndRca(bool $includeForm4 = true): IdentifikasiRisikoOpd
     {
         $urusan = MasterUrusanPemerintahan::firstOrCreate(
             ['kode' => '01'],
             ['nama' => 'Pendidikan', 'is_active' => true, 'urutan' => 1]
         );
-
-        $dokumen = IdentifikasiRisikoPemda::create([
-            'periode_penilaian_id' => $this->activePeriode->id,
-            'opd_id' => $this->opd->id,
-            'master_urusan_pemerintahan_id' => $urusan->id,
-            'nama_pemda' => 'Pemerintah Kabupaten Cianjur',
-            'status' => 'draft',
-        ]);
-
-        $item = IdentifikasiRisikoPemdaItem::create([
-            'identifikasi_risiko_pemda_id' => $dokumen->id,
-            'sasaran_penilaian_id' => $this->sasaran->id,
-            'indikator_penilaian_id' => $this->indikator->id,
-            'kategori_risiko' => 'Risiko Strategis',
-            'nomor_urut' => 1,
-            'pernyataan_risiko' => 'Potensi keterlambatan target penurunan AKI',
-            'kode_risiko' => 'RSP.26.RS.001',
-            'pemilik_risiko' => 'Kepala Daerah',
-            'sifat_risiko' => 'C',
-            'uraian_dampak' => 'Target RPJMD tidak tercapai',
-            'pihak_terkena' => 'Masyarakat',
-            'urutan' => 1,
-        ]);
-
-        RootCauseAnalysis::create([
-            'source_type' => '3a',
-            'identifikasi_risiko_pemda_item_id' => $item->id,
-            'why_1' => 'Fasilitas kesehatan kurang memadai',
-            'akar_penyebab' => 'Fasilitas kesehatan kurang memadai',
-            'jenis_penyebab' => 'Material',
-            'kegiatan_pengendalian' => 'Pengadaan alkes',
-        ]);
 
         $dokumen3b = IdentifikasiRisikoOpd::create([
             'periode_penilaian_id' => $this->activePeriode->id,
@@ -331,7 +297,7 @@ class PengajuanDanReviewRisikoTest extends TestCase
             ]);
         }
 
-        return $dokumen;
+        return $dokumen3b;
     }
 
     /**
@@ -353,14 +319,14 @@ class PengajuanDanReviewRisikoTest extends TestCase
         $this->assignAuditorToOpd();
         $this->completeForm2B();
         $this->completeForm2C();
-        $this->completeForm3AAndRca();
+        $this->completeForm3B3CAndRca();
         Sanctum::actingAs($this->auditorUser);
         $params = http_build_query(['opd_id' => $this->opd->id, 'periode_penilaian_id' => $this->activePeriode->id]);
-        foreach (['konteks-strategis/current', 'konteks-operasional/current', 'identifikasi-pemda/current', 'identifikasi-opd/current', 'identifikasi-operasional/current'] as $path) {
+        foreach (['konteks-strategis/current', 'konteks-operasional/current', 'identifikasi-opd/current', 'identifikasi-operasional/current'] as $path) {
             $response = $this->getJson("/api/risiko/{$path}?{$params}");
             $response->assertOk()->assertJsonPath('data.opd_id', $this->opd->id);
         }
-        $this->getJson("/api/risiko/rca?{$params}")->assertOk()->assertJsonCount(3, 'data');
+        $this->getJson("/api/risiko/rca?{$params}")->assertOk()->assertJsonCount(2, 'data');
     }
 
     public function test_unassigned_auditor_cannot_read_review_form_data(): void
@@ -368,7 +334,7 @@ class PengajuanDanReviewRisikoTest extends TestCase
         $this->assignAuditorToOpd();
         Sanctum::actingAs($this->otherAuditorUser);
         $params = http_build_query(['opd_id' => $this->opd->id, 'periode_penilaian_id' => $this->activePeriode->id]);
-        foreach (['konteks-strategis/current', 'konteks-operasional/current', 'identifikasi-pemda/current', 'identifikasi-opd/current', 'identifikasi-operasional/current', 'rca'] as $path) {
+        foreach (['konteks-strategis/current', 'konteks-operasional/current', 'identifikasi-opd/current', 'identifikasi-operasional/current', 'rca'] as $path) {
             $this->getJson("/api/risiko/{$path}?{$params}")->assertForbidden();
         }
     }
@@ -394,7 +360,7 @@ class PengajuanDanReviewRisikoTest extends TestCase
         $this->assignAuditorToOpd();
         $this->completeForm2B();
         $this->completeForm2C();
-        $this->completeForm3AAndRca();
+        $this->completeForm3B3CAndRca();
         $submission = PengajuanPenilaianRisiko::create([
             'opd_id' => $this->opd->id,
             'periode_penilaian_id' => $this->activePeriode->id,
@@ -402,20 +368,20 @@ class PengajuanDanReviewRisikoTest extends TestCase
             'status' => PengajuanPenilaianRisiko::STATUS_SUBMITTED_TO_AUDITOR,
         ]);
         Sanctum::actingAs($this->auditorUser);
-        foreach (['2b', '2c', '3a', '3b', '3c'] as $form) {
+        foreach (['2b', '2c', '3b', '3c'] as $form) {
             $this->getJson("/api/pengawasan/review-risiko/{$submission->id}/forms/{$form}")
                 ->assertOk()->assertJsonPath('data.opd_id', $this->opd->id);
         }
-        $this->getJson("/api/pengawasan/review-risiko/{$submission->id}/forms/rca")->assertOk()->assertJsonCount(3, 'data');
-        $page1 = $this->getJson("/api/pengawasan/review-risiko/{$submission->id}/forms/rca?per_page=1&page=1")->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('meta.total', 3)->assertJsonPath('meta.last_page', 3);
+        $this->getJson("/api/pengawasan/review-risiko/{$submission->id}/forms/rca")->assertOk()->assertJsonCount(2, 'data');
+        $page1 = $this->getJson("/api/pengawasan/review-risiko/{$submission->id}/forms/rca?per_page=1&page=1")->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('meta.total', 2)->assertJsonPath('meta.last_page', 2);
         $page2 = $this->getJson("/api/pengawasan/review-risiko/{$submission->id}/forms/rca?per_page=1&page=2")->assertOk()->assertJsonCount(1, 'data');
         $this->assertNotEquals($page1->json('data.0.id'), $page2->json('data.0.id'));
         $this->getJson("/api/pengawasan/review-risiko/{$submission->id}/forms/3b?search=tidakmungkinada")->assertOk()->assertJsonCount(0, 'data.items')->assertJsonPath('meta.total', 0);
         $this->getJson("/api/pengawasan/review-risiko/{$submission->id}/forms/rca?source=3c&status=complete")->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('data.0.source_type', '3c');
         $this->getJson("/api/pengawasan/review-risiko/{$submission->id}/forms/rca?status=incomplete")->assertOk()->assertJsonCount(0, 'data');
-        $this->getJson("/api/pengawasan/review-risiko/{$submission->id}/forms/3a?per_page=101")->assertUnprocessable();
+        $this->getJson("/api/pengawasan/review-risiko/{$submission->id}/forms/3b?per_page=101")->assertUnprocessable();
         Sanctum::actingAs($this->otherAuditorUser);
-        $this->getJson("/api/pengawasan/review-risiko/{$submission->id}/forms/3a")->assertForbidden();
+        $this->getJson("/api/pengawasan/review-risiko/{$submission->id}/forms/3b")->assertForbidden();
     }
 
     public function test_review_limits_large_risk_list_in_database(): void
@@ -423,13 +389,13 @@ class PengajuanDanReviewRisikoTest extends TestCase
         $this->assignAuditorToOpd();
         $this->completeForm2B();
         $this->completeForm2C();
-        $doc = $this->completeForm3AAndRca();
+        $doc = $this->completeForm3B3CAndRca();
         for ($i = 2; $i <= 101; $i++) {
-            IdentifikasiRisikoPemdaItem::create([
-                'identifikasi_risiko_pemda_id' => $doc->id,
+            IdentifikasiRisikoOpdItem::create([
+                'identifikasi_risiko_opd_id' => $doc->id,
                 'kategori_risiko' => 'Risiko Strategis', 'nomor_urut' => $i,
-                'pernyataan_risiko' => "Risiko uji {$i}", 'kode_risiko' => "RSP.TEST.{$i}",
-                'pemilik_risiko' => 'Kepala Daerah', 'sifat_risiko' => 'C', 'urutan' => $i,
+                'pernyataan_risiko' => "Risiko uji {$i}", 'kode_risiko' => "RSO.TEST.{$i}",
+                'pemilik_risiko' => 'Kepala Dinas', 'sifat_risiko' => 'C', 'urutan' => $i,
             ]);
         }
         $submission = PengajuanPenilaianRisiko::create([
@@ -439,7 +405,7 @@ class PengajuanDanReviewRisikoTest extends TestCase
         Sanctum::actingAs($this->auditorUser);
         DB::flushQueryLog();
         DB::enableQueryLog();
-        $this->getJson("/api/pengawasan/review-risiko/{$submission->id}/forms/3a?page=2")
+        $this->getJson("/api/pengawasan/review-risiko/{$submission->id}/forms/3b?page=2")
             ->assertOk()->assertJsonCount(20, 'data.items')->assertJsonPath('meta.total', 101)->assertJsonPath('meta.last_page', 6);
         $queries = count(DB::getQueryLog());
         DB::disableQueryLog();
@@ -451,7 +417,7 @@ class PengajuanDanReviewRisikoTest extends TestCase
         $this->assignAuditorToOpd();
         $this->completeForm2B();
         $this->completeForm2C();
-        $this->completeForm3AAndRca();
+        $this->completeForm3B3CAndRca();
         Sanctum::actingAs($this->opdUser);
         $opdItem = IdentifikasiRisikoOpdItem::firstOrFail();
         $operasionalItem = IdentifikasiRisikoOpdOperasionalItem::firstOrFail();
@@ -483,7 +449,7 @@ class PengajuanDanReviewRisikoTest extends TestCase
         $this->assignAuditorToOpd();
         $this->completeForm2B();
         $this->completeForm2C();
-        $this->completeForm3AAndRca();
+        $this->completeForm3B3CAndRca();
         $first = IdentifikasiRisikoOpdItem::firstOrFail();
         foreach ([2, 3, 4] as $number) {
             $item = $first->replicate();
@@ -507,7 +473,7 @@ class PengajuanDanReviewRisikoTest extends TestCase
 
     public function test_form4_residual_criteria_migration_preserves_existing_analysis(): void
     {
-        $this->completeForm3AAndRca();
+        $this->completeForm3B3CAndRca();
         $migration = require database_path('migrations/2026_11_11_140000_add_residual_criteria_to_analisis_risikos.php');
         $migration->down();
         $migration->up();
@@ -521,7 +487,7 @@ class PengajuanDanReviewRisikoTest extends TestCase
         $this->assignAuditorToOpd();
         $this->completeForm2B();
         $this->completeForm2C();
-        $this->completeForm3AAndRca(false);
+        $this->completeForm3B3CAndRca(false);
         $item = IdentifikasiRisikoOpdItem::firstOrFail();
         Sanctum::actingAs($this->opdUser);
         $this->putJson("/api/risiko/analisis-risiko/3b/{$item->id}", ['inheren_kemungkinan' => 3])->assertOk();
@@ -539,7 +505,7 @@ class PengajuanDanReviewRisikoTest extends TestCase
         $this->assignAuditorToOpd();
         $this->completeForm2B();
         $this->completeForm2C();
-        $this->completeForm3AAndRca(false);
+        $this->completeForm3B3CAndRca(false);
         $item3b = IdentifikasiRisikoOpdItem::firstOrFail();
         $item3c = IdentifikasiRisikoOpdOperasionalItem::firstOrFail();
         Sanctum::actingAs($this->opdUser);
@@ -625,7 +591,7 @@ class PengajuanDanReviewRisikoTest extends TestCase
         $this->assignAuditorToOpd();
         $this->completeForm2B();
         $this->completeForm2C();
-        $this->completeForm3AAndRca();
+        $this->completeForm3B3CAndRca();
 
         Sanctum::actingAs($this->opdUser);
 
@@ -649,7 +615,7 @@ class PengajuanDanReviewRisikoTest extends TestCase
         $this->assignAuditorToOpd();
         $this->completeForm2B();
         $this->completeForm2C();
-        $this->completeForm3AAndRca();
+        $this->completeForm3B3CAndRca();
 
         // Submit to lock it
         Sanctum::actingAs($this->opdUser);
@@ -677,7 +643,7 @@ class PengajuanDanReviewRisikoTest extends TestCase
         $this->assignAuditorToOpd(); // Assigned to auditorUser, NOT otherAuditorUser
         $this->completeForm2B();
         $this->completeForm2C();
-        $this->completeForm3AAndRca();
+        $this->completeForm3B3CAndRca();
 
         Sanctum::actingAs($this->opdUser);
         $this->postJson('/api/risiko/pengajuan/submit', [
@@ -702,7 +668,7 @@ class PengajuanDanReviewRisikoTest extends TestCase
         $this->assignAuditorToOpd();
         $this->completeForm2B();
         $this->completeForm2C();
-        $this->completeForm3AAndRca();
+        $this->completeForm3B3CAndRca();
 
         Sanctum::actingAs($this->opdUser);
         $this->postJson('/api/risiko/pengajuan/submit', [
@@ -741,7 +707,7 @@ class PengajuanDanReviewRisikoTest extends TestCase
         $this->assignAuditorToOpd();
         $this->completeForm2B();
         $operasional = $this->completeForm2C();
-        $this->completeForm3AAndRca();
+        $this->completeForm3B3CAndRca();
 
         Sanctum::actingAs($this->opdUser);
         $this->postJson('/api/risiko/pengajuan/submit', [
@@ -811,7 +777,7 @@ class PengajuanDanReviewRisikoTest extends TestCase
         $this->assignAuditorToOpd();
         $this->completeForm2B();
         $this->completeForm2C();
-        $this->completeForm3AAndRca();
+        $this->completeForm3B3CAndRca();
 
         Sanctum::actingAs($this->opdUser);
         $this->postJson('/api/risiko/pengajuan/submit', [
@@ -826,7 +792,7 @@ class PengajuanDanReviewRisikoTest extends TestCase
 
         Sanctum::actingAs($this->auditorUser);
 
-        foreach (['2b', '2c', '3a', '3b', '3c'] as $code) {
+        foreach (['2b', '2c', '3b', '3c'] as $code) {
             $this->postJson("/api/pengawasan/review-risiko/{$submission->id}/item", [
                 'form_code' => $code,
                 'status' => 'approved',
@@ -854,7 +820,7 @@ class PengajuanDanReviewRisikoTest extends TestCase
         // Pengawas reviews and approves all forms per-form
         Sanctum::actingAs($this->pengawasUser);
 
-        foreach (['2b', '2c', '3a', '3b', '3c', '4', 'rca', '5', '6', '7', '8', '9', '10', 'fra'] as $code) {
+        foreach (['2b', '2c', '3b', '3c', '4', 'rca', '5', '6', '7', '8', '9', '10', 'fra'] as $code) {
             $this->postJson("/api/pengawasan/review-risiko/{$submission->id}/review-pengawas", [
                 'form_code' => $code,
                 'status' => 'approved',
@@ -878,7 +844,7 @@ class PengajuanDanReviewRisikoTest extends TestCase
         $this->assignAuditorToOpd();
         $this->completeForm2B();
         $this->completeForm2C();
-        $this->completeForm3AAndRca();
+        $this->completeForm3B3CAndRca();
 
         // OPD only checks readiness, creating draft submission but has NOT submitted
         Sanctum::actingAs($this->opdUser);
@@ -902,7 +868,7 @@ class PengajuanDanReviewRisikoTest extends TestCase
         $this->assignAuditorToOpd();
         $this->completeForm2B();
         $operasional = $this->completeForm2C();
-        $this->completeForm3AAndRca();
+        $this->completeForm3B3CAndRca();
 
         Sanctum::actingAs($this->opdUser);
         $this->postJson('/api/risiko/pengajuan/submit', [
@@ -965,7 +931,7 @@ class PengajuanDanReviewRisikoTest extends TestCase
         $this->assignAuditorToOpd();
         $this->completeForm2B();
         $this->completeForm2C();
-        $this->completeForm3AAndRca();
+        $this->completeForm3B3CAndRca();
 
         Sanctum::actingAs($this->opdUser);
         $this->postJson('/api/risiko/pengajuan/submit', [

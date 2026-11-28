@@ -134,12 +134,6 @@ export const sidebarData: SidebarData = {
           requiredPermission: 'konteks_operasional.view',
         },
         {
-          title: 'Identifikasi Pemda (3A)',
-          url: '/risiko/identifikasi-pemda',
-          icon: Landmark,
-          requiredPermission: 'identifikasi_risiko_pemda.view',
-        },
-        {
           title: 'Identifikasi OPD (3B)',
           url: '/risiko/identifikasi-opd',
           icon: Building2,

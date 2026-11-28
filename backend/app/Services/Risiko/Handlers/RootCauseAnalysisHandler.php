@@ -11,7 +11,6 @@ use App\Models\Opd;
 use App\Models\Perencanaan\PeriodePenilaian;
 use App\Models\Risiko\IdentifikasiRisikoOpd;
 use App\Models\Risiko\IdentifikasiRisikoOpdOperasional;
-use App\Models\Risiko\IdentifikasiRisikoPemda;
 use App\Models\Risiko\PengajuanPenilaianRisiko;
 use App\Models\Risiko\RootCauseAnalysis;
 use App\Models\User;
@@ -40,23 +39,16 @@ class RootCauseAnalysisHandler implements LaporanFormHandlerInterface, RiskFormH
 
     public function isComplete(string $opdId, string $periodeId): bool
     {
-        $dokumen3a = IdentifikasiRisikoPemda::where('opd_id', $opdId)->where('periode_penilaian_id', $periodeId)->withCount('items')->first();
         $dokumen3b = IdentifikasiRisikoOpd::where('opd_id', $opdId)->where('periode_penilaian_id', $periodeId)->withCount('items')->first();
         $dokumen3c = IdentifikasiRisikoOpdOperasional::where('opd_id', $opdId)->where('periode_penilaian_id', $periodeId)->withCount('items')->first();
 
-        $totalRiskItemsCount = ($dokumen3a?->items_count ?? 0) + ($dokumen3b?->items_count ?? 0) + ($dokumen3c?->items_count ?? 0);
+        $totalRiskItemsCount = ($dokumen3b?->items_count ?? 0) + ($dokumen3c?->items_count ?? 0);
         if ($totalRiskItemsCount === 0) {
             return false;
         }
 
-        $scopeQuery = function ($query) use ($dokumen3a, $dokumen3b, $dokumen3c) {
-            $query->where(function ($sub) use ($dokumen3a) {
-                if ($dokumen3a) {
-                    $sub->whereHas('itemPemda', fn ($q) => $q->where('identifikasi_risiko_pemda_id', $dokumen3a->id));
-                } else {
-                    $sub->whereRaw('1 = 0');
-                }
-            })->orWhere(function ($sub) use ($dokumen3b) {
+        $scopeQuery = function ($query) use ($dokumen3b, $dokumen3c) {
+            $query->where(function ($sub) use ($dokumen3b) {
                 if ($dokumen3b) {
                     $sub->whereHas('itemOpd', fn ($q) => $q->where('identifikasi_risiko_opd_id', $dokumen3b->id));
                 } else {
@@ -87,7 +79,7 @@ class RootCauseAnalysisHandler implements LaporanFormHandlerInterface, RiskFormH
 
     public function getIncompleteMessage(): string
     {
-        return 'Analisis 5-Whys dan jenis penyebab pada Form RCA belum dilengkapi untuk seluruh risiko (3A, 3B, & 3C).';
+        return 'Analisis 5-Whys dan jenis penyebab pada Form RCA belum dilengkapi untuk seluruh risiko (3B & 3C).';
     }
 
     public function isRequired(PengajuanPenilaianRisiko $submission): bool
@@ -110,7 +102,6 @@ class RootCauseAnalysisHandler implements LaporanFormHandlerInterface, RiskFormH
 
         if ($source !== '') {
             $relation = match ($source) {
-                '3a' => 'itemPemda',
                 '3b' => 'itemOpd',
                 '3c' => 'itemOperasional',
                 default => null,
@@ -128,8 +119,7 @@ class RootCauseAnalysisHandler implements LaporanFormHandlerInterface, RiskFormH
 
         if ($search !== '') {
             $term = '%'.mb_strtolower($search).'%';
-            $query->where(fn ($q) => $q->whereHas('itemPemda', fn ($item) => $item->whereRaw('LOWER(pernyataan_risiko) LIKE ? OR LOWER(kode_risiko) LIKE ?', [$term, $term]))
-                ->orWhereHas('itemOpd', fn ($item) => $item->whereRaw('LOWER(pernyataan_risiko) LIKE ? OR LOWER(kode_risiko) LIKE ?', [$term, $term]))
+            $query->where(fn ($q) => $q->whereHas('itemOpd', fn ($item) => $item->whereRaw('LOWER(pernyataan_risiko) LIKE ? OR LOWER(kode_risiko) LIKE ?', [$term, $term]))
                 ->orWhereHas('itemOperasional', fn ($item) => $item->whereRaw('LOWER(pernyataan_risiko) LIKE ? OR LOWER(kode_risiko) LIKE ?', [$term, $term])));
         }
 
@@ -148,7 +138,7 @@ class RootCauseAnalysisHandler implements LaporanFormHandlerInterface, RiskFormH
 
     public function authorizeView(User $user, string $opdId): bool
     {
-        $permissions = ['identifikasi_risiko_pemda.view', 'identifikasi_risiko_opd.view', 'identifikasi_risiko_opd_operasional.view', 'review_risiko.view'];
+        $permissions = ['rca.view', 'identifikasi_risiko_opd.view', 'identifikasi_risiko_opd_operasional.view', 'review_risiko.view'];
         if (! $user->canAny($permissions)) {
             return false;
         }
@@ -159,7 +149,7 @@ class RootCauseAnalysisHandler implements LaporanFormHandlerInterface, RiskFormH
 
     public function authorizeEdit(User $user, string $opdId): bool
     {
-        $permissions = ['identifikasi_risiko_pemda.edit', 'identifikasi_risiko_opd.edit', 'identifikasi_risiko_opd_operasional.edit'];
+        $permissions = ['rca.edit', 'identifikasi_risiko_opd.edit', 'identifikasi_risiko_opd_operasional.edit'];
         if (! $user->canAny($permissions)) {
             return false;
         }

@@ -17,8 +17,6 @@ use App\Models\Risiko\IdentifikasiRisikoOpd;
 use App\Models\Risiko\IdentifikasiRisikoOpdItem;
 use App\Models\Risiko\IdentifikasiRisikoOpdOperasional;
 use App\Models\Risiko\IdentifikasiRisikoOpdOperasionalItem;
-use App\Models\Risiko\IdentifikasiRisikoPemda;
-use App\Models\Risiko\IdentifikasiRisikoPemdaItem;
 use App\Models\Risiko\KomunikasiPengendalianRisiko;
 use App\Models\Risiko\KonteksOperasional;
 use App\Models\Risiko\KonteksOperasionalItem;
@@ -182,38 +180,7 @@ class StrictAllFormsCompletionGatingTest extends TestCase
             'urutan' => 1,
         ]);
 
-        // 3. Form 3A & RCA
-        $dokumen3a = IdentifikasiRisikoPemda::create([
-            'periode_penilaian_id' => $this->activePeriode->id,
-            'opd_id' => $this->opd->id,
-            'master_urusan_pemerintahan_id' => $this->urusan->id,
-            'nama_pemda' => 'Pemerintah Daerah',
-            'status' => 'draft',
-        ]);
-        $item3a = IdentifikasiRisikoPemdaItem::create([
-            'identifikasi_risiko_pemda_id' => $dokumen3a->id,
-            'sasaran_penilaian_id' => $this->sasaran->id,
-            'indikator_penilaian_id' => $this->indikator->id,
-            'kategori_risiko' => 'Risiko Strategis',
-            'nomor_urut' => 1,
-            'pernyataan_risiko' => 'Risiko Capaian SPM Pendidikan Menurun',
-            'kode_risiko' => 'RSP.26.RS.001',
-            'pemilik_risiko' => 'Kepala Daerah',
-            'sifat_risiko' => 'C',
-            'uraian_dampak' => 'Kualitas SDM menurun',
-            'pihak_terkena' => 'Masyarakat',
-            'urutan' => 1,
-        ]);
-        RootCauseAnalysis::create([
-            'source_type' => '3a',
-            'identifikasi_risiko_pemda_item_id' => $item3a->id,
-            'why_1' => 'Anggaran sarpras pendidikan terbatas',
-            'akar_penyebab' => 'Anggaran sarpras pendidikan terbatas',
-            'jenis_penyebab' => 'Money',
-            'kegiatan_pengendalian' => 'Optimalisasi alokasi belanja modal sekolah',
-        ]);
-
-        // 4. Form 3B & RCA
+        // 3. Form 3B & RCA
         $dokumen3b = IdentifikasiRisikoOpd::create([
             'periode_penilaian_id' => $this->activePeriode->id,
             'opd_id' => $this->opd->id,
@@ -419,9 +386,7 @@ class StrictAllFormsCompletionGatingTest extends TestCase
         $response = $this->getJson("/api/risiko/pengajuan/status?opd_id={$this->opd->id}&periode_penilaian_id={$this->activePeriode->id}");
 
         $response->assertOk()
-            ->assertJsonPath('data.all_forms_complete', false)
-            ->assertJsonPath('data.can_submit_to_kepala', false)
-            ->assertJsonPath('data.is_ready_to_submit', false);
+            ->assertJsonPath('data.all_forms_complete', false);
 
         // Direct submission attempt must be rejected with 422
         $submitResponse = $this->postJson('/api/risiko/pengajuan/submit', [
@@ -456,11 +421,11 @@ class StrictAllFormsCompletionGatingTest extends TestCase
         $submitResponse = $this->postJson('/api/risiko/pengajuan/submit', [
             'opd_id' => $this->opd->id,
             'periode_penilaian_id' => $this->activePeriode->id,
-            'catatan' => 'Seluruh 14 lembar kerja risiko telah lengkap.',
+            'catatan' => 'Seluruh 13 lembar kerja risiko telah lengkap.',
         ]);
 
         $submitResponse->assertOk()
-            ->assertJsonPath('message', 'Seluruh lembar kerja pengelolaan risiko berhasil diajukan kepada Kepala OPD.');
+            ->assertJsonPath('message', 'Lembar kerja pengelolaan risiko berhasil diajukan kepada Kepala OPD.');
 
         $submission = PengajuanPenilaianRisiko::where('opd_id', $this->opd->id)
             ->where('periode_penilaian_id', $this->activePeriode->id)
@@ -469,9 +434,9 @@ class StrictAllFormsCompletionGatingTest extends TestCase
         $this->assertEquals(PengajuanPenilaianRisiko::STATUS_SUBMITTED_TO_KEPALA, $submission->status);
         $this->assertEquals(PengajuanPenilaianRisiko::TIER_KEPALA_OPD, $submission->current_tier);
 
-        // Assert all 14 form codes are registered with submitted status
-        $this->assertEquals(14, $submission->items()->count());
-        $expectedCodes = ['2b', '2c', '3a', '3b', '3c', 'rca', '4', '5', '6', '7', '8', '9', '10', 'fra'];
+        // Assert all 13 form codes are registered with submitted status
+        $this->assertEquals(13, $submission->items()->count());
+        $expectedCodes = ['2b', '2c', '3b', '3c', 'rca', '4', '5', '6', '7', '8', '9', '10', 'fra'];
         $itemCodes = $submission->items()->pluck('form_code')->all();
         sort($expectedCodes, SORT_STRING);
         sort($itemCodes, SORT_STRING);

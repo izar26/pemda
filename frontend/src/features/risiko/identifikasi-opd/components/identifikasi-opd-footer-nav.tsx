@@ -21,16 +21,16 @@ export function IdentifikasiOpdFooterNav({
 
   return (
     <div className='bg-muted/40 px-3 sm:px-5 py-4 rounded-lg border flex min-w-0 flex-col lg:flex-row lg:items-center justify-between gap-3'>
-      {/* Back to Form 3A */}
+      {/* Back to Form 2C */}
       <Button
         type='button'
         variant='outline'
         size='sm'
-        onClick={() => navigate({ to: '/risiko/identifikasi-pemda' })}
+        onClick={() => navigate({ to: '/risiko/konteks-operasional' })}
         className='h-auto min-h-9 w-full whitespace-normal py-2 text-center sm:w-auto gap-1.5'
       >
         <ArrowLeft className='h-4 w-4' />
-        <span>Kembali ke Identifikasi Pemda (3A)</span>
+        <span>Kembali ke Konteks Operasional (2C)</span>
       </Button>
 
       <div className='flex min-w-0 items-center justify-end gap-2.5 flex-wrap'>

@@ -127,7 +127,7 @@ export function TindakPengendalianPage({ form = '6' }: { form?: '5' | '6' }) {
         <RisikoWizardHeader
           pageTitle={title}
           formCode={form}
-          stepNumber={form === '5' ? 8 : 9}
+          stepNumber={form === '5' ? 7 : 8}
           currentStepId={form}
           steps={wizard.steps}
           completedCount={wizard.completedCount}

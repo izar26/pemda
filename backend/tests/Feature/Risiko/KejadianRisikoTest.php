@@ -16,8 +16,6 @@ use App\Models\Risiko\IdentifikasiRisikoOpd;
 use App\Models\Risiko\IdentifikasiRisikoOpdItem;
 use App\Models\Risiko\IdentifikasiRisikoOpdOperasional;
 use App\Models\Risiko\IdentifikasiRisikoOpdOperasionalItem;
-use App\Models\Risiko\IdentifikasiRisikoPemda;
-use App\Models\Risiko\IdentifikasiRisikoPemdaItem;
 use App\Models\Risiko\PencatatanKejadianRisiko;
 use App\Models\Risiko\PengajuanPenilaianRisiko;
 use App\Models\Risiko\PengajuanPenilaianRisikoItem;
@@ -47,8 +45,6 @@ class KejadianRisikoTest extends TestCase
     protected User $otherOpdUser;
 
     protected User $auditorUser;
-
-    protected IdentifikasiRisikoPemdaItem $item3a;
 
     protected IdentifikasiRisikoOpdItem $item3b;
 
@@ -105,22 +101,6 @@ class KejadianRisikoTest extends TestCase
         $tujuan = TujuanPenilaian::create(['opd_id' => $this->opd->id, 'periode_penilaian_id' => $this->periode->id, 'sumber_data_id' => $sumber->id, 'kode_tujuan' => 'T1', 'tujuan' => 'Infrastruktur Mantap']);
         $sasaran = SasaranPenilaian::create(['opd_id' => $this->opd->id, 'periode_penilaian_id' => $this->periode->id, 'tujuan_penilaian_id' => $tujuan->id, 'kode_sasaran' => 'S1', 'sasaran' => 'Jalan Mantap']);
         $urusan = MasterUrusanPemerintahan::firstOrCreate(['kode' => '03'], ['nama' => 'Pekerjaan Umum', 'is_active' => true]);
-
-        // Form 3A item
-        $doc3a = IdentifikasiRisikoPemda::create([
-            'opd_id' => $this->opd->id,
-            'periode_penilaian_id' => $this->periode->id,
-            'master_urusan_pemerintahan_id' => $urusan->id,
-        ]);
-        $this->item3a = IdentifikasiRisikoPemdaItem::create([
-            'identifikasi_risiko_pemda_id' => $doc3a->id,
-            'kode_risiko' => 'RSP.001',
-            'pernyataan_risiko' => 'Kerusakan Jembatan Utama',
-            'kategori_risiko' => 'Strategis',
-            'pemilik_risiko' => 'Bupati',
-            'sifat_risiko' => 'C',
-            'uraian_dampak' => 'Transportasi terputus',
-        ]);
 
         // Form 3B item with Form 6 RTP
         $doc3b = IdentifikasiRisikoOpd::create([
@@ -179,7 +159,7 @@ class KejadianRisikoTest extends TestCase
         $this->seedPrerequisitesBefore((string) $this->opd->id, (string) $this->periode->id, '10');
     }
 
-    public function test_opd_can_list_risk_options_across_3a_3b_3c(): void
+    public function test_opd_can_list_risk_options_across_3b_3c(): void
     {
         Sanctum::actingAs($this->opdUser);
 
@@ -188,7 +168,6 @@ class KejadianRisikoTest extends TestCase
         $response->assertOk()
             ->assertJsonStructure([
                 'data' => [
-                    'pemda',
                     'opd',
                     'operasional',
                     'all',
@@ -196,7 +175,7 @@ class KejadianRisikoTest extends TestCase
             ]);
 
         $all = $response->json('data.all');
-        $this->assertCount(3, $all);
+        $this->assertCount(2, $all);
 
         // Check that 3b risk has RTP linked
         $opdRisk = collect($all)->firstWhere('kode_risiko', 'RSO.001');
@@ -280,8 +259,8 @@ class KejadianRisikoTest extends TestCase
         $this->postJson('/api/risiko/kejadian-risiko', [
             'opd_id' => $this->opd->id,
             'periode_penilaian_id' => $this->periode->id,
-            'source_type' => '3a',
-            'risk_item_id' => $this->item3a->id,
+            'source_type' => '3c',
+            'risk_item_id' => $this->item3c->id,
             'tanggal_kejadian' => '2026-08-01',
             'sebab' => 'Erosi bantaran sungai menghantam pilar jembatan.',
             'dampak' => 'Retakan pada pilar jembatan utama.',
@@ -499,8 +478,8 @@ class KejadianRisikoTest extends TestCase
         PencatatanKejadianRisiko::create([
             'opd_id' => $this->opd->id,
             'periode_penilaian_id' => $this->periode->id,
-            'source_type' => '3a',
-            'identifikasi_risiko_pemda_item_id' => $this->item3a->id,
+            'source_type' => '3c',
+            'identifikasi_risiko_opd_operasional_item_id' => $this->item3c->id,
             'tanggal_kejadian' => '2026-03-01',
             'sebab' => 'Banjir bandang luapan sungai',
             'dampak' => 'Pilar jembatan retak',
@@ -516,9 +495,9 @@ class KejadianRisikoTest extends TestCase
             'dampak' => 'Jalan tertutup material tanah',
         ]);
 
-        // Filter by source=3a
-        $res3a = $this->getJson("/api/risiko/kejadian-risiko?opd_id={$this->opd->id}&periode_penilaian_id={$this->periode->id}&source=3a");
-        $res3a->assertOk()->assertJsonPath('meta.total', 1)->assertJsonPath('data.0.source_type', '3a');
+        // Filter by source=3c
+        $res3c = $this->getJson("/api/risiko/kejadian-risiko?opd_id={$this->opd->id}&periode_penilaian_id={$this->periode->id}&source=3c");
+        $res3c->assertOk()->assertJsonPath('meta.total', 1)->assertJsonPath('data.0.source_type', '3c');
 
         // Filter by source=3b
         $res3b = $this->getJson("/api/risiko/kejadian-risiko?opd_id={$this->opd->id}&periode_penilaian_id={$this->periode->id}&source=3b");

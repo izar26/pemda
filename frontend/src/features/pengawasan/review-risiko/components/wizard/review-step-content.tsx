@@ -77,7 +77,6 @@ export function ReviewStepContent({
             onChange={(e) => onRcaSourceChange?.(e.target.value)}
           >
             <option value=''>Semua form</option>
-            <option value='3a'>Form 3A</option>
             <option value='3b'>Form 3B</option>
             <option value='3c'>Form 3C</option>
           </select>

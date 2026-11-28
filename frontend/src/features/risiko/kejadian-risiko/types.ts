@@ -1,4 +1,4 @@
-export type RiskSourceType = '3a' | '3b' | '3c'
+export type RiskSourceType = '3b' | '3c'
 
 export interface KejadianRisikoRow {
   id: string

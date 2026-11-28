@@ -8,6 +8,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Risiko\ReorderIdentifikasiRisikoOpdItemRequest;
 use App\Http\Requests\Risiko\SaveIdentifikasiRisikoOpdHeaderRequest;
 use App\Http\Requests\Risiko\SaveIdentifikasiRisikoOpdItemRequest;
+use App\Http\Requests\Risiko\SaveRootCauseAnalysisRequest;
 use App\Http\Resources\Risiko\IdentifikasiRisikoOpdItemResource;
 use App\Http\Resources\Risiko\IdentifikasiRisikoOpdResource;
 use App\Models\Master\MasterUrusanPemerintahan;
@@ -97,6 +98,7 @@ class IdentifikasiRisikoOpdController extends Controller
                 'urusan_pemerintahans' => $urusanList,
                 'pemilik_risiko_options' => $this->service->pemilikRisikoOptions(),
                 'kategori_options' => array_keys(IdentifikasiRisikoOpdService::KATEGORI_KODE_MAP),
+                'penyebab_risiko_options' => SaveRootCauseAnalysisRequest::VALID_JENIS_PENYEBAB,
             ],
         ]);
     }

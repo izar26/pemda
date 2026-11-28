@@ -124,7 +124,7 @@ describe('Form 10: Pencatatan Kejadian Risiko (Risk Event Log) UI', () => {
     )
 
     const select = screen.getByRole('combobox', {
-      name: 'Risiko yang Teridentifikasi (3A / 3B / 3C) *',
+      name: 'Risiko yang Teridentifikasi (3B / 3C) *',
     })
     await userEvent.click(select)
     await userEvent.click(

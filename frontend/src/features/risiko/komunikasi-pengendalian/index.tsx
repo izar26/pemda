@@ -122,7 +122,7 @@ export function KomunikasiPengendalianPage() {
         <RisikoWizardHeader
           pageTitle='Pengkomunikasian Pengendalian yang Dibangun (Form 8)'
           formCode='8'
-          stepNumber={11}
+          stepNumber={10}
           currentStepId='8'
           steps={wizard.steps}
           completedCount={wizard.completedCount}

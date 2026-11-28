@@ -14,7 +14,7 @@ import { ReviewStepFra } from './steps/review-step-fra'
 
 describe('ReviewStepRegistry & Isolated Step Viewers', () => {
   it('has registered entries for all standard risk forms 2b through fra', () => {
-    const expectedCodes = ['2b', '2c', '3a', '3b', '3c', 'rca', '4', '5', '6', '7', '8', '9', '10', 'fra']
+    const expectedCodes = ['2b', '2c', '3b', '3c', 'rca', '4', '5', '6', '7', '8', '9', '10', 'fra']
     expectedCodes.forEach((code) => {
       const config = getReviewStepConfig(code)
       expect(config).toBeDefined()

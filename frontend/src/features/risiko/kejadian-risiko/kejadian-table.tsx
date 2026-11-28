@@ -54,11 +54,7 @@ export function KejadianTable({
           {items.map((item, index) => {
             const rowNumber = (page - 1) * perPage + index + 1
             const sourceLabel =
-              item.source_type === '3a'
-                ? '3A - Pemda'
-                : item.source_type === '3b'
-                  ? '3B - Strategis OPD'
-                  : '3C - Operasional'
+              item.source_type === '3b' ? '3B - Strategis OPD' : '3C - Operasional'
 
             return (
               <tr key={item.id} className='hover:bg-muted/30 transition-colors align-top'>

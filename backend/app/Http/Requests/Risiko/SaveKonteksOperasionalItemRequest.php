@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Requests\Risiko;
 
+use App\Models\Risiko\IdentifikasiRisikoOpdOperasional;
 use App\Models\Risiko\KonteksOperasional;
 use App\Models\Risiko\KonteksOperasionalItem;
 use Illuminate\Contracts\Validation\ValidationRule;
@@ -20,6 +21,26 @@ class SaveKonteksOperasionalItemRequest extends FormRequest
         $user = $this->user();
         if (! $user) {
             return false;
+        }
+
+        $dokumenParam = $this->route('dokumen');
+        if ($dokumenParam !== null) {
+            $dokumen = $dokumenParam instanceof IdentifikasiRisikoOpdOperasional
+                ? $dokumenParam
+                : IdentifikasiRisikoOpdOperasional::find($dokumenParam);
+
+            $canEdit3c = $user->can('identifikasi_risiko_opd_operasional.create')
+                || $user->can('identifikasi_risiko_opd_operasional.edit')
+                || $user->hasRole(['Superadmin', 'Admin Office']);
+            if (! $canEdit3c) {
+                return false;
+            }
+
+            if ($dokumen && $user->hasRole('OPD') && ! $user->hasRole(['Superadmin', 'Admin Office'])) {
+                return (string) $dokumen->opd_id === (string) $user->opd_id;
+            }
+
+            return true;
         }
 
         $canEdit = $user->can('konteks_operasional.create') || $user->can('konteks_operasional.edit');
@@ -75,9 +96,19 @@ class SaveKonteksOperasionalItemRequest extends FormRequest
             $parentId = $this->parent_id;
 
             $konteksParam = $this->route('konteks') ?? $this->route('id');
+            if ($konteksParam === null && ($dokumenParam = $this->route('dokumen')) !== null) {
+                $dokumen = $dokumenParam instanceof IdentifikasiRisikoOpdOperasional
+                    ? $dokumenParam
+                    : IdentifikasiRisikoOpdOperasional::find($dokumenParam);
+                $konteksParam = $dokumen
+                    ? KonteksOperasional::where('opd_id', $dokumen->opd_id)
+                        ->where('periode_penilaian_id', $dokumen->periode_penilaian_id)
+                        ->value('id')
+                    : null;
+            }
             $konteksId = $konteksParam instanceof KonteksOperasional ? (string) $konteksParam->id : (string) $konteksParam;
 
-            $itemParam = $this->route('item') ?? $this->route('itemId');
+            $itemParam = $this->route('item') ?? $this->route('itemId') ?? $this->route('konteksItem');
             $itemId = $itemParam instanceof KonteksOperasionalItem ? (string) $itemParam->id : (string) $itemParam;
 
             // Prevent self-referencing cycle

@@ -46,6 +46,7 @@ class KomunikasiPengendalianService
                     'i.uraian_dampak',
                     'i.urutan',
                     'a.id as analysis_id',
+                    'a.is_prioritas_manual',
                     'a.rencana_tindak',
                     't.target_waktu',
                     'k.id as komunikasi_id',
@@ -62,7 +63,7 @@ class KomunikasiPengendalianService
         }
 
         return DB::query()->fromSub($queries[0]->unionAll($queries[1]), 'risiko_prioritas')
-            ->where('skala_residual', '>', 9);
+            ->where(fn (Builder $q) => $q->where('skala_residual', '>', 9)->orWhere('is_prioritas_manual', true));
     }
 
     public function list(string $opdId, string $periodeId, User $user, array $filters = []): array
@@ -84,7 +85,10 @@ class KomunikasiPengendalianService
         $perPage = (int) ($filters['per_page'] ?? 20);
         $total = (clone $query)->count();
         $rows = $query->orderBy('source')->orderByDesc('skala_residual')->orderBy('urutan')->orderBy('id')->forPage($page, $perPage)->get();
-        $rows->each(fn ($row) => $row->complete = self::isComplete((array) $row));
+        $rows->each(function ($row): void {
+            $row->complete = self::isComplete((array) $row);
+            $row->is_prioritas_manual = (bool) ($row->is_prioritas_manual ?? false);
+        });
 
         return ['items' => $rows, 'pagination' => [
             'current_page' => $page, 'per_page' => $perPage, 'total' => $total, 'last_page' => max(1, (int) ceil($total / $perPage)),

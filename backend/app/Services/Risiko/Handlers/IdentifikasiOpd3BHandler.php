@@ -152,7 +152,7 @@ class IdentifikasiOpd3BHandler implements LaporanFormHandlerInterface, RiskFormH
             'Kode Risiko',
             'Pernyataan Risiko',
             'Pemilik Risiko',
-            'Uraian Sebab (RCA)',
+            'Uraian Sebab',
             'Sumber Risiko',
             'C/UC',
             'Uraian Dampak',

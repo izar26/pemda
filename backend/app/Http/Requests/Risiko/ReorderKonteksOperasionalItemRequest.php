@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Requests\Risiko;
 
+use App\Models\Risiko\IdentifikasiRisikoOpdOperasional;
 use App\Models\Risiko\KonteksOperasional;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
@@ -13,6 +14,21 @@ class ReorderKonteksOperasionalItemRequest extends FormRequest
     public function authorize(): bool
     {
         $user = $this->user();
+        $dokumenParam = $this->route('dokumen');
+        if ($dokumenParam !== null) {
+            if (! $user?->can('identifikasi_risiko_opd_operasional.edit') && ! $user?->hasRole(['Superadmin', 'Admin Office'])) {
+                return false;
+            }
+            $dokumen = $dokumenParam instanceof IdentifikasiRisikoOpdOperasional
+                ? $dokumenParam
+                : IdentifikasiRisikoOpdOperasional::find($dokumenParam);
+            if ($dokumen && $user->hasRole('OPD') && ! $user->hasRole(['Superadmin', 'Admin Office'])) {
+                return (string) $user->opd_id === (string) $dokumen->opd_id;
+            }
+
+            return true;
+        }
+
         if (! $user?->can('konteks_operasional.edit')) {
             return false;
         }
@@ -32,7 +48,18 @@ class ReorderKonteksOperasionalItemRequest extends FormRequest
     public function rules(): array
     {
         $konteks = $this->route('konteks');
-        $konteksId = $konteks instanceof KonteksOperasional ? $konteks->id : $konteks;
+        if ($konteks === null && ($dokumenParam = $this->route('dokumen')) !== null) {
+            $dokumen = $dokumenParam instanceof IdentifikasiRisikoOpdOperasional
+                ? $dokumenParam
+                : IdentifikasiRisikoOpdOperasional::find($dokumenParam);
+            $konteksId = $dokumen
+                ? KonteksOperasional::where('opd_id', $dokumen->opd_id)
+                    ->where('periode_penilaian_id', $dokumen->periode_penilaian_id)
+                    ->value('id')
+                : null;
+        } else {
+            $konteksId = $konteks instanceof KonteksOperasional ? $konteks->id : $konteks;
+        }
 
         $existsRule = Rule::exists('konteks_operasional_items', 'id')->where('konteks_operasional_id', $konteksId);
 

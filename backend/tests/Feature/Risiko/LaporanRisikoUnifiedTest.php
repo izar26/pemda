@@ -89,15 +89,12 @@ class LaporanRisikoUnifiedTest extends TestCase
             ->assertJsonPath('data.opd.id', $this->opd->id);
     }
 
-    public function test_get_laporan_3a_returns_unified_structure(): void
+    public function test_get_laporan_3a_returns_not_found_after_removal(): void
     {
         $response = $this->actingAs($this->superadmin, 'sanctum')
             ->getJson("/api/risiko/laporan/3a?opd_id={$this->opd->id}&tahun=2026");
 
-        $response->assertOk()
-            ->assertJsonPath('success', true)
-            ->assertJsonPath('data.form_code', '3a')
-            ->assertJsonPath('data.opd.id', $this->opd->id);
+        $response->assertNotFound();
     }
 
     public function test_get_laporan_3b_returns_unified_structure(): void

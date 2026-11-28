@@ -169,7 +169,7 @@ class PetaRisikoTest extends TestCase
                 'data' => [
                     'opd' => ['id', 'nama'],
                     'periode' => ['id', 'tahun_penilaian'],
-                    'matrices' => ['inherent', 'residual', 'treated'],
+                    'matrices' => ['referensi', 'inherent', 'residual', 'treated'],
                     'rekapitulasi',
                     'total_all',
                 ],

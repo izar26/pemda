@@ -73,4 +73,30 @@ describe('Form 9: Pemantauan Pengendalian', () => {
       })
     )
   })
+
+  it('prefills realisasi_waktu_pemantauan from Form 8 komunikasi_realisasi_waktu', async () => {
+    const save = vi.fn()
+    const linkedRow: PemantauanRow = {
+      ...row,
+      media_komunikasi: 'Rapat Koordinasi',
+      komunikasi_realisasi_waktu: 'Juni 2026',
+      realisasi_waktu_pemantauan: null,
+    }
+    const screen = await render(
+      <PemantauanDialog
+        row={linkedRow}
+        canEdit
+        saving={false}
+        onClose={vi.fn()}
+        onSave={save}
+      />
+    )
+    await expect.element(screen.getByText('Rapat Koordinasi')).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Simpan' }))
+    expect(save).toHaveBeenCalledWith(
+      expect.objectContaining({
+        realisasi_waktu_pemantauan: 'Juni 2026',
+      })
+    )
+  })
 })

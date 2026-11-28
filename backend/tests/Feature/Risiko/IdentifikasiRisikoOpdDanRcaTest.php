@@ -15,8 +15,8 @@ use App\Models\Perencanaan\SasaranPenilaian;
 use App\Models\Perencanaan\TujuanPenilaian;
 use App\Models\Risiko\IdentifikasiRisikoOpd;
 use App\Models\Risiko\IdentifikasiRisikoOpdItem;
-use App\Models\Risiko\IdentifikasiRisikoPemda;
-use App\Models\Risiko\IdentifikasiRisikoPemdaItem;
+use App\Models\Risiko\IdentifikasiRisikoOpdOperasional;
+use App\Models\Risiko\IdentifikasiRisikoOpdOperasionalItem;
 use App\Models\Risiko\KonteksPenilaian;
 use App\Models\Risiko\RootCauseAnalysis;
 use App\Models\User;
@@ -168,16 +168,6 @@ class IdentifikasiRisikoOpdDanRcaTest extends TestCase
     {
         Sanctum::actingAs($this->opdUser);
 
-        IdentifikasiRisikoPemda::updateOrCreate(
-            [
-                'periode_penilaian_id' => $this->activePeriode->id,
-                'opd_id' => $this->opd->id,
-            ],
-            [
-                'master_urusan_pemerintahan_id' => $this->urusan->id,
-            ]
-        );
-
         $payload = [
             'periode_penilaian_id' => $this->activePeriode->id,
             'opd_id' => $this->opd->id,
@@ -321,43 +311,20 @@ class IdentifikasiRisikoOpdDanRcaTest extends TestCase
         $this->assertEquals('Kekurangan SDM berkompeten', $response->json('data.akar_penyebab'));
         $this->assertEquals('Man', $response->json('data.jenis_penyebab'));
 
-        // Check Form 3B current view reflects RCA data automatically
+        // Check Form 3B current view keeps item's own sebab independent while exposing RCA reference fields
         $current3BResponse = $this->getJson('/api/risiko/identifikasi-opd/current');
         $current3BResponse->assertStatus(200);
         $itemFrom3B = $current3BResponse->json('data.items.0');
-        $this->assertEquals('Kekurangan SDM berkompeten', $itemFrom3B['uraian_sebab']);
-        $this->assertEquals('Man', $itemFrom3B['sumber_risiko']);
+        $this->assertNull($itemFrom3B['uraian_sebab']);
+        $this->assertNull($itemFrom3B['sumber_risiko']);
+        $this->assertEquals('Kekurangan SDM berkompeten', $itemFrom3B['rca_uraian_sebab']);
+        $this->assertEquals('Man', $itemFrom3B['rca_sumber_risiko']);
         $this->assertTrue($itemFrom3B['has_rca']);
     }
 
-    public function test_rca_index_supports_filtering_by_source_type_3a_and_3b(): void
+    public function test_rca_index_supports_filtering_by_source_type_3b_and_3c(): void
     {
         Sanctum::actingAs($this->opdUser);
-
-        // Create 3A item + RCA
-        $dokumen3a = IdentifikasiRisikoPemda::updateOrCreate(
-            [
-                'periode_penilaian_id' => $this->activePeriode->id,
-                'opd_id' => $this->opd->id,
-            ],
-            [
-                'master_urusan_pemerintahan_id' => $this->urusan->id,
-            ]
-        );
-        $dokumen3a->items()->delete();
-        $item3a = IdentifikasiRisikoPemdaItem::create([
-            'identifikasi_risiko_pemda_id' => $dokumen3a->id,
-            'kategori_risiko' => 'Risiko Fraud',
-            'pernyataan_risiko' => 'Risiko Pemda 1',
-            'kode_risiko' => 'RSP.26.RF.001',
-            'sifat_risiko' => 'C',
-        ]);
-        RootCauseAnalysis::create([
-            'source_type' => '3a',
-            'identifikasi_risiko_pemda_item_id' => $item3a->id,
-            'akar_penyebab' => 'Akar 3A',
-            'jenis_penyebab' => 'Method',
-        ]);
 
         // Create 3B item + RCA
         $dokumen3b = IdentifikasiRisikoOpd::create([
@@ -379,21 +346,46 @@ class IdentifikasiRisikoOpdDanRcaTest extends TestCase
             'jenis_penyebab' => 'Man',
         ]);
 
+        // Create 3C item + RCA
+        $dokumen3c = IdentifikasiRisikoOpdOperasional::updateOrCreate(
+            [
+                'periode_penilaian_id' => $this->activePeriode->id,
+                'opd_id' => $this->opd->id,
+            ],
+            [
+                'master_urusan_pemerintahan_id' => $this->urusan->id,
+            ]
+        );
+        $dokumen3c->items()->delete();
+        $item3c = IdentifikasiRisikoOpdOperasionalItem::create([
+            'identifikasi_risiko_opd_operasional_id' => $dokumen3c->id,
+            'kategori_risiko' => 'Risiko Operasional',
+            'pernyataan_risiko' => 'Risiko Operasional 1',
+            'kode_risiko' => 'ROO.26.PUTR.RO.001',
+            'sifat_risiko' => 'C',
+        ]);
+        RootCauseAnalysis::create([
+            'source_type' => '3c',
+            'identifikasi_risiko_opd_operasional_item_id' => $item3c->id,
+            'akar_penyebab' => 'Akar 3C',
+            'jenis_penyebab' => 'Method',
+        ]);
+
         // Query all: should get 2
         $allRes = $this->getJson('/api/risiko/rca');
         $allRes->assertStatus(200);
         $this->assertCount(2, $allRes->json('data'));
-
-        // Filter 3a only: should get 1
-        $res3a = $this->getJson('/api/risiko/rca?source_type=3a');
-        $res3a->assertStatus(200);
-        $this->assertCount(1, $res3a->json('data'));
-        $this->assertEquals('3a', $res3a->json('data.0.source_type'));
 
         // Filter 3b only: should get 1
         $res3b = $this->getJson('/api/risiko/rca?source_type=3b');
         $res3b->assertStatus(200);
         $this->assertCount(1, $res3b->json('data'));
         $this->assertEquals('3b', $res3b->json('data.0.source_type'));
+
+        // Filter 3c only: should get 1
+        $res3c = $this->getJson('/api/risiko/rca?source_type=3c');
+        $res3c->assertStatus(200);
+        $this->assertCount(1, $res3c->json('data'));
+        $this->assertEquals('3c', $res3c->json('data.0.source_type'));
     }
 }

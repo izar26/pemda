@@ -49,14 +49,14 @@ export function LaporanTable3C({ data }: LaporanTable3CProps) {
               <tr>
                 <th className='w-10 p-2.5 text-center'>No</th>
                 <th className='min-w-[190px] p-2.5 text-start'>
-                  Sub-Kegiatan Operasional
+                  Program / Kegiatan / Sub-Kegiatan
                 </th>
                 <th className='min-w-[100px] p-2.5 text-start'>PROBIS</th>
                 <th className='min-w-[130px] p-2.5 text-start'>Kategori & Kode</th>
                 <th className='min-w-[190px] p-2.5 text-start'>Pernyataan Risiko</th>
                 <th className='min-w-[110px] p-2.5 text-start'>Pemilik Risiko</th>
                 <th className='min-w-[160px] border-x border-amber-500/20 bg-amber-500/5 p-2.5 text-start dark:bg-amber-500/10 print:bg-transparent'>
-                  Sebab & Sumber (RCA)
+                  Sebab &amp; Sumber Risiko
                 </th>
                 <th className='w-14 p-2.5 text-center'>C/UC</th>
                 <th className='min-w-[150px] p-2.5 text-start'>Uraian Dampak</th>
@@ -72,7 +72,13 @@ export function LaporanTable3C({ data }: LaporanTable3CProps) {
                 </tr>
               ) : (
                 items.map((item: IdentifikasiRisikoOpdOperasionalItem, idx: number) => {
-                  const subKegiatanName = item.sub_kegiatan?.nama || '-'
+                  const targetName =
+                    item.konteks_item_nama ||
+                    item.resolved_sub_kegiatan ||
+                    item.resolved_kegiatan ||
+                    item.resolved_program ||
+                    item.sub_kegiatan?.nama ||
+                    '-'
 
                   return (
                     <tr key={item.id} className='hover:bg-muted/20'>
@@ -81,7 +87,7 @@ export function LaporanTable3C({ data }: LaporanTable3CProps) {
                       </td>
                       <td className='space-y-1 p-2.5 align-top'>
                         <span className='block leading-tight font-semibold text-foreground print:text-black'>
-                          {subKegiatanName}
+                          {targetName}
                         </span>
                       </td>
                       <td className='p-2.5 align-top text-foreground font-mono text-[11px] print:text-black'>
@@ -100,17 +106,21 @@ export function LaporanTable3C({ data }: LaporanTable3CProps) {
                         {item.pemilik_risiko || '-'}
                       </td>
                       <td className='space-y-1 border-x border-amber-500/20 bg-amber-500/5 p-2.5 align-top dark:bg-amber-500/10 print:bg-transparent'>
-                        {item.uraian_sebab ? (
+                        {item.uraian_sebab || item.sumber_risiko ? (
                           <>
-                            <Badge variant='outline' className='bg-background font-mono text-[9px]'>
-                              {item.sumber_risiko || 'Internal'}
-                            </Badge>
-                            <p className='leading-tight text-foreground print:text-black'>
-                              {item.uraian_sebab}
-                            </p>
+                            {item.sumber_risiko && (
+                              <Badge variant='outline' className='bg-background font-mono text-[9px]'>
+                                {item.sumber_risiko}
+                              </Badge>
+                            )}
+                            {item.uraian_sebab && (
+                              <p className='leading-tight text-foreground print:text-black'>
+                                {item.uraian_sebab}
+                              </p>
+                            )}
                           </>
                         ) : (
-                          <span className='italic text-muted-foreground'>Belum ada RCA</span>
+                          <span className='italic text-muted-foreground'>Belum diisi</span>
                         )}
                       </td>
                       <td className='p-2.5 text-center align-top font-mono text-xs'>

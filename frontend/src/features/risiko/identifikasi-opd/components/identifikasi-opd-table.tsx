@@ -2,7 +2,6 @@ import { useState } from 'react'
 import { useNavigate } from '@tanstack/react-router'
 import {
   BrainCircuit,
-  CheckCircle2,
   Edit2,
   HelpCircle,
   MoreHorizontal,
@@ -104,7 +103,7 @@ export function IdentifikasiOpdTable({
                 <th className='p-2.5 text-start min-w-[120px]'>Pemilik Risiko</th>
                 <th className='p-2.5 text-start min-w-[200px] bg-amber-500/5 dark:bg-amber-500/10 border-x border-amber-500/20'>
                   <div className='flex items-center gap-1 text-amber-900 dark:text-amber-300 font-bold'>
-                    <span>Uraian Sebab & Sumber (RCA)</span>
+                    <span>Uraian Sebab & Sumber Risiko</span>
                   </div>
                 </th>
                 <th className='p-2.5 text-center w-16'>C/UC</th>
@@ -135,11 +134,8 @@ export function IdentifikasiOpdTable({
                   </td>
                 </tr>
               ) : (
-                items.map((item, idx) => {
-                  const hasRcaData = Boolean(item.uraian_sebab && item.sumber_risiko)
-
-                  return (
-                    <tr key={item.id} className='hover:bg-muted/20 transition-colors'>
+                items.map((item, idx) => (
+                  <tr key={item.id} className='hover:bg-muted/20 transition-colors'>
                       {/* 1. No */}
                       <td className='p-2.5 text-center font-mono text-muted-foreground font-medium'>
                         {item.nomor_urut || idx + 1}
@@ -189,37 +185,28 @@ export function IdentifikasiOpdTable({
                         {item.pemilik_risiko || 'Kepala OPD'}
                       </td>
 
-                      {/* 6. Uraian Sebab & Sumber (Terkoneksi dari RCA) */}
+                      {/* 6. Uraian Sebab & Sumber Risiko */}
                       <td className='p-2.5 align-top bg-amber-500/5 dark:bg-amber-500/10 border-x border-amber-500/20 space-y-1.5'>
-                        {hasRcaData ? (
+                        {item.uraian_sebab || item.sumber_risiko ? (
                           <>
-                            <div className='flex items-center justify-between gap-1'>
+                            {item.sumber_risiko && (
                               <Badge
                                 variant='outline'
                                 className='text-[9px] font-mono bg-background font-semibold'
                               >
                                 Sumber: {item.sumber_risiko}
                               </Badge>
-                              <span className='text-[10px] text-emerald-600 dark:text-emerald-400 font-semibold flex items-center gap-0.5'>
-                                <CheckCircle2 className='h-3 w-3' /> RCA Selesai
-                              </span>
-                            </div>
-                            <p className='text-xs text-foreground font-medium italic'>
-                              "{item.uraian_sebab}"
-                            </p>
+                            )}
+                            {item.uraian_sebab && (
+                              <p className='text-xs text-foreground font-medium'>
+                                {item.uraian_sebab}
+                              </p>
+                            )}
                           </>
                         ) : (
-                          <div className='space-y-1'>
-                            <Badge
-                              variant='outline'
-                              className='text-[10px] text-amber-700 dark:text-amber-300 border-amber-300 bg-amber-100/40 dark:bg-amber-900/30'
-                            >
-                              Belum Dianalisis di RCA
-                            </Badge>
-                            <p className='text-[11px] text-muted-foreground'>
-                              Sebab & Sumber akan terisi otomatis setelah analisis 5-Whys di Tab RCA.
-                            </p>
-                          </div>
+                          <span className='text-[11px] text-muted-foreground italic'>
+                            Belum diisi
+                          </span>
                         )}
                       </td>
 
@@ -293,8 +280,7 @@ export function IdentifikasiOpdTable({
                         </DropdownMenu>
                       </td>
                     </tr>
-                  )
-                })
+                  ))
               )}
             </tbody>
           </table>

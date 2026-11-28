@@ -32,6 +32,8 @@ class IdentifikasiRisikoOpdOperasionalItem extends Model
         'pernyataan_risiko',
         'kode_risiko',
         'pemilik_risiko',
+        'uraian_sebab',
+        'sumber_risiko',
         'sifat_risiko',
         'uraian_dampak',
         'pihak_terkena',
@@ -77,26 +79,28 @@ class IdentifikasiRisikoOpdOperasionalItem extends Model
 
     public function getResolvedProgramAttribute(): ?string
     {
-        if ($this->subKegiatan) {
-            $parent = $this->subKegiatan->parent;
-            if ($parent && $parent->parent) {
-                return $parent->parent->nama;
-            }
+        if (! $this->subKegiatan) {
+            return null;
         }
 
-        return null;
+        return match ($this->subKegiatan->jenis) {
+            'program' => $this->subKegiatan->nama,
+            'kegiatan' => $this->subKegiatan->parent?->nama,
+            default => $this->subKegiatan->parent?->parent?->nama,
+        };
     }
 
     public function getResolvedKegiatanAttribute(): ?string
     {
-        if ($this->subKegiatan) {
-            $parent = $this->subKegiatan->parent;
-            if ($parent) {
-                return $parent->nama;
-            }
+        if (! $this->subKegiatan) {
+            return null;
         }
 
-        return null;
+        return match ($this->subKegiatan->jenis) {
+            'program' => null,
+            'kegiatan' => $this->subKegiatan->nama,
+            default => $this->subKegiatan->parent?->nama,
+        };
     }
 
     public function getResolvedSubKegiatanAttribute(): string
@@ -105,7 +109,7 @@ class IdentifikasiRisikoOpdOperasionalItem extends Model
             return $this->sub_kegiatan_kustom;
         }
 
-        if ($this->subKegiatan) {
+        if ($this->subKegiatan && $this->subKegiatan->jenis === 'sub_kegiatan') {
             return ($this->subKegiatan->kode ? $this->subKegiatan->kode.' ' : '').$this->subKegiatan->nama;
         }
 

@@ -25,6 +25,7 @@ import { SearchableSelect } from '@/components/searchable-select'
 import type {
   IdentifikasiRisikoOpdItem,
   IdentifikasiRisikoOpdMeta,
+  JenisPenyebabRca,
   KategoriRisikoOpd,
   SifatRisiko,
 } from '@/types/risiko'
@@ -50,6 +51,15 @@ const KATEGORI_OPTIONS: KategoriRisikoOpd[] = [
   'Risiko Reputasi',
 ]
 
+const SUMBER_RISIKO_OPTIONS: JenisPenyebabRca[] = [
+  'Man',
+  'Money',
+  'Method',
+  'Machine',
+  'Material',
+  'Eksternal',
+]
+
 export function IdentifikasiOpdItemDialog({
   open,
   onOpenChange,
@@ -68,6 +78,8 @@ export function IdentifikasiOpdItemDialog({
   const [pernyataanRisiko, setPernyataanRisiko] = useState<string>('')
   const [pemilikRisiko, setPemilikRisiko] = useState<string>('')
   const [sifatRisiko, setSifatRisiko] = useState<SifatRisiko>('C')
+  const [uraianSebab, setUraianSebab] = useState<string>('')
+  const [sumberRisiko, setSumberRisiko] = useState<string>('')
   const [uraianDampak, setUraianDampak] = useState<string>('')
   const [pihakTerkena, setPihakTerkena] = useState<string>('')
 
@@ -80,6 +92,8 @@ export function IdentifikasiOpdItemDialog({
       setPernyataanRisiko(itemToEdit.pernyataan_risiko)
       setPemilikRisiko(itemToEdit.pemilik_risiko || '')
       setSifatRisiko(itemToEdit.sifat_risiko || 'C')
+      setUraianSebab(itemToEdit.uraian_sebab || '')
+      setSumberRisiko(itemToEdit.sumber_risiko || '')
       setUraianDampak(itemToEdit.uraian_dampak || '')
       setPihakTerkena(itemToEdit.pihak_terkena || '')
     } else {
@@ -89,6 +103,8 @@ export function IdentifikasiOpdItemDialog({
       setPernyataanRisiko('')
       setPemilikRisiko(meta?.pemilik_risiko_options?.[0]?.nama || '')
       setSifatRisiko('C')
+      setUraianSebab('')
+      setSumberRisiko('')
       setUraianDampak('')
       setPihakTerkena('')
     }
@@ -144,6 +160,8 @@ export function IdentifikasiOpdItemDialog({
       pernyataan_risiko: pernyataanRisiko.trim(),
       pemilik_risiko: pemilikRisiko,
       sifat_risiko: sifatRisiko,
+      uraian_sebab: uraianSebab.trim() || null,
+      sumber_risiko: sumberRisiko || null,
       uraian_dampak: uraianDampak.trim() || null,
       pihak_terkena: pihakTerkena.trim() || null,
     }
@@ -284,7 +302,40 @@ export function IdentifikasiOpdItemDialog({
             </div>
           </div>
 
-          {/* 6. Uraian Dampak */}
+          {/* 6. Uraian Sebab & Sumber Risiko (Langsung pada Form 3B) */}
+          <div className='grid grid-cols-1 sm:grid-cols-3 gap-4 min-w-0'>
+            <div className='sm:col-span-2 space-y-1.5 min-w-0'>
+              <Label className='text-xs font-semibold'>Uraian Sebab</Label>
+              <Textarea
+                value={uraianSebab}
+                onChange={(e) => setUraianSebab(e.target.value)}
+                placeholder='Uraikan penyebab utama munculnya risiko...'
+                className='text-xs min-h-[60px]'
+              />
+            </div>
+
+            <div className='space-y-1.5 min-w-0'>
+              <Label className='text-xs font-semibold'>Sumber Risiko</Label>
+              <Select
+                value={sumberRisiko || '__empty'}
+                onValueChange={(val) => setSumberRisiko(val === '__empty' ? '' : val)}
+              >
+                <SelectTrigger className='text-xs h-8'>
+                  <SelectValue placeholder='Pilih Sumber...' />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value='__empty' className='text-xs'>-- Belum dipilih --</SelectItem>
+                  {(meta?.penyebab_risiko_options || SUMBER_RISIKO_OPTIONS).map((src) => (
+                    <SelectItem key={src} value={src} className='text-xs'>
+                      {src}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+          </div>
+
+          {/* 7. Uraian Dampak */}
           <div className='space-y-1.5 min-w-0'>
             <Label className='text-xs font-semibold'>8. Uraian Dampak</Label>
             <Textarea

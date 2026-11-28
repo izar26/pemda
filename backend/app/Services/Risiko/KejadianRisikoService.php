@@ -7,7 +7,6 @@ namespace App\Services\Risiko;
 use App\Models\Perencanaan\PeriodePenilaian;
 use App\Models\Risiko\IdentifikasiRisikoOpdItem;
 use App\Models\Risiko\IdentifikasiRisikoOpdOperasionalItem;
-use App\Models\Risiko\IdentifikasiRisikoPemdaItem;
 use App\Models\Risiko\PencatatanKejadianRisiko;
 use App\Models\Risiko\PengajuanPenilaianRisiko;
 use App\Models\Risiko\StatusKejadianRisikoOpd;
@@ -32,7 +31,6 @@ class KejadianRisikoService
 
         $query = PencatatanKejadianRisiko::query()
             ->with([
-                'itemPemda',
                 'itemOpd.analisis.tindakPengendalian',
                 'itemOperasional.analisis.tindakPengendalian',
             ])
@@ -49,7 +47,6 @@ class KejadianRisikoService
                 $q->whereRaw('LOWER(sebab) LIKE ?', [$pattern])
                     ->orWhereRaw('LOWER(dampak) LIKE ?', [$pattern])
                     ->orWhereRaw('LOWER(COALESCE(keterangan, \'\')) LIKE ?', [$pattern])
-                    ->orWhereHas('itemPemda', fn (Builder $sub) => $sub->whereRaw('LOWER(kode_risiko) LIKE ?', [$pattern])->orWhereRaw('LOWER(pernyataan_risiko) LIKE ?', [$pattern]))
                     ->orWhereHas('itemOpd', fn (Builder $sub) => $sub->whereRaw('LOWER(kode_risiko) LIKE ?', [$pattern])->orWhereRaw('LOWER(pernyataan_risiko) LIKE ?', [$pattern]))
                     ->orWhereHas('itemOperasional', fn (Builder $sub) => $sub->whereRaw('LOWER(kode_risiko) LIKE ?', [$pattern])->orWhereRaw('LOWER(pernyataan_risiko) LIKE ?', [$pattern]));
             });
@@ -89,24 +86,6 @@ class KejadianRisikoService
     public function getRiskOptions(string $opdId, string $periodeId, User $user): array
     {
         abort_unless($this->policy->view($user, $opdId), 403);
-
-        $pemdaItems = DB::table('identifikasi_risiko_pemda_items as i')
-            ->join('identifikasi_risiko_pemdas as d', 'd.id', '=', 'i.identifikasi_risiko_pemda_id')
-            ->where('d.opd_id', $opdId)
-            ->where('d.periode_penilaian_id', $periodeId)
-            ->select(
-                'i.id',
-                'i.kode_risiko',
-                'i.pernyataan_risiko',
-                'i.kategori_risiko',
-                'i.pemilik_risiko',
-                'i.uraian_dampak',
-                DB::raw("'3a' as source_type"),
-                DB::raw('NULL as rencana_tindak'),
-                DB::raw('NULL as target_waktu'),
-                DB::raw('0 as has_rtp')
-            )
-            ->get();
 
         $opdItems = DB::table('identifikasi_risiko_opd_items as i')
             ->join('identifikasi_risiko_opds as d', 'd.id', '=', 'i.identifikasi_risiko_opd_id')
@@ -149,10 +128,9 @@ class KejadianRisikoService
             ->get();
 
         return [
-            'pemda' => $pemdaItems,
             'opd' => $opdItems,
             'operasional' => $operasionalItems,
-            'all' => $pemdaItems->concat($opdItems)->concat($operasionalItems)->values(),
+            'all' => $opdItems->concat($operasionalItems)->values(),
         ];
     }
 
@@ -189,7 +167,6 @@ class KejadianRisikoService
                 'opd_id' => $opdId,
                 'periode_penilaian_id' => $periodeId,
                 'source_type' => $sourceType,
-                'identifikasi_risiko_pemda_item_id' => $sourceType === '3a' ? $riskItemId : null,
                 'identifikasi_risiko_opd_item_id' => $sourceType === '3b' ? $riskItemId : null,
                 'identifikasi_risiko_opd_operasional_item_id' => $sourceType === '3c' ? $riskItemId : null,
                 'tanggal_kejadian' => $data['tanggal_kejadian'],
@@ -241,7 +218,6 @@ class KejadianRisikoService
                 $this->validateRiskItemBelongsToOpd($sourceType, $riskItemId, $opdId, $periodeId);
 
                 $incident->source_type = $sourceType;
-                $incident->identifikasi_risiko_pemda_item_id = $sourceType === '3a' ? $riskItemId : null;
                 $incident->identifikasi_risiko_opd_item_id = $sourceType === '3b' ? $riskItemId : null;
                 $incident->identifikasi_risiko_opd_operasional_item_id = $sourceType === '3c' ? $riskItemId : null;
             }
@@ -268,7 +244,6 @@ class KejadianRisikoService
             $incident->save();
 
             return $incident->fresh([
-                'itemPemda',
                 'itemOpd.analisis.tindakPengendalian',
                 'itemOperasional.analisis.tindakPengendalian',
             ]);
@@ -357,8 +332,7 @@ class KejadianRisikoService
     private function assertUserCanEdit(User $user, string $opdId): void
     {
         $hasPermission = $user->can('identifikasi_risiko_opd.edit')
-            || $user->can('identifikasi_risiko_opd_operasional.edit')
-            || $user->can('identifikasi_risiko_pemda.edit');
+            || $user->can('identifikasi_risiko_opd_operasional.edit');
 
         $isAuthorized = $hasPermission
             && $this->policy->view($user, $opdId)
@@ -370,9 +344,6 @@ class KejadianRisikoService
     private function validateRiskItemBelongsToOpd(string $sourceType, string $riskItemId, string $opdId, string $periodeId): void
     {
         $exists = match ($sourceType) {
-            '3a' => IdentifikasiRisikoPemdaItem::whereKey($riskItemId)
-                ->whereHas('dokumen', fn ($q) => $q->where('opd_id', $opdId)->where('periode_penilaian_id', $periodeId))
-                ->exists(),
             '3b' => IdentifikasiRisikoOpdItem::whereKey($riskItemId)
                 ->whereHas('dokumen', fn ($q) => $q->where('opd_id', $opdId)->where('periode_penilaian_id', $periodeId))
                 ->exists(),

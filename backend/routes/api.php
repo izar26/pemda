@@ -20,7 +20,6 @@ use App\Http\Controllers\Api\Risiko\AnalisisRisikoController;
 use App\Http\Controllers\Api\Risiko\FraudRiskAssessmentController;
 use App\Http\Controllers\Api\Risiko\IdentifikasiRisikoOpdController;
 use App\Http\Controllers\Api\Risiko\IdentifikasiRisikoOpdOperasionalController;
-use App\Http\Controllers\Api\Risiko\IdentifikasiRisikoPemdaController;
 use App\Http\Controllers\Api\Risiko\KejadianRisikoController;
 use App\Http\Controllers\Api\Risiko\KomunikasiPengendalianController;
 use App\Http\Controllers\Api\Risiko\KonteksOperasionalController;
@@ -213,14 +212,6 @@ Route::middleware(['auth:sanctum', 'two_factor.fully_authenticated'])->group(fun
         Route::delete('/konteks-operasional/{konteks}/items/{item}', [KonteksOperasionalController::class, 'destroyItem']);
         Route::apiResource('/konteks-operasional', KonteksOperasionalController::class)->parameters(['konteks-operasional' => 'konteks']);
 
-        // Form 3A: Identifikasi Risiko Strategis Pemda
-        Route::get('/identifikasi-pemda/current', [IdentifikasiRisikoPemdaController::class, 'current']);
-        Route::post('/identifikasi-pemda/header', [IdentifikasiRisikoPemdaController::class, 'saveHeader']);
-        Route::post('/identifikasi-pemda/{dokumen}/items/reorder', [IdentifikasiRisikoPemdaController::class, 'reorderItems']);
-        Route::post('/identifikasi-pemda/{dokumen}/items', [IdentifikasiRisikoPemdaController::class, 'storeItem']);
-        Route::put('/identifikasi-pemda/{dokumen}/items/{item}', [IdentifikasiRisikoPemdaController::class, 'updateItem']);
-        Route::delete('/identifikasi-pemda/{dokumen}/items/{item}', [IdentifikasiRisikoPemdaController::class, 'destroyItem']);
-
         // Form 3B: Identifikasi Risiko Strategis OPD
         Route::get('/identifikasi-opd/current', [IdentifikasiRisikoOpdController::class, 'current']);
         Route::post('/identifikasi-opd/header', [IdentifikasiRisikoOpdController::class, 'saveHeader']);
@@ -232,6 +223,10 @@ Route::middleware(['auth:sanctum', 'two_factor.fully_authenticated'])->group(fun
         // Form 3C: Identifikasi Risiko Operasional OPD
         Route::get('/identifikasi-operasional/current', [IdentifikasiRisikoOpdOperasionalController::class, 'current']);
         Route::post('/identifikasi-operasional/header', [IdentifikasiRisikoOpdOperasionalController::class, 'saveHeader']);
+        Route::post('/identifikasi-operasional/{dokumen}/konteks-items/reorder', [IdentifikasiRisikoOpdOperasionalController::class, 'reorderKonteksItems']);
+        Route::post('/identifikasi-operasional/{dokumen}/konteks-items', [IdentifikasiRisikoOpdOperasionalController::class, 'storeKonteksItem']);
+        Route::put('/identifikasi-operasional/{dokumen}/konteks-items/{konteksItem}', [IdentifikasiRisikoOpdOperasionalController::class, 'updateKonteksItem']);
+        Route::delete('/identifikasi-operasional/{dokumen}/konteks-items/{konteksItem}', [IdentifikasiRisikoOpdOperasionalController::class, 'destroyKonteksItem']);
         Route::post('/identifikasi-operasional/{dokumen}/items/reorder', [IdentifikasiRisikoOpdOperasionalController::class, 'reorderItems']);
         Route::post('/identifikasi-operasional/{dokumen}/items', [IdentifikasiRisikoOpdOperasionalController::class, 'storeItem']);
         Route::put('/identifikasi-operasional/{dokumen}/items/{item}', [IdentifikasiRisikoOpdOperasionalController::class, 'updateItem']);
@@ -240,6 +235,8 @@ Route::middleware(['auth:sanctum', 'two_factor.fully_authenticated'])->group(fun
         Route::get('/analisis-risiko', [AnalisisRisikoController::class, 'index']);
         Route::put('/analisis-risiko/{source}/{item}', [AnalisisRisikoController::class, 'save'])->whereIn('source', ['3b', '3c'])->whereUuid('item');
         Route::get('/tindak-pengendalian', [TindakPengendalianController::class, 'index']);
+        Route::get('/tindak-pengendalian/candidates', [TindakPengendalianController::class, 'candidates']);
+        Route::patch('/tindak-pengendalian/{source}/{item}/prioritas', [TindakPengendalianController::class, 'setPrioritasManual'])->whereIn('source', ['3b', '3c'])->whereUuid('item');
         Route::put('/tindak-pengendalian/{source}/{item}', [TindakPengendalianController::class, 'save'])->whereIn('source', ['3b', '3c'])->whereUuid('item');
         Route::get('/peta-risiko', [PetaRisikoController::class, 'index']);
         Route::get('/komunikasi-pengendalian', [KomunikasiPengendalianController::class, 'index']);

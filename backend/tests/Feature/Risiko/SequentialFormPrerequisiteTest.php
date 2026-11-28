@@ -105,7 +105,7 @@ class SequentialFormPrerequisiteTest extends TestCase
 
         $this->getJson("/api/risiko/pengajuan/status?{$query}")
             ->assertOk()
-            ->assertJsonPath('data.unlocked_forms', ['2b', '2c', '3a', '3b', '3c', 'rca', '4', '5', '6', '7', '8'])
+            ->assertJsonPath('data.unlocked_forms', ['2b', '2c', '3b', '3c', 'rca', '4', '5', '6', '7', '8'])
             ->assertJsonPath('data.first_incomplete_form.code', '8');
 
         // After 8 is complete, 9 unlocks, 10 and fra remain LOCKED
@@ -113,7 +113,7 @@ class SequentialFormPrerequisiteTest extends TestCase
 
         $this->getJson("/api/risiko/pengajuan/status?{$query}")
             ->assertOk()
-            ->assertJsonPath('data.unlocked_forms', ['2b', '2c', '3a', '3b', '3c', 'rca', '4', '5', '6', '7', '8', '9'])
+            ->assertJsonPath('data.unlocked_forms', ['2b', '2c', '3b', '3c', 'rca', '4', '5', '6', '7', '8', '9'])
             ->assertJsonPath('data.first_incomplete_form.code', '9');
 
         // After 9 is complete, 10 unlocks, fra remains LOCKED
@@ -121,7 +121,7 @@ class SequentialFormPrerequisiteTest extends TestCase
 
         $this->getJson("/api/risiko/pengajuan/status?{$query}")
             ->assertOk()
-            ->assertJsonPath('data.unlocked_forms', ['2b', '2c', '3a', '3b', '3c', 'rca', '4', '5', '6', '7', '8', '9', '10'])
+            ->assertJsonPath('data.unlocked_forms', ['2b', '2c', '3b', '3c', 'rca', '4', '5', '6', '7', '8', '9', '10'])
             ->assertJsonPath('data.first_incomplete_form.code', '10');
 
         // After 10 is complete, fra unlocks
@@ -129,7 +129,7 @@ class SequentialFormPrerequisiteTest extends TestCase
 
         $this->getJson("/api/risiko/pengajuan/status?{$query}")
             ->assertOk()
-            ->assertJsonPath('data.unlocked_forms', ['2b', '2c', '3a', '3b', '3c', 'rca', '4', '5', '6', '7', '8', '9', '10', 'fra'])
+            ->assertJsonPath('data.unlocked_forms', ['2b', '2c', '3b', '3c', 'rca', '4', '5', '6', '7', '8', '9', '10', 'fra'])
             ->assertJsonPath('data.first_incomplete_form.code', 'fra');
     }
 
@@ -200,7 +200,7 @@ class SequentialFormPrerequisiteTest extends TestCase
         ])->assertOk();
     }
 
-    public function test_backend_rejects_early_forms_2c_and_3a_when_preceding_form_incomplete(): void
+    public function test_backend_rejects_early_forms_2c_and_3b_when_preceding_form_incomplete(): void
     {
         Sanctum::actingAs($this->operator);
 
@@ -211,7 +211,7 @@ class SequentialFormPrerequisiteTest extends TestCase
             'informasi_lain' => 'Test',
         ])->assertUnprocessable()->assertJsonValidationErrors(['prerequisite']);
 
-        // Complete 2B, still cannot save 3A before 2C
+        // Complete 2B, still cannot save 3B before 2C
         $this->ensureForm2bComplete((string) $this->opd->id, (string) $this->periode->id);
         $urusan = MasterUrusanPemerintahan::create([
             'kode' => '02',
@@ -220,7 +220,7 @@ class SequentialFormPrerequisiteTest extends TestCase
             'urutan' => 1,
         ]);
 
-        $this->postJson('/api/risiko/identifikasi-pemda/header', [
+        $this->postJson('/api/risiko/identifikasi-opd/header', [
             'opd_id' => $this->opd->id,
             'periode_penilaian_id' => $this->periode->id,
             'master_urusan_pemerintahan_id' => $urusan->id,
@@ -245,7 +245,7 @@ class SequentialFormPrerequisiteTest extends TestCase
             'submitted_by' => $this->operator->id,
         ]);
 
-        foreach (['2b', '2c', '3a', '3b', '3c', 'rca', '4', '5', '6', '7', '8', '9', '10', 'fra'] as $code) {
+        foreach (['2b', '2c', '3b', '3c', 'rca', '4', '5', '6', '7', '8', '9', '10', 'fra'] as $code) {
             $isRejected = in_array($code, ['2b', '9'], true);
             PengajuanPenilaianRisikoItem::create([
                 'pengajuan_id' => $submission->id,
@@ -270,10 +270,10 @@ class SequentialFormPrerequisiteTest extends TestCase
             'periode_penilaian_id' => $this->periode->id,
         ]);
 
-        // In post-submit revision mode, all 14 forms stay navigable in unlocked_forms
+        // In post-submit revision mode, all 13 forms stay navigable in unlocked_forms
         $this->getJson("/api/risiko/pengajuan/status?{$query}")
             ->assertOk()
-            ->assertJsonCount(14, 'data.unlocked_forms')
+            ->assertJsonCount(13, 'data.unlocked_forms')
             ->assertJsonPath('data.editable_forms', ['2b', '9']);
 
         // Operator CAN still edit rejected Form 9 directly, while non-rejected Form 10 stays 403

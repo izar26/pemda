@@ -57,7 +57,7 @@ export function PemantauanPengendalianPage() {
     ],
     queryFn: () =>
       pemantauanApi.list(opdId, periodeId!, page, search, source, status),
-    enabled: Boolean(opdId && periodeId && wizard.readiness?.is_6_complete),
+    enabled: Boolean(opdId && periodeId && wizard.readiness?.is_8_complete),
   })
 
   const save = useMutation({
@@ -99,7 +99,7 @@ export function PemantauanPengendalianPage() {
     Boolean(
       belongsToSubmission &&
         wizard.hasAuditor &&
-        wizard.readiness?.is_6_complete &&
+        wizard.readiness?.is_8_complete &&
         !wizard.isLocked &&
         !wizard.readiness?.is_9_approved &&
         hasPermission(
@@ -122,7 +122,7 @@ export function PemantauanPengendalianPage() {
         <RisikoWizardHeader
           pageTitle='Rancangan Pemantauan atas Pengendalian Intern (Form 9)'
           formCode='9'
-          stepNumber={12}
+          stepNumber={11}
           currentStepId='9'
           steps={wizard.steps}
           completedCount={wizard.completedCount}
@@ -147,9 +147,9 @@ export function PemantauanPengendalianPage() {
           serta jadwal pemantauan triwulanan atas pengendalian intern.
         </p>
 
-        {!wizard.readiness?.is_6_complete ? (
+        {!wizard.readiness?.is_8_complete ? (
           <p className='rounded-lg border p-4 text-sm'>
-            Lengkapi Rencana Tindak Pengendalian (Form 6) terlebih dahulu.
+            Lengkapi Pengkomunikasian Pengendalian (Form 8) terlebih dahulu.
           </p>
         ) : (
           <>

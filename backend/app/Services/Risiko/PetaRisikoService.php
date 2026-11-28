@@ -246,6 +246,9 @@ class PetaRisikoService
             'opd' => $opd,
             'periode' => $periode,
             'matrices' => [
+                'referensi' => [
+                    'cells' => array_values($matrixTemplate),
+                ],
                 'inherent' => [
                     'cells' => $inherentCells,
                     'total_risks' => $rawRisks->count(),

@@ -7,9 +7,10 @@ namespace App\Services\Risiko;
 use App\Models\Master\MasterPemilikRisiko;
 use App\Models\Opd;
 use App\Models\Perencanaan\PeriodePenilaian;
+use App\Models\Risiko\IdentifikasiRisikoOpd;
 use App\Models\Risiko\IdentifikasiRisikoOpdOperasional;
 use App\Models\Risiko\IdentifikasiRisikoOpdOperasionalItem;
-use App\Models\Risiko\IdentifikasiRisikoPemda;
+use App\Models\Risiko\KonteksOperasional;
 use App\Models\Risiko\KonteksOperasionalItem;
 use App\Models\Risiko\RootCauseAnalysis;
 use App\Models\User;
@@ -35,8 +36,69 @@ class IdentifikasiRisikoOpdOperasionalService
     ];
 
     public function __construct(
-        protected PengajuanReadinessService $readinessService
+        protected PengajuanReadinessService $readinessService,
+        protected KonteksOperasionalService $konteksService
     ) {}
+
+    public function resolveKonteksForDocument(IdentifikasiRisikoOpdOperasional $dokumen): KonteksOperasional
+    {
+        $konteks = KonteksOperasional::where('opd_id', $dokumen->opd_id)
+            ->where('periode_penilaian_id', $dokumen->periode_penilaian_id)
+            ->first()
+            ?? $this->konteksService->getKonteksByOpd((string) $dokumen->opd_id, (string) $dokumen->periode_penilaian_id);
+
+        if (! $konteks) {
+            throw ValidationException::withMessages([
+                'konteks' => 'Lengkapi Form 2B terlebih dahulu sebelum menambah Program/Kegiatan/Sub-Kegiatan pada Form 3C.',
+            ]);
+        }
+
+        return $konteks;
+    }
+
+    /**
+     * Create or update a Form 2C hierarchy node directly from Form 3C.
+     *
+     * @param  array<string, mixed>  $data
+     */
+    public function saveKonteksItem(
+        IdentifikasiRisikoOpdOperasional $dokumen,
+        array $data,
+        ?string $konteksItemId = null,
+        ?User $user = null
+    ): KonteksOperasionalItem {
+        $this->readinessService->assertOpdCanEdit((string) $dokumen->opd_id, (string) $dokumen->periode_penilaian_id, $user, '3c');
+        $konteks = $this->resolveKonteksForDocument($dokumen);
+
+        return $this->konteksService->saveItem($konteks, $data, $konteksItemId);
+    }
+
+    public function deleteKonteksItem(
+        IdentifikasiRisikoOpdOperasional $dokumen,
+        string $konteksItemId,
+        ?User $user = null
+    ): void {
+        $this->readinessService->assertOpdCanEdit((string) $dokumen->opd_id, (string) $dokumen->periode_penilaian_id, $user, '3c');
+        $konteks = $this->resolveKonteksForDocument($dokumen);
+
+        $this->konteksService->deleteItem($konteks, $konteksItemId);
+    }
+
+    /**
+     * Reorder Form 2C hierarchy nodes directly from Form 3C.
+     *
+     * @param  array<int, string>  $orderedIds
+     */
+    public function reorderKonteksItems(
+        IdentifikasiRisikoOpdOperasional $dokumen,
+        array $orderedIds,
+        ?User $user = null
+    ): void {
+        $this->readinessService->assertOpdCanEdit((string) $dokumen->opd_id, (string) $dokumen->periode_penilaian_id, $user, '3c');
+        $konteks = $this->resolveKonteksForDocument($dokumen);
+
+        $this->konteksService->reorderItems($konteks, $orderedIds);
+    }
 
     /**
      * Resolve active evaluation period ID.
@@ -99,11 +161,13 @@ class IdentifikasiRisikoOpdOperasionalService
             $isNew = ! $dokumen->exists;
             $opd = Opd::find($opdId);
 
-            $urusanId = IdentifikasiRisikoPemda::where('opd_id', $opdId)
-                ->where('periode_penilaian_id', $periodeId)
-                ->value('master_urusan_pemerintahan_id');
+            $urusanId = $data['master_urusan_pemerintahan_id']
+                ?? IdentifikasiRisikoOpd::where('opd_id', $opdId)
+                    ->where('periode_penilaian_id', $periodeId)
+                    ->value('master_urusan_pemerintahan_id')
+                ?? $dokumen->master_urusan_pemerintahan_id;
             if (! $urusanId) {
-                throw ValidationException::withMessages(['master_urusan_pemerintahan_id' => 'Pilih urusan pemerintahan pada Form 3A terlebih dahulu.']);
+                throw ValidationException::withMessages(['master_urusan_pemerintahan_id' => 'Pilih urusan pemerintahan pada Form 3B terlebih dahulu.']);
             }
 
             $singkatanOpd = $data['singkatan_opd'] ?? null;
@@ -136,12 +200,12 @@ class IdentifikasiRisikoOpdOperasionalService
     private function assertSubKegiatanForm2c(IdentifikasiRisikoOpdOperasional $dokumen, array $data): void
     {
         $exists = KonteksOperasionalItem::whereKey($data['operasional_sub_kegiatan_id'])
-            ->where('jenis', 'sub_kegiatan')
+            ->whereIn('jenis', ['program', 'kegiatan', 'sub_kegiatan'])
             ->whereHas('konteks', fn ($query) => $query->where('opd_id', $dokumen->opd_id)
                 ->where('periode_penilaian_id', $dokumen->periode_penilaian_id))
             ->exists();
         if (! $exists) {
-            throw ValidationException::withMessages(['operasional_sub_kegiatan_id' => 'Sub-kegiatan harus berasal dari Form 2C OPD dan periode ini.']);
+            throw ValidationException::withMessages(['operasional_sub_kegiatan_id' => 'Program, kegiatan, atau sub-kegiatan harus berasal dari Form 2C OPD dan periode ini.']);
         }
     }
 
@@ -182,6 +246,8 @@ class IdentifikasiRisikoOpdOperasionalService
             $item->kode_risiko = $kodeRisiko;
             $item->pemilik_risiko = ! empty($data['pemilik_risiko']) ? trim((string) $data['pemilik_risiko']) : null;
             $item->sifat_risiko = $data['sifat_risiko'] ?? 'C';
+            $item->uraian_sebab = ! empty($data['uraian_sebab']) ? trim((string) $data['uraian_sebab']) : null;
+            $item->sumber_risiko = $data['sumber_risiko'] ?? null;
             $item->uraian_dampak = ! empty($data['uraian_dampak']) ? trim((string) $data['uraian_dampak']) : null;
             $item->pihak_terkena = ! empty($data['pihak_terkena']) ? trim((string) $data['pihak_terkena']) : null;
             $item->urutan = $nextUrutan;
@@ -233,6 +299,12 @@ class IdentifikasiRisikoOpdOperasionalService
             $item->pernyataan_risiko = trim((string) $data['pernyataan_risiko']);
             $item->pemilik_risiko = ! empty($data['pemilik_risiko']) ? trim((string) $data['pemilik_risiko']) : null;
             $item->sifat_risiko = $data['sifat_risiko'] ?? $item->sifat_risiko;
+            if (array_key_exists('uraian_sebab', $data)) {
+                $item->uraian_sebab = ! empty($data['uraian_sebab']) ? trim((string) $data['uraian_sebab']) : null;
+            }
+            if (array_key_exists('sumber_risiko', $data)) {
+                $item->sumber_risiko = $data['sumber_risiko'];
+            }
             $item->uraian_dampak = ! empty($data['uraian_dampak']) ? trim((string) $data['uraian_dampak']) : null;
             $item->pihak_terkena = ! empty($data['pihak_terkena']) ? trim((string) $data['pihak_terkena']) : null;
             $item->updated_by = $user?->id;

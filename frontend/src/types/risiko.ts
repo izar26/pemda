@@ -253,8 +253,7 @@ export type JenisPenyebabRca =
 
 export interface RootCauseAnalysis {
   id: string
-  source_type?: '3a' | '3b' | '3c'
-  identifikasi_risiko_pemda_item_id?: string | null
+  source_type?: '3b' | '3c'
   identifikasi_risiko_opd_item_id?: string | null
   identifikasi_risiko_opd_operasional_item_id?: string | null
   why_1?: string | null
@@ -306,6 +305,8 @@ export interface IdentifikasiRisikoPemdaItem {
   urutan: number
   uraian_sebab?: string | null
   sumber_risiko?: JenisPenyebabRca | null
+  rca_uraian_sebab?: string | null
+  rca_sumber_risiko?: JenisPenyebabRca | null
   kegiatan_pengendalian?: string | null
   has_rca: boolean
   rca?: RootCauseAnalysis | null
@@ -377,6 +378,7 @@ export interface IdentifikasiRisikoPemdaMeta {
     nama: string
   }>
   kategori_options: KategoriRisikoPemda[]
+  penyebab_risiko_options?: JenisPenyebabRca[]
 }
 
 export interface IdentifikasiRisikoOpdItem {
@@ -399,6 +401,8 @@ export interface IdentifikasiRisikoOpdItem {
   urutan: number
   uraian_sebab?: string | null
   sumber_risiko?: JenisPenyebabRca | null
+  rca_uraian_sebab?: string | null
+  rca_sumber_risiko?: JenisPenyebabRca | null
   kegiatan_pengendalian?: string | null
   has_rca: boolean
   rca?: RootCauseAnalysis | null
@@ -473,6 +477,7 @@ export interface IdentifikasiRisikoOpdMeta {
     nama: string
   }>
   kategori_options: KategoriRisikoPemda[]
+  penyebab_risiko_options?: JenisPenyebabRca[]
 }
 
 // ==========================================
@@ -501,9 +506,14 @@ export interface IdentifikasiRisikoOpdOperasionalItem {
   urutan: number
   uraian_sebab?: string | null
   sumber_risiko?: JenisPenyebabRca | null
+  rca_uraian_sebab?: string | null
+  rca_sumber_risiko?: JenisPenyebabRca | null
   kegiatan_pengendalian?: string | null
   has_rca: boolean
   rca?: RootCauseAnalysis | null
+  konteks_item_jenis?: KonteksOperasionalItemJenis | string | null
+  konteks_item_kode?: string | null
+  konteks_item_nama?: string | null
   sub_kegiatan?: {
     id: string
     kode: string
@@ -550,6 +560,8 @@ export interface IdentifikasiRisikoOpdOperasional {
 
 export interface IdentifikasiRisikoOpdOperasionalMeta {
   form_2c_exists: boolean
+  konteks_2c_id?: string | null
+  programs_from_2c?: KonteksOperasionalItemNode[]
   sub_kegiatans_from_2c: Array<{
     id: string
     kode: string
@@ -559,6 +571,11 @@ export interface IdentifikasiRisikoOpdOperasionalMeta {
     indikator_keluaran: string | null
   }>
   probis_options: string[]
+  urusan_from_3b?: {
+    id: string
+    kode: string
+    nama: string
+  } | null
   urusan_pemerintahans: Array<{
     id: string
     kode: string
@@ -569,6 +586,7 @@ export interface IdentifikasiRisikoOpdOperasionalMeta {
     nama: string
   }>
   kategori_options: KategoriRisikoPemda[]
+  penyebab_risiko_options?: JenisPenyebabRca[]
 }
 
 

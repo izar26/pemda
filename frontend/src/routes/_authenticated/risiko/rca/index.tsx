@@ -12,7 +12,8 @@ export const Route = createFileRoute('/_authenticated/risiko/rca/')({
     if (
       !isSuperadmin &&
       !permissions.includes('rca.view') &&
-      !permissions.includes('identifikasi_risiko_pemda.view') &&
+      !permissions.includes('identifikasi_risiko_opd.view') &&
+      !permissions.includes('identifikasi_risiko_opd_operasional.view') &&
       !permissions.includes('review_risiko.view') &&
       !permissions.includes('laporan.view')
     ) {

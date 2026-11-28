@@ -64,7 +64,7 @@ const draftReadiness = {
   can_forward_revision_auditor: false,
   can_resubmit_pengawas: false,
   can_review_pengawas: false,
-  unlocked_forms: ['2b', '2c', '3a', '3b', '3c', 'rca', '4', '5', '6', '7', '8'],
+  unlocked_forms: ['2b', '2c', '3b', '3c', 'rca', '4', '5', '6', '7', '8'],
   submission: {
     id: 'sub-1',
     opd_id: 'opd-1',
@@ -91,9 +91,9 @@ function renderHeader(props: {
       <RisikoWizardHeader
         currentStepId={props.currentStepId}
         steps={props.steps}
-        completedCount={10}
-        totalSteps={14}
-        progressPercentage={71}
+        completedCount={9}
+        totalSteps={13}
+        progressPercentage={69}
         readiness={props.readiness}
         effectiveOpdId='opd-1'
         activePeriodeId='per-1'
@@ -109,8 +109,8 @@ describe('RisikoWizardHeader direct URL sequential guard', () => {
   })
 
   it('redirects to last unlocked step with toast when accessing locked step URL directly', async () => {
-    // Steps 0..10 (2b..8) unlocked; step 11 (Form 9) is locked because Form 8 is not complete
-    const steps = buildSteps(10)
+    // Steps 0..9 (2b..8) unlocked; step 10 (Form 9) is locked because Form 8 is not complete
+    const steps = buildSteps(9)
 
     await renderHeader({
       currentStepId: '9',
@@ -128,7 +128,7 @@ describe('RisikoWizardHeader direct URL sequential guard', () => {
   })
 
   it('does not redirect when current step is unlocked', async () => {
-    const steps = buildSteps(10)
+    const steps = buildSteps(9)
 
     await renderHeader({
       currentStepId: '8',

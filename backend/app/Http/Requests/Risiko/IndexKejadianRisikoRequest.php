@@ -21,7 +21,7 @@ class IndexKejadianRisikoRequest extends FormRequest
             'page' => ['sometimes', 'integer', 'min:1'],
             'per_page' => ['sometimes', 'integer', 'min:1', 'max:100'],
             'search' => ['nullable', 'string', 'max:200'],
-            'source' => ['nullable', 'in:3a,3b,3c'],
+            'source' => ['nullable', 'in:3b,3c'],
         ];
     }
 }

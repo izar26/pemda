@@ -25,6 +25,7 @@ class AnalisisRisiko extends Model
     protected $casts = [
         'pengendalian_ada' => 'boolean',
         'pengendalian_memadai' => 'boolean',
+        'is_prioritas_manual' => 'boolean',
         'inheren_kemungkinan' => 'integer',
         'inheren_dampak' => 'integer',
         'residual_kemungkinan' => 'integer',

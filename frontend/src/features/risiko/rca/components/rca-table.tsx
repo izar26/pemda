@@ -13,12 +13,11 @@ interface RcaTableProps {
   onEditRca: (rca: RootCauseAnalysis) => void
 }
 
-type FormFilter = 'all' | '3a' | '3b' | '3c'
+type FormFilter = 'all' | '3b' | '3c'
 
 function sourceOf(rca: RootCauseAnalysis): Exclude<FormFilter, 'all'> {
   if (rca.source_type === '3c' || rca.identifikasi_risiko_opd_operasional_item_id) return '3c'
-  if (rca.source_type === '3b' || rca.identifikasi_risiko_opd_item_id) return '3b'
-  return '3a'
+  return '3b'
 }
 
 function isComplete(rca: RootCauseAnalysis) {
@@ -58,7 +57,7 @@ export function RcaTable({ rcaList, canEdit, onEditRca }: RcaTableProps) {
         <div className='flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between'>
           <Tabs value={activeTab} onValueChange={(value) => setActiveTab(value as FormFilter)} className='min-w-0'>
             <TabsList className='flex h-auto w-full flex-wrap justify-start gap-1 p-1'>
-              {([['all', 'Semua'], ['3a', 'Pemda (3A)'], ['3b', 'OPD (3B)'], ['3c', 'Operasional (3C)']] as const).map(([id, label]) => (
+              {([['all', 'Semua'], ['3b', 'OPD (3B)'], ['3c', 'Operasional (3C)']] as const).map(([id, label]) => (
                 <TabsTrigger key={id} value={id} className='min-h-8 text-xs'>
                   {label} <span className='ml-1 text-muted-foreground'>({id === 'all' ? rcaList.length : rcaList.filter((r) => sourceOf(r) === id).length})</span>
                 </TabsTrigger>
@@ -82,7 +81,7 @@ export function RcaTable({ rcaList, canEdit, onEditRca }: RcaTableProps) {
       {visible.length === 0 ? (
         <div className='rounded-lg border bg-card p-6 text-center text-sm text-muted-foreground'>
           {rcaList.length === 0 ? (
-            <div className='space-y-3'><p>Belum ada risiko untuk dianalisis. Tambahkan risiko pada Form 3A, 3B, atau 3C.</p><Button type='button' variant='outline' size='sm' onClick={() => navigate({ to: '/risiko/identifikasi-pemda' })}>Buka Form 3A</Button></div>
+            <div className='space-y-3'><p>Belum ada risiko untuk dianalisis. Tambahkan risiko pada Form 3B atau 3C.</p><Button type='button' variant='outline' size='sm' onClick={() => navigate({ to: '/risiko/identifikasi-opd' })}>Buka Form 3B</Button></div>
           ) : <p>Tidak ada risiko yang sesuai dengan filter. Ubah pencarian atau filter untuk melihat risiko lainnya.</p>}
         </div>
       ) : (

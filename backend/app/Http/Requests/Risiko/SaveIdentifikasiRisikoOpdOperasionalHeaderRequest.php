@@ -59,6 +59,7 @@ class SaveIdentifikasiRisikoOpdOperasionalHeaderRequest extends FormRequest
             ],
             'master_urusan_pemerintahan_id' => [
                 'sometimes',
+                'nullable',
                 'uuid',
                 Rule::exists('master_urusan_pemerintahans', 'id')->where('is_active', true),
             ],

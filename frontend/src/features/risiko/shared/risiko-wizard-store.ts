@@ -10,7 +10,6 @@ import { useAuthStore } from '@/stores/auth-store'
 export type RisikoWizardStepId =
   | '2b'
   | '2c'
-  | '3a'
   | '3b'
   | '3c'
   | 'rca'
@@ -36,8 +35,8 @@ export interface RisikoWizardStepConfig {
 }
 
 /**
- * 14 Active Wizard Step Definitions (SPIP / BPKP Pemda):
- * Form 2B -> Form 2C -> Form 3A -> Form 3B -> Form 3C -> Form RCA ->
+ * 13 Active Wizard Step Definitions (SPIP / BPKP Pemda):
+ * Form 2B -> Form 2C -> Form 3B -> Form 3C -> Form RCA ->
  * Form 4 -> Form 5 -> Form 6 -> Form 7 -> Form 8 -> Form 9 -> Form 10 -> Form FRA.
  */
 export const RISIKO_WIZARD_STEPS: RisikoWizardStepConfig[] = [
@@ -65,18 +64,6 @@ export const RISIKO_WIZARD_STEPS: RisikoWizardStepConfig[] = [
   },
   {
     stepNumber: 3,
-    id: '3a',
-    code: '3A',
-    title: 'Identifikasi Risiko Pemda (3A)',
-    shortTitle: 'Identifikasi Pemda',
-    subtitle:
-      'Identifikasi Pernyataan Risiko Strategis Pemda Berdasarkan Urusan',
-    url: '/risiko/identifikasi-pemda',
-    requiredPermission: 'identifikasi_risiko_pemda.view',
-    isImplemented: true,
-  },
-  {
-    stepNumber: 4,
     id: '3b',
     code: '3B',
     title: 'Identifikasi Risiko OPD (3B)',
@@ -87,7 +74,7 @@ export const RISIKO_WIZARD_STEPS: RisikoWizardStepConfig[] = [
     isImplemented: true,
   },
   {
-    stepNumber: 5,
+    stepNumber: 4,
     id: '3c',
     code: '3C',
     title: 'Identifikasi Risiko Operasional (3C)',
@@ -98,19 +85,19 @@ export const RISIKO_WIZARD_STEPS: RisikoWizardStepConfig[] = [
     isImplemented: true,
   },
   {
-    stepNumber: 6,
+    stepNumber: 5,
     id: 'rca',
     code: 'RCA',
     title: 'Root Cause Analysis (RCA)',
     shortTitle: 'Analisis RCA',
     subtitle:
-      'Analisis Mendalam Akar Masalah (5-Whys) untuk Risiko 3A, 3B & 3C',
+      'Analisis Mendalam Akar Masalah (5-Whys) untuk Risiko 3B & 3C',
     url: '/risiko/rca',
     requiredPermission: 'rca.view',
     isImplemented: true,
   },
   {
-    stepNumber: 7,
+    stepNumber: 6,
     id: '4',
     code: '4',
     title: 'Analisis dan Evaluasi Risiko (4)',
@@ -121,7 +108,7 @@ export const RISIKO_WIZARD_STEPS: RisikoWizardStepConfig[] = [
     isImplemented: true,
   },
   {
-    stepNumber: 8,
+    stepNumber: 7,
     id: '5',
     code: '5',
     title: 'Daftar Risiko Prioritas (5)',
@@ -131,7 +118,7 @@ export const RISIKO_WIZARD_STEPS: RisikoWizardStepConfig[] = [
     isImplemented: true,
   },
   {
-    stepNumber: 9,
+    stepNumber: 8,
     id: '6',
     code: '6',
     title: 'Rencana Tindak Pengendalian (6)',
@@ -141,7 +128,7 @@ export const RISIKO_WIZARD_STEPS: RisikoWizardStepConfig[] = [
     isImplemented: true,
   },
   {
-    stepNumber: 10,
+    stepNumber: 9,
     id: '7',
     code: '7',
     title: 'Peta Risiko (7)',
@@ -151,7 +138,7 @@ export const RISIKO_WIZARD_STEPS: RisikoWizardStepConfig[] = [
     isImplemented: true,
   },
   {
-    stepNumber: 11,
+    stepNumber: 10,
     id: '8',
     code: '8',
     title: 'Pengkomunikasian Pengendalian (8)',
@@ -161,7 +148,7 @@ export const RISIKO_WIZARD_STEPS: RisikoWizardStepConfig[] = [
     isImplemented: true,
   },
   {
-    stepNumber: 12,
+    stepNumber: 11,
     id: '9',
     code: '9',
     title: 'Pemantauan Pengendalian (9)',
@@ -171,7 +158,7 @@ export const RISIKO_WIZARD_STEPS: RisikoWizardStepConfig[] = [
     isImplemented: true,
   },
   {
-    stepNumber: 13,
+    stepNumber: 12,
     id: '10',
     code: '10',
     title: 'Pencatatan Kejadian Risiko (10)',
@@ -181,7 +168,7 @@ export const RISIKO_WIZARD_STEPS: RisikoWizardStepConfig[] = [
     isImplemented: true,
   },
   {
-    stepNumber: 14,
+    stepNumber: 13,
     id: 'fra',
     code: 'FRA',
     title: 'Penilaian Risiko Kecurangan (FRA)',
@@ -312,25 +299,6 @@ export function useRisikoWizardProgress(enabled = true) {
       enabled,
   })
 
-  // Fetch Form 3A (Identifikasi Risiko Pemda)
-  const {
-    data: identifikasi3AResponse,
-    isLoading: isLoading3A,
-    refetch: refetch3A,
-  } = useQuery({
-    queryKey: ['risiko-3a-current', effectiveOpdId, activePeriode?.id],
-    queryFn: () =>
-      risikoService.getCurrentIdentifikasiPemda({
-        opd_id: effectiveOpdId,
-        periode_penilaian_id: activePeriode?.id,
-      }),
-    enabled:
-      Boolean(user) &&
-      Boolean(effectiveOpdId) &&
-      Boolean(activePeriode?.id) &&
-      enabled,
-  })
-
   // Fetch Form 3B (Identifikasi Risiko Strategis OPD)
   const {
     data: identifikasi3BResponse,
@@ -391,8 +359,6 @@ export function useRisikoWizardProgress(enabled = true) {
 
   const konteks2B = currentKonteksResponse?.data ?? null
   const opdMeta = currentKonteksResponse?.meta
-  const dokumen3A = identifikasi3AResponse?.data ?? null
-  const meta3A = identifikasi3AResponse?.meta ?? null
   const dokumen3B = identifikasi3BResponse?.data ?? null
   const meta3B = identifikasi3BResponse?.meta ?? null
   const dokumen3C = identifikasi3CResponse?.data ?? null
@@ -424,19 +390,13 @@ export function useRisikoWizardProgress(enabled = true) {
       (opdMeta?.operasional_summary?.programs_count || 0) > 0)
   )
 
-  const isStep3ACompleted = Boolean(
-    readFormCompleteness('3a') ??
-    readiness?.is_3a_complete ??
-    (isStep2CCompleted &&
-      dokumen3A &&
-      dokumen3A.master_urusan_pemerintahan_id &&
-      (dokumen3A.items?.length || 0) > 0)
-  )
-
   const isStep3BCompleted = Boolean(
     readFormCompleteness('3b') ??
     readiness?.is_3b_complete ??
-    (isStep3ACompleted && dokumen3B && (dokumen3B.items?.length || 0) > 0)
+    (isStep2CCompleted &&
+      dokumen3B &&
+      dokumen3B.master_urusan_pemerintahan_id &&
+      (dokumen3B.items?.length || 0) > 0)
   )
 
   const isStep3CCompleted = Boolean(
@@ -449,9 +409,6 @@ export function useRisikoWizardProgress(enabled = true) {
     readFormCompleteness('rca') ??
     readiness?.is_rca_complete ??
     (isStep3CCompleted &&
-      dokumen3A?.items &&
-      dokumen3A.items.length > 0 &&
-      dokumen3A.items.every((it) => it.has_rca) &&
       dokumen3B?.items &&
       dokumen3B.items.length > 0 &&
       dokumen3B.items.every((it) => it.has_rca) &&
@@ -476,8 +433,6 @@ export function useRisikoWizardProgress(enabled = true) {
       isCompleted = isStep2BCompleted
     } else if (step.id === '2c') {
       isCompleted = isStep2CCompleted
-    } else if (step.id === '3a') {
-      isCompleted = isStep3ACompleted
     } else if (step.id === '3b') {
       isCompleted = isStep3BCompleted
     } else if (step.id === '3c') {
@@ -545,8 +500,6 @@ export function useRisikoWizardProgress(enabled = true) {
     activePeriode,
     konteks2B,
     opdMeta,
-    dokumen3A,
-    meta3A,
     dokumen3B,
     meta3B,
     dokumen3C,
@@ -557,14 +510,12 @@ export function useRisikoWizardProgress(enabled = true) {
     progressPercentage,
     isStep2BCompleted,
     isStep2CCompleted,
-    isStep3ACompleted,
     isStep3BCompleted,
     isStep3CCompleted,
     isStepRCACompleted,
     readiness,
     isLoadingReadiness,
     refetchReadiness,
-    refetch3A,
     refetch3B,
     refetch3C,
     hasAuditor: Boolean(readiness?.has_auditor),
@@ -574,7 +525,6 @@ export function useRisikoWizardProgress(enabled = true) {
       isLoadingPeriode ||
       (!isOpdRole && isLoadingOpds) ||
       isLoadingKonteks ||
-      isLoading3A ||
       isLoading3B ||
       isLoading3C ||
       isLoadingReadiness,
@@ -582,7 +532,6 @@ export function useRisikoWizardProgress(enabled = true) {
     refetchWizardProgress: async () => {
       await Promise.all([
         refetchWizardProgress(),
-        refetch3A(),
         refetch3B(),
         refetch3C(),
         refetchReadiness(),

@@ -199,8 +199,7 @@ export function KejadianRisikoPage() {
       !wizard.isLocked &&
       !wizard.readiness?.is_10_approved &&
       (hasPermission('identifikasi_risiko_opd.edit') ||
-        hasPermission('identifikasi_risiko_opd_operasional.edit') ||
-        hasPermission('identifikasi_risiko_pemda.edit'))
+        hasPermission('identifikasi_risiko_opd_operasional.edit'))
   )
 
   const items = listQuery.data?.data || []
@@ -250,7 +249,7 @@ export function KejadianRisikoPage() {
         <RisikoWizardHeader
           pageTitle='Pencatatan Kejadian Risiko (Risk Event Log) & RTP (Form 10)'
           formCode='10'
-          stepNumber={13}
+          stepNumber={12}
           currentStepId='10'
           steps={wizard.steps}
           completedCount={wizard.completedCount}
@@ -272,7 +271,7 @@ export function KejadianRisikoPage() {
 
         <p className='text-sm text-muted-foreground'>
           Catat peristiwa risiko konkret yang terjadi pada tahun berjalan
-          berdasarkan risiko teridentifikasi (3A, 3B, dan 3C), serta pantau
+          berdasarkan risiko teridentifikasi (3B dan 3C), serta pantau
           realisasi pelaksanaan Rencana Tindak Pengendalian (RTP Form 6).
         </p>
 
@@ -315,7 +314,6 @@ export function KejadianRisikoPage() {
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value='all'>Semua Sumber Risiko</SelectItem>
-                <SelectItem value='3a'>3A - Strategis Pemda</SelectItem>
                 <SelectItem value='3b'>3B - Strategis OPD</SelectItem>
                 <SelectItem value='3c'>3C - Operasional OPD</SelectItem>
               </SelectContent>

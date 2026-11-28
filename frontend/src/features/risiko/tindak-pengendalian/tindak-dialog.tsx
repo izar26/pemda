@@ -96,6 +96,12 @@ export function TindakDialog({
                 label: 'Pengendalian yang Ada',
                 value: row.pengendalian_uraian || 'Belum ada pengendalian',
               },
+              ...(row.rca_sumber_risiko || row.sumber_risiko
+                ? [{ label: 'Sumber Risiko', value: row.rca_sumber_risiko || row.sumber_risiko }]
+                : []),
+              ...(row.akar_penyebab || row.uraian_sebab
+                ? [{ label: 'Penyebab / Akar Masalah', value: row.akar_penyebab || row.uraian_sebab }]
+                : []),
             ]}
           />
 

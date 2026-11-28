@@ -20,10 +20,17 @@ interface KomunikasiItem {
 }
 
 interface LaporanTable8Props {
-  data: { rows?: KomunikasiItem[] } | KomunikasiItem[] | null
+  data: {
+    rows?: KomunikasiItem[]
+    urusan_pemerintahan?: { id: string; kode: string; nama: string } | null
+  } | KomunikasiItem[] | null
 }
 
 export function LaporanTable8({ data }: LaporanTable8Props) {
+  const urusan =
+    data && !Array.isArray(data) && 'urusan_pemerintahan' in data
+      ? data.urusan_pemerintahan
+      : null
   const items: KomunikasiItem[] = Array.isArray(data)
     ? data
     : data && typeof data === 'object' && 'rows' in data && Array.isArray(data.rows)
@@ -56,6 +63,16 @@ export function LaporanTable8({ data }: LaporanTable8Props) {
           </span>
           <span className='font-bold text-foreground'>{items.length} Risiko Prioritas</span>
         </div>
+        {urusan && (
+          <div className='flex gap-2 sm:col-span-2'>
+            <span className='w-40 shrink-0 text-muted-foreground font-medium'>
+              Urusan Pemerintahan:
+            </span>
+            <span className='font-semibold text-foreground'>
+              {urusan.kode} - {urusan.nama}
+            </span>
+          </div>
+        )}
       </div>
 
       {/* 2. Tabel Formal Pengkomunikasian Pengendalian (Form 8) */}

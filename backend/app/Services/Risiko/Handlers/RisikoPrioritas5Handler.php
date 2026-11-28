@@ -107,6 +107,7 @@ class RisikoPrioritas5Handler implements LaporanFormHandlerInterface, RiskFormHa
             'Skala Residual',
             'Pemilik Risiko',
             'Penyebab (Akar Masalah)',
+            'Sumber Risiko (RCA)',
             'Uraian Dampak',
             'Status Prioritas',
         ];
@@ -118,7 +119,7 @@ class RisikoPrioritas5Handler implements LaporanFormHandlerInterface, RiskFormHa
 
         if (empty($items)) {
             return [
-                ['1', '-', '-', 'Tidak ada risiko prioritas yang melampaui selera risiko untuk periode ini', '-', '-', '-', '-', '-', '-'],
+                ['1', '-', '-', 'Tidak ada risiko prioritas yang melampaui selera risiko untuk periode ini', '-', '-', '-', '-', '-', '-', '-'],
             ];
         }
 
@@ -126,6 +127,9 @@ class RisikoPrioritas5Handler implements LaporanFormHandlerInterface, RiskFormHa
         $rows = [];
         foreach ($items as $row) {
             $r = (array) $row;
+            $statusPrioritas = ((int) ($r['skala_residual'] ?? 0)) > 9
+                ? 'Memerlukan Mitigasi'
+                : 'Prioritas Manual';
             $rows[] = [
                 (string) ($no++),
                 strtoupper((string) ($r['source'] ?? '-')),
@@ -135,8 +139,9 @@ class RisikoPrioritas5Handler implements LaporanFormHandlerInterface, RiskFormHa
                 (string) ($r['skala_residual'] ?? '-'),
                 $r['pemilik_risiko'] ?? '-',
                 $r['akar_penyebab'] ?? '-',
+                $r['rca_sumber_risiko'] ?? '-',
                 $r['uraian_dampak'] ?? '-',
-                'Memerlukan Mitigasi',
+                $statusPrioritas,
             ];
         }
 

@@ -8,9 +8,6 @@ import type {
   KonteksOperasionalItem,
   KonteksOperasionalItemFormData,
   KonteksOperasionalItemNode,
-  IdentifikasiRisikoPemda,
-  IdentifikasiRisikoPemdaItem,
-  IdentifikasiRisikoPemdaMeta,
   IdentifikasiRisikoOpd,
   IdentifikasiRisikoOpdItem,
   IdentifikasiRisikoOpdMeta,
@@ -261,109 +258,6 @@ export const risikoService = {
   },
 
   /**
-   * Get current Form 3A for active period including Form 2B reference metadata.
-   */
-  async getCurrentIdentifikasiPemda(params: { opd_id?: string; periode_penilaian_id?: string } = {}) {
-    const response = await apiClient.get<{
-      data: IdentifikasiRisikoPemda | null
-      meta: IdentifikasiRisikoPemdaMeta
-    }>('/risiko/identifikasi-pemda/current', { params })
-    return response.data
-  },
-
-  /**
-   * Save or update Form 3A header (Urusan Pemerintahan).
-   */
-  async saveIdentifikasiPemdaHeader(data: {
-    opd_id: string
-    periode_penilaian_id?: string
-    master_urusan_pemerintahan_id: string
-    nama_pemda?: string
-  }) {
-    const response = await apiClient.post<{
-      status: string
-      message: string
-      data: IdentifikasiRisikoPemda
-    }>('/risiko/identifikasi-pemda/header', data)
-    return response.data
-  },
-
-  /**
-   * Add a new risk item to Form 3A.
-   */
-  async storeIdentifikasiPemdaItem(
-    dokumenId: string,
-    data: {
-      sasaran_penilaian_id?: string | null
-      sasaran_kustom?: string | null
-      indikator_penilaian_id?: string | null
-      indikator_kustom?: string | null
-      kategori_risiko: string
-      pernyataan_risiko: string
-      pemilik_risiko?: string
-      sifat_risiko: 'C' | 'UC'
-      uraian_dampak?: string | null
-      pihak_terkena?: string | null
-    }
-  ) {
-    const response = await apiClient.post<{
-      status: string
-      message: string
-      data: IdentifikasiRisikoPemdaItem
-    }>(`/risiko/identifikasi-pemda/${dokumenId}/items`, data)
-    return response.data
-  },
-
-  /**
-   * Update an existing risk item in Form 3A.
-   */
-  async updateIdentifikasiPemdaItem(
-    dokumenId: string,
-    itemId: string,
-    data: {
-      sasaran_penilaian_id?: string | null
-      sasaran_kustom?: string | null
-      indikator_penilaian_id?: string | null
-      indikator_kustom?: string | null
-      kategori_risiko?: string
-      pernyataan_risiko?: string
-      pemilik_risiko?: string
-      sifat_risiko?: 'C' | 'UC'
-      uraian_dampak?: string | null
-      pihak_terkena?: string | null
-    }
-  ) {
-    const response = await apiClient.put<{
-      status: string
-      message: string
-      data: IdentifikasiRisikoPemdaItem
-    }>(`/risiko/identifikasi-pemda/${dokumenId}/items/${itemId}`, data)
-    return response.data
-  },
-
-  /**
-   * Delete a risk item in Form 3A.
-   */
-  async deleteIdentifikasiPemdaItem(dokumenId: string, itemId: string) {
-    const response = await apiClient.delete<{
-      status: string
-      message: string
-    }>(`/risiko/identifikasi-pemda/${dokumenId}/items/${itemId}`)
-    return response.data
-  },
-
-  /**
-   * Reorder risk items in Form 3A.
-   */
-  async reorderIdentifikasiPemdaItems(dokumenId: string, itemIds: string[]) {
-    const response = await apiClient.post<{
-      status: string
-      message: string
-    }>(`/risiko/identifikasi-pemda/${dokumenId}/items/reorder`, { item_ids: itemIds })
-    return response.data
-  },
-
-  /**
    * Get current Form 3B document for an OPD in the active evaluation period.
    */
   async getCurrentIdentifikasiOpd(params: { opd_id?: string; periode_penilaian_id?: string } = {}) {
@@ -407,6 +301,8 @@ export const risikoService = {
       pernyataan_risiko: string
       pemilik_risiko?: string
       sifat_risiko: 'C' | 'UC'
+      uraian_sebab?: string | null
+      sumber_risiko?: string | null
       uraian_dampak?: string | null
       pihak_terkena?: string | null
     }
@@ -434,6 +330,8 @@ export const risikoService = {
       pernyataan_risiko?: string
       pemilik_risiko?: string
       sifat_risiko?: 'C' | 'UC'
+      uraian_sebab?: string | null
+      sumber_risiko?: string | null
       uraian_dampak?: string | null
       pihak_terkena?: string | null
     }
@@ -512,6 +410,8 @@ export const risikoService = {
       pernyataan_risiko: string
       pemilik_risiko?: string | null
       sifat_risiko: 'C' | 'UC'
+      uraian_sebab?: string | null
+      sumber_risiko?: string | null
       uraian_dampak?: string | null
       pihak_terkena?: string | null
     }
@@ -539,6 +439,8 @@ export const risikoService = {
       pernyataan_risiko?: string
       pemilik_risiko?: string | null
       sifat_risiko?: 'C' | 'UC'
+      uraian_sebab?: string | null
+      sumber_risiko?: string | null
       uraian_dampak?: string | null
       pihak_terkena?: string | null
     }
@@ -574,9 +476,55 @@ export const risikoService = {
   },
 
   /**
+   * Create a Program/Kegiatan/Sub-Kegiatan node directly from Form 3C (synced to Form 2C).
+   */
+  async storeIdentifikasiOperasionalKonteksItem(dokumenId: string, data: KonteksOperasionalItemFormData) {
+    const response = await apiClient.post<{
+      status: string
+      message: string
+      data: KonteksOperasionalItemNode
+    }>(`/risiko/identifikasi-operasional/${dokumenId}/konteks-items`, data)
+    return response.data
+  },
+
+  /**
+   * Update a Program/Kegiatan/Sub-Kegiatan node directly from Form 3C (synced to Form 2C).
+   */
+  async updateIdentifikasiOperasionalKonteksItem(dokumenId: string, itemId: string, data: KonteksOperasionalItemFormData) {
+    const response = await apiClient.put<{
+      status: string
+      message: string
+      data: KonteksOperasionalItemNode
+    }>(`/risiko/identifikasi-operasional/${dokumenId}/konteks-items/${itemId}`, data)
+    return response.data
+  },
+
+  /**
+   * Delete a Program/Kegiatan/Sub-Kegiatan node directly from Form 3C (synced to Form 2C).
+   */
+  async deleteIdentifikasiOperasionalKonteksItem(dokumenId: string, itemId: string) {
+    const response = await apiClient.delete<{
+      status: string
+      message: string
+    }>(`/risiko/identifikasi-operasional/${dokumenId}/konteks-items/${itemId}`)
+    return response.data
+  },
+
+  /**
+   * Reorder Program/Kegiatan/Sub-Kegiatan nodes directly from Form 3C (synced to Form 2C).
+   */
+  async reorderIdentifikasiOperasionalKonteksItems(dokumenId: string, itemIds: string[]) {
+    const response = await apiClient.post<{
+      status: string
+      message: string
+    }>(`/risiko/identifikasi-operasional/${dokumenId}/konteks-items/reorder`, { item_ids: itemIds })
+    return response.data
+  },
+
+  /**
    * Get all RCA records for an OPD in the active evaluation period.
    */
-  async getRcaList(params: { opd_id?: string; periode_penilaian_id?: string; source_type?: '3a' | '3b' | '3c' } = {}) {
+  async getRcaList(params: { opd_id?: string; periode_penilaian_id?: string; source_type?: '3b' | '3c' } = {}) {
     const response = await apiClient.get<{
       data: RootCauseAnalysis[]
     }>('/risiko/rca', { params })

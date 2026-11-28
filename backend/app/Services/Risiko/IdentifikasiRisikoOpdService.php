@@ -9,7 +9,7 @@ use App\Models\Opd;
 use App\Models\Perencanaan\PeriodePenilaian;
 use App\Models\Risiko\IdentifikasiRisikoOpd;
 use App\Models\Risiko\IdentifikasiRisikoOpdItem;
-use App\Models\Risiko\IdentifikasiRisikoPemda;
+use App\Models\Risiko\IdentifikasiRisikoOpdOperasional;
 use App\Models\Risiko\KonteksPenilaian;
 use App\Models\Risiko\RootCauseAnalysis;
 use App\Models\User;
@@ -96,11 +96,10 @@ class IdentifikasiRisikoOpdService
             $isNew = ! $dokumen->exists;
             $opd = Opd::find($opdId);
 
-            $urusanId = IdentifikasiRisikoPemda::where('opd_id', $opdId)
-                ->where('periode_penilaian_id', $periodeId)
-                ->value('master_urusan_pemerintahan_id');
+            $urusanId = $data['master_urusan_pemerintahan_id']
+                ?? $dokumen->master_urusan_pemerintahan_id;
             if (! $urusanId) {
-                throw ValidationException::withMessages(['master_urusan_pemerintahan_id' => 'Pilih urusan pemerintahan pada Form 3A terlebih dahulu.']);
+                throw ValidationException::withMessages(['master_urusan_pemerintahan_id' => 'Pilih urusan pemerintahan pada Form 3B terlebih dahulu.']);
             }
 
             $dokumen->master_urusan_pemerintahan_id = $urusanId;
@@ -115,6 +114,10 @@ class IdentifikasiRisikoOpdService
             }
 
             $dokumen->save();
+
+            IdentifikasiRisikoOpdOperasional::where('opd_id', $opdId)
+                ->where('periode_penilaian_id', $periodeId)
+                ->update(['master_urusan_pemerintahan_id' => $urusanId]);
 
             return $dokumen->load(['opd', 'periode', 'urusanPemerintahan']);
         });
@@ -168,6 +171,8 @@ class IdentifikasiRisikoOpdService
             $item->kode_risiko = $kodeRisiko;
             $item->pemilik_risiko = $data['pemilik_risiko'];
             $item->sifat_risiko = $data['sifat_risiko'] ?? 'C';
+            $item->uraian_sebab = ! empty($data['uraian_sebab']) ? trim((string) $data['uraian_sebab']) : null;
+            $item->sumber_risiko = $data['sumber_risiko'] ?? null;
             $item->uraian_dampak = $data['uraian_dampak'] ?? null;
             $item->pihak_terkena = $data['pihak_terkena'] ?? null;
             $item->urutan = $nextUrutan;
@@ -227,6 +232,12 @@ class IdentifikasiRisikoOpdService
             }
             if (isset($data['sifat_risiko'])) {
                 $item->sifat_risiko = $data['sifat_risiko'];
+            }
+            if (array_key_exists('uraian_sebab', $data)) {
+                $item->uraian_sebab = ! empty($data['uraian_sebab']) ? trim((string) $data['uraian_sebab']) : null;
+            }
+            if (array_key_exists('sumber_risiko', $data)) {
+                $item->sumber_risiko = $data['sumber_risiko'];
             }
             if (array_key_exists('uraian_dampak', $data)) {
                 $item->uraian_dampak = $data['uraian_dampak'];

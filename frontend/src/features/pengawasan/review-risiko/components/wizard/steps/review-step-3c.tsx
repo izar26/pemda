@@ -90,7 +90,7 @@ export function ReviewStep3C({
                 </th>
                 <th className='min-w-[110px] p-2.5 text-start'>Pemilik</th>
                 <th className='min-w-[180px] border-x border-amber-500/20 bg-amber-500/5 p-2.5 text-start dark:bg-amber-500/10'>
-                  Sebab & Sumber (RCA)
+                  Sebab &amp; Sumber Risiko
                 </th>
                 <th className='w-14 p-2.5 text-center'>C/UC</th>
                 <th className='min-w-[150px] p-2.5 text-start'>
@@ -120,7 +120,7 @@ export function ReviewStep3C({
                     </td>
                     <td className='space-y-1 p-2.5 align-top'>
                       <span className='block leading-tight font-semibold text-foreground'>
-                        {item.resolved_sub_kegiatan || '-'}
+                        {item.konteks_item_nama || item.resolved_sub_kegiatan || item.resolved_kegiatan || item.resolved_program || '-'}
                       </span>
                       {(item.resolved_program || item.resolved_kegiatan) && (
                         <div className='space-y-0.5 border-l-2 border-primary/20 pl-1.5 text-[10px] text-muted-foreground'>
@@ -163,21 +163,25 @@ export function ReviewStep3C({
                       {item.pemilik_risiko || '-'}
                     </td>
                     <td className='space-y-1 border-x border-amber-500/20 bg-amber-500/5 p-2.5 align-top dark:bg-amber-500/10'>
-                      {item.uraian_sebab ? (
+                      {item.uraian_sebab || item.sumber_risiko ? (
                         <>
-                          <Badge
-                            variant='outline'
-                            className='bg-background font-mono text-[9px]'
-                          >
-                            {item.sumber_risiko}
-                          </Badge>
-                          <p className='text-xs text-foreground italic'>
-                            &ldquo;{item.uraian_sebab}&rdquo;
-                          </p>
+                          {item.sumber_risiko && (
+                            <Badge
+                              variant='outline'
+                              className='bg-background font-mono text-[9px]'
+                            >
+                              {item.sumber_risiko}
+                            </Badge>
+                          )}
+                          {item.uraian_sebab && (
+                            <p className='text-xs text-foreground'>
+                              {item.uraian_sebab}
+                            </p>
+                          )}
                         </>
                       ) : (
                         <span className='text-[11px] text-muted-foreground italic'>
-                          Belum dianalisis
+                          Belum diisi
                         </span>
                       )}
                     </td>

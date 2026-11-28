@@ -61,6 +61,7 @@ interface OperasionalItemDialogProps {
   open: boolean
   onOpenChange: (open: boolean) => void
   konteksId: string
+  dokumen3cId?: string
   editingItem?: KonteksOperasionalItemNode | null
   parentItem?: KonteksOperasionalItemNode | null
   targetJenis?: KonteksOperasionalItemJenis
@@ -83,6 +84,7 @@ export function OperasionalItemDialog({
   open,
   onOpenChange,
   konteksId,
+  dokumen3cId,
   editingItem,
   parentItem,
   targetJenis = 'program',
@@ -173,16 +175,28 @@ export function OperasionalItemDialog({
       }
 
       if (editingItem) {
-        await risikoService.updateKonteksOperasionalItem(
-          konteksId,
-          editingItem.id,
-          payload
-        )
+        if (dokumen3cId) {
+          await risikoService.updateIdentifikasiOperasionalKonteksItem(
+            dokumen3cId,
+            editingItem.id,
+            payload
+          )
+        } else {
+          await risikoService.updateKonteksOperasionalItem(
+            konteksId,
+            editingItem.id,
+            payload
+          )
+        }
         toast.success(
           `${getItemJenisLabel(values.jenis)} (${previewCode}) berhasil diperbarui.`
         )
       } else {
-        await risikoService.saveKonteksOperasionalItem(konteksId, payload)
+        if (dokumen3cId) {
+          await risikoService.storeIdentifikasiOperasionalKonteksItem(dokumen3cId, payload)
+        } else {
+          await risikoService.saveKonteksOperasionalItem(konteksId, payload)
+        }
         toast.success(
           `${getItemJenisLabel(values.jenis)} (${previewCode}) berhasil ditambahkan.`
         )

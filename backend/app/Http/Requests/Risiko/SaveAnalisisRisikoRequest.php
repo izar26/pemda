@@ -30,6 +30,7 @@ class SaveAnalisisRisikoRequest extends FormRequest
             'residual_kriteria_kemungkinan' => ['nullable', Rule::in(['Persentase Probabilitas (dlm 1 tahun)', 'Jumlah Frekuensi (dlm 1 tahun)'])],
             'residual_kriteria_dampak' => ['nullable', Rule::in(['Kerugian negara', 'Penurunan reputasi', 'Penurunan kinerja', 'Gangguan terhadap layanan organisasi', 'Tuntutan hukum'])],
             'rencana_tindak' => ['nullable', 'string', 'max:5000'],
+            'is_prioritas_manual' => ['nullable', 'boolean'],
         ];
     }
 }

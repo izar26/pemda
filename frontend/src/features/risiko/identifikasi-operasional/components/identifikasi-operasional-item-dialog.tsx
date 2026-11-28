@@ -25,7 +25,9 @@ import { SearchableSelect } from '@/components/searchable-select'
 import type {
   IdentifikasiRisikoOpdOperasionalItem,
   IdentifikasiRisikoOpdOperasionalMeta,
+  JenisPenyebabRca,
   KategoriRisikoPemda,
+  KonteksOperasionalItemNode,
   SifatRisiko,
 } from '@/types/risiko'
 import { risikoService } from '@/services/risiko-service'
@@ -36,7 +38,67 @@ interface IdentifikasiOperasionalItemDialogProps {
   dokumenId: string
   meta: IdentifikasiRisikoOpdOperasionalMeta | null
   itemToEdit?: IdentifikasiRisikoOpdOperasionalItem | null
+  defaultTargetId?: string | null
   onSuccess: () => void
+}
+
+const SUMBER_RISIKO_OPTIONS: JenisPenyebabRca[] = [
+  'Man',
+  'Money',
+  'Method',
+  'Machine',
+  'Material',
+  'Eksternal',
+]
+
+interface TargetOption {
+  value: string
+  label: string
+  jenisLabel: string
+  programNama: string | null
+  kegiatanNama: string | null
+  indikatorNama: string | null
+}
+
+function flattenHierarchyTargets(programs: KonteksOperasionalItemNode[]): TargetOption[] {
+  const opts: TargetOption[] = []
+  for (const prog of programs) {
+    const pInd = prog.indikators?.[0]
+    const pLabel = `${prog.kode ? `${prog.kode} ` : ''}${prog.nama}`
+    opts.push({
+      value: prog.id,
+      label: `[Program] ${pLabel}`,
+      jenisLabel: 'Program',
+      programNama: pLabel,
+      kegiatanNama: null,
+      indikatorNama: pInd ? `${pInd.indikator}${pInd.target ? ` (Target: ${pInd.target} ${pInd.satuan || ''})` : ''}` : null,
+    })
+    for (const keg of prog.children || []) {
+      const kInd = keg.indikators?.[0]
+      const kLabel = `${keg.kode ? `${keg.kode} ` : ''}${keg.nama}`
+      opts.push({
+        value: keg.id,
+        label: `[Kegiatan] ${kLabel}`,
+        jenisLabel: 'Kegiatan',
+        programNama: pLabel,
+        kegiatanNama: kLabel,
+        indikatorNama: kInd ? `${kInd.indikator}${kInd.target ? ` (Target: ${kInd.target} ${kInd.satuan || ''})` : ''}` : null,
+      })
+      for (const sub of keg.children || []) {
+        const sInd = sub.indikators?.[0]
+        const sLabel = `${sub.kode ? `${sub.kode} ` : ''}${sub.nama}`
+        opts.push({
+          value: sub.id,
+          label: `[Sub-Kegiatan] ${sLabel}`,
+          jenisLabel: 'Sub-Kegiatan',
+          programNama: pLabel,
+          kegiatanNama: kLabel,
+          indikatorNama: sInd ? `${sInd.indikator}${sInd.target ? ` (Target: ${sInd.target} ${sInd.satuan || ''})` : ''}` : null,
+        })
+      }
+    }
+  }
+  return opts
 }
 
 const KATEGORI_OPTIONS: KategoriRisikoPemda[] = [
@@ -65,6 +127,7 @@ export function IdentifikasiOperasionalItemDialog({
   dokumenId,
   meta,
   itemToEdit,
+  defaultTargetId,
   onSuccess,
 }: IdentifikasiOperasionalItemDialogProps) {
   const [isSubmitting, setIsSubmitting] = useState(false)
@@ -80,8 +143,23 @@ export function IdentifikasiOperasionalItemDialog({
   const [pernyataanRisiko, setPernyataanRisiko] = useState<string>('')
   const [pemilikRisiko, setPemilikRisiko] = useState<string>('')
   const [sifatRisiko, setSifatRisiko] = useState<SifatRisiko>('C')
+  const [uraianSebab, setUraianSebab] = useState<string>('')
+  const [sumberRisiko, setSumberRisiko] = useState<string>('')
   const [uraianDampak, setUraianDampak] = useState<string>('')
   const [pihakTerkena, setPihakTerkena] = useState<string>('')
+
+  const targetOptions = useMemo<TargetOption[]>(() => {
+    const fromTree = flattenHierarchyTargets(meta?.programs_from_2c || [])
+    if (fromTree.length > 0) return fromTree
+    return (meta?.sub_kegiatans_from_2c || []).map((sub) => ({
+      value: sub.id,
+      label: `${sub.kode ? `${sub.kode} ` : ''}${sub.nama}`,
+      jenisLabel: 'Sub-Kegiatan',
+      programNama: sub.program_nama,
+      kegiatanNama: sub.kegiatan_nama,
+      indikatorNama: sub.indikator_keluaran,
+    }))
+  }, [meta?.programs_from_2c, meta?.sub_kegiatans_from_2c])
 
   // Reset or populate on open
   useEffect(() => {
@@ -103,10 +181,12 @@ export function IdentifikasiOperasionalItemDialog({
       setPernyataanRisiko(itemToEdit.pernyataan_risiko || '')
       setPemilikRisiko(itemToEdit.pemilik_risiko || '')
       setSifatRisiko(itemToEdit.sifat_risiko || 'C')
+      setUraianSebab(itemToEdit.uraian_sebab || '')
+      setSumberRisiko(itemToEdit.sumber_risiko || '')
       setUraianDampak(itemToEdit.uraian_dampak || '')
       setPihakTerkena(itemToEdit.pihak_terkena || '')
     } else {
-      setSelectedSubKegiatanId(meta?.sub_kegiatans_from_2c?.[0]?.id || '')
+      setSelectedSubKegiatanId(defaultTargetId || targetOptions[0]?.value || '')
       setProbis('Pelaksanaan')
       setIsCustomProbis(false)
       setCustomProbisText('')
@@ -114,23 +194,22 @@ export function IdentifikasiOperasionalItemDialog({
       setPernyataanRisiko('')
       setPemilikRisiko(meta?.pemilik_risiko_options?.[0]?.nama || '')
       setSifatRisiko('C')
+      setUraianSebab('')
+      setSumberRisiko('')
       setUraianDampak('')
       setPihakTerkena('')
     }
-  }, [itemToEdit, open, meta])
+  }, [itemToEdit, open, meta, defaultTargetId, targetOptions])
 
-  // Sub-kegiatan options from Form 2C
-  const subKegiatanOptions = useMemo(() => {
-    return (meta?.sub_kegiatans_from_2c || []).map((sub) => ({
-      value: sub.id,
-      label: `${sub.kode ? `${sub.kode} ` : ''}${sub.nama}`,
-    }))
-  }, [meta?.sub_kegiatans_from_2c])
+  const subKegiatanOptions = useMemo(
+    () => targetOptions.map((opt) => ({ value: opt.value, label: opt.label })),
+    [targetOptions]
+  )
 
   const selectedSubKegiatanDetail = useMemo(() => {
     if (!selectedSubKegiatanId) return null
-    return (meta?.sub_kegiatans_from_2c || []).find((s) => s.id === selectedSubKegiatanId) || null
-  }, [selectedSubKegiatanId, meta?.sub_kegiatans_from_2c])
+    return targetOptions.find((s) => s.value === selectedSubKegiatanId) || null
+  }, [selectedSubKegiatanId, targetOptions])
 
   const probisList = meta?.probis_options || DEFAULT_PROBIS_OPTIONS
 
@@ -138,7 +217,7 @@ export function IdentifikasiOperasionalItemDialog({
     e.preventDefault()
 
     if (!selectedSubKegiatanId) {
-      toast.warning('Pilih sub-kegiatan dari Form 2C.')
+      toast.warning('Pilih Program, Kegiatan, atau Sub-Kegiatan terlebih dahulu.')
       return
     }
     if (!pemilikRisiko) {
@@ -174,6 +253,8 @@ export function IdentifikasiOperasionalItemDialog({
         pernyataan_risiko: pernyataanRisiko.trim(),
         pemilik_risiko: pemilikRisiko,
         sifat_risiko: sifatRisiko,
+        uraian_sebab: uraianSebab.trim() || null,
+        sumber_risiko: sumberRisiko || null,
         uraian_dampak: uraianDampak.trim() || null,
         pihak_terkena: pihakTerkena.trim() || null,
       }
@@ -217,18 +298,21 @@ export function IdentifikasiOperasionalItemDialog({
 
         <form id='identifikasi-operasional-form' onSubmit={handleSubmit} className='flex-1 overflow-y-auto px-4 sm:px-6 py-4 min-h-0 space-y-4 text-xs'>
           <div className='space-y-3 rounded-lg border bg-muted/20 p-3.5'>
-            <Label className='text-xs font-bold'>1. Sub-Kegiatan Pelaksanaan <span className='text-destructive'>*</span></Label>
+            <Label className='text-xs font-bold'>1. Program / Kegiatan / Sub-Kegiatan <span className='text-destructive'>*</span></Label>
             {itemToEdit?.sub_kegiatan_kustom && <p className='text-xs text-muted-foreground'>Sub-kegiatan sebelumnya: {itemToEdit.sub_kegiatan_kustom}</p>}
             {itemToEdit?.indikator_keluaran_kustom && <p className='text-xs text-muted-foreground'>Indikator sebelumnya: {itemToEdit.indikator_keluaran_kustom}</p>}
-            <SearchableSelect options={subKegiatanOptions} value={selectedSubKegiatanId} onValueChange={setSelectedSubKegiatanId} placeholder='Pilih Sub-Kegiatan dari Form 2C...' searchPlaceholder='Cari kode atau nama sub-kegiatan...' className='text-xs' />
+            <SearchableSelect options={subKegiatanOptions} value={selectedSubKegiatanId} onValueChange={setSelectedSubKegiatanId} placeholder='Pilih Program, Kegiatan, atau Sub-Kegiatan...' searchPlaceholder='Cari kode atau nama program/kegiatan/sub-kegiatan...' className='text-xs' />
             {selectedSubKegiatanDetail && (
               <div className='space-y-1 rounded-md border bg-background p-3 text-xs text-muted-foreground'>
-                <p><strong className='text-foreground'>Program:</strong> {selectedSubKegiatanDetail.program_nama || '-'}</p>
-                <p><strong className='text-foreground'>Kegiatan:</strong> {selectedSubKegiatanDetail.kegiatan_nama || '-'}</p>
-                <p><strong className='text-foreground'>Indikator keluaran:</strong> {selectedSubKegiatanDetail.indikator_keluaran || 'Belum tersedia di Form 2C'}</p>
+                <p><strong className='text-foreground'>Level:</strong> {selectedSubKegiatanDetail.jenisLabel}</p>
+                <p><strong className='text-foreground'>Program:</strong> {selectedSubKegiatanDetail.programNama || '-'}</p>
+                {selectedSubKegiatanDetail.kegiatanNama && (
+                  <p><strong className='text-foreground'>Kegiatan:</strong> {selectedSubKegiatanDetail.kegiatanNama}</p>
+                )}
+                <p><strong className='text-foreground'>Indikator / Keluaran:</strong> {selectedSubKegiatanDetail.indikatorNama || 'Belum tersedia'}</p>
               </div>
             )}
-            {subKegiatanOptions.length === 0 && <p className='text-xs text-amber-600'>Tambahkan sub-kegiatan di Form 2C terlebih dahulu.</p>}
+            {subKegiatanOptions.length === 0 && <p className='text-xs text-amber-600'>Tambahkan Program, Kegiatan, atau Sub-Kegiatan di Form 3C atau Form 2C terlebih dahulu.</p>}
           </div>
 
           {/* SECTION 2: PROBIS & KATEGORI RISIKO */}
@@ -351,7 +435,45 @@ export function IdentifikasiOperasionalItemDialog({
             </div>
           </div>
 
-          {/* SECTION 5: DAMPAK & PIHAK TERKENA */}
+          {/* SECTION 5: URAIAN SEBAB & SUMBER RISIKO */}
+          <div className='grid grid-cols-1 sm:grid-cols-3 gap-3.5 min-w-0'>
+            <div className='sm:col-span-2 space-y-1.5'>
+              <Label className='text-xs font-bold text-foreground'>
+                Uraian Sebab
+              </Label>
+              <Textarea
+                value={uraianSebab}
+                onChange={(e) => setUraianSebab(e.target.value)}
+                placeholder='Jelaskan penyebab munculnya risiko operasional ini...'
+                rows={2}
+                className='text-xs'
+              />
+            </div>
+
+            <div className='space-y-1.5'>
+              <Label className='text-xs font-bold text-foreground'>
+                Sumber Risiko
+              </Label>
+              <Select
+                value={sumberRisiko || '__empty'}
+                onValueChange={(val) => setSumberRisiko(val === '__empty' ? '' : val)}
+              >
+                <SelectTrigger className='text-xs h-9'>
+                  <SelectValue placeholder='Pilih Sumber...' />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value='__empty' className='text-xs'>-- Belum dipilih --</SelectItem>
+                  {(meta?.penyebab_risiko_options || SUMBER_RISIKO_OPTIONS).map((src) => (
+                    <SelectItem key={src} value={src} className='text-xs'>
+                      {src}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+          </div>
+
+          {/* SECTION 6: DAMPAK & PIHAK TERKENA */}
           <div className='grid grid-cols-1 sm:grid-cols-2 gap-3.5 min-w-0'>
             <div className='space-y-1.5'>
               <Label className='text-xs font-bold text-foreground'>

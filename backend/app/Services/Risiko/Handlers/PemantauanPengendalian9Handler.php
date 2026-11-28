@@ -8,6 +8,7 @@ use App\Contracts\Risiko\LaporanFormHandlerInterface;
 use App\Contracts\Risiko\RiskFormHandlerInterface;
 use App\Models\Opd;
 use App\Models\Perencanaan\PeriodePenilaian;
+use App\Models\Risiko\IdentifikasiRisikoOpd;
 use App\Models\Risiko\PengajuanPenilaianRisiko;
 use App\Models\User;
 use App\Policies\Risiko\AnalisisRisikoPolicy;
@@ -16,7 +17,7 @@ use App\Services\Risiko\PemantauanPengendalianService;
 class PemantauanPengendalian9Handler implements LaporanFormHandlerInterface, RiskFormHandlerInterface
 {
     public function __construct(
-        protected TindakPengendalian6Handler $tindakHandler,
+        protected KomunikasiPengendalian8Handler $komunikasiHandler,
         protected PemantauanPengendalianService $pemantauanService,
         protected AnalisisRisikoPolicy $policy
     ) {}
@@ -38,7 +39,7 @@ class PemantauanPengendalian9Handler implements LaporanFormHandlerInterface, Ris
 
     public function isComplete(string $opdId, string $periodeId): bool
     {
-        if (! $this->tindakHandler->isComplete($opdId, $periodeId)) {
+        if (! $this->komunikasiHandler->isComplete($opdId, $periodeId)) {
             return false;
         }
 
@@ -91,9 +92,14 @@ class PemantauanPengendalian9Handler implements LaporanFormHandlerInterface, Ris
     public function getLaporanData(Opd $opd, PeriodePenilaian $periode, User $user): array
     {
         $result = $this->pemantauanService->list((string) $opd->id, (string) $periode->id, $user, ['per_page' => 1000]);
+        $urusan = IdentifikasiRisikoOpd::where('opd_id', (string) $opd->id)
+            ->where('periode_penilaian_id', (string) $periode->id)
+            ->with('urusanPemerintahan:id,kode,nama')
+            ->first()?->urusanPemerintahan;
 
         return [
             'rows' => $result['items'],
+            'urusan_pemerintahan' => $urusan ? ['id' => $urusan->id, 'kode' => $urusan->kode, 'nama' => $urusan->nama] : null,
         ];
     }
 

@@ -67,6 +67,8 @@ class SaveIdentifikasiRisikoOpdItemRequest extends FormRequest
             'pernyataan_risiko' => ['required', 'string', 'min:3', 'max:2000'],
             'pemilik_risiko' => ['required', 'string', 'max:150', Rule::exists('master_pemilik_risikos', 'nama')->where('is_active', true)],
             'sifat_risiko' => ['required', 'string', 'in:C,UC'],
+            'uraian_sebab' => ['nullable', 'string', 'max:2000'],
+            'sumber_risiko' => ['nullable', 'string', 'in:'.implode(',', SaveRootCauseAnalysisRequest::VALID_JENIS_PENYEBAB)],
             'uraian_dampak' => ['nullable', 'string', 'max:2000'],
             'pihak_terkena' => ['nullable', 'string', 'max:255'],
             'urutan' => ['nullable', 'integer', 'min:1'],

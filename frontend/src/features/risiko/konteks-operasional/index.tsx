@@ -240,9 +240,9 @@ export function KonteksOperasionalPage() {
 
       if (intent === 'save_and_next') {
         toast.success(
-          'Langkah 2 (Form 2C) berhasil disimpan! Melanjutkan ke Form 3A (Identifikasi Risiko Pemda)...'
+          'Langkah 2 (Form 2C) berhasil disimpan! Melanjutkan ke Form 3B (Identifikasi Risiko OPD)...'
         )
-        navigate({ to: '/risiko/identifikasi-pemda' })
+        navigate({ to: '/risiko/identifikasi-opd' })
       } else {
         toast.success(
           'Penetapan Konteks Risiko Operasional OPD (Form 2C) berhasil disimpan.'

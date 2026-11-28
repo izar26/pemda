@@ -62,6 +62,10 @@ export function PemantauanCards({ items, onOpen, canEdit }: Props) {
               </dd>
             </div>
             <div>
+              <dt className='text-muted-foreground'>Media Komunikasi (Form 8)</dt>
+              <dd className='whitespace-pre-wrap'>{row.media_komunikasi || '—'}</dd>
+            </div>
+            <div>
               <dt className='text-muted-foreground'>Bentuk Pemantauan</dt>
               <dd className='whitespace-pre-wrap'>
                 {row.bentuk_pemantauan || '—'}

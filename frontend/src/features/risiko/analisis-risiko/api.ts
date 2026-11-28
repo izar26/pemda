@@ -15,6 +15,7 @@ export interface AnalisisData {
   residual_kriteria_kemungkinan: string | null
   residual_kriteria_dampak: string | null
   rencana_tindak: string | null
+  is_prioritas_manual?: boolean | null
 }
 export interface AnalisisRow {
   id: string
@@ -24,6 +25,10 @@ export interface AnalisisRow {
   kategori_risiko: string
   pemilik_risiko: string
   analysis: AnalisisData | null
+  rca_akar_penyebab?: string | null
+  rca_sumber_risiko?: string | null
+  rca_kegiatan_pengendalian?: string | null
+  is_prioritas_manual?: boolean
   skala_inheren: number | null
   skala_residual: number | null
   evaluasi: string | null

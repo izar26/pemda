@@ -60,7 +60,7 @@ export function PetaRisikoPage() {
         <RisikoWizardHeader
           pageTitle='Peta Risiko (Form 7)'
           formCode='7'
-          stepNumber={10}
+          stepNumber={9}
           currentStepId='7'
           steps={wizard.steps}
           completedCount={wizard.completedCount}

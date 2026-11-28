@@ -16,7 +16,7 @@ use Illuminate\Validation\ValidationException;
 
 class PengajuanWorkflowService
 {
-    public const REQUIRED_FORM_CODES = ['2b', '2c', '3a', '3b', '3c', 'rca', '4', '5', '6', '7', '8', '9', '10', 'fra'];
+    public const REQUIRED_FORM_CODES = ['2b', '2c', '3b', '3c', 'rca', '4', '5', '6', '7', '8', '9', '10', 'fra'];
 
     public function __construct(
         protected PengajuanQueryService $queryService,

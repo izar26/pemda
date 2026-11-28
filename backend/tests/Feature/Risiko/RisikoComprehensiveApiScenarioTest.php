@@ -18,8 +18,6 @@ use App\Models\Risiko\IdentifikasiRisikoOpd;
 use App\Models\Risiko\IdentifikasiRisikoOpdItem;
 use App\Models\Risiko\IdentifikasiRisikoOpdOperasional;
 use App\Models\Risiko\IdentifikasiRisikoOpdOperasionalItem;
-use App\Models\Risiko\IdentifikasiRisikoPemda;
-use App\Models\Risiko\IdentifikasiRisikoPemdaItem;
 use App\Models\Risiko\KonteksOperasional;
 use App\Models\Risiko\KonteksPenilaian;
 use App\Models\Risiko\PengajuanPenilaianRisiko;
@@ -189,6 +187,7 @@ class RisikoComprehensiveApiScenarioTest extends TestCase
         AuditorOpdAssignment::create([
             'opd_id' => $this->opd->id,
             'auditor_id' => $this->auditorUser->id,
+            'assigned_by' => $this->pengawasUser->id,
             'tahun' => 2026,
             'is_active' => true,
         ]);
@@ -298,22 +297,7 @@ class RisikoComprehensiveApiScenarioTest extends TestCase
             'urutan' => 1,
         ]);
 
-        // 3. Form 3A: Identifikasi Pemda
-        $dokumen3a = IdentifikasiRisikoPemda::create([
-            'opd_id' => $this->opd->id,
-            'periode_penilaian_id' => $this->activePeriode->id,
-            'master_urusan_pemerintahan_id' => $this->urusan->id,
-        ]);
-        $item3a = IdentifikasiRisikoPemdaItem::create([
-            'identifikasi_risiko_pemda_id' => $dokumen3a->id,
-            'sasaran_penilaian_id' => $this->sasaran->id,
-            'indikator_penilaian_id' => $this->indikator->id,
-            'kategori_risiko' => 'Risiko Strategis Pemda',
-            'pernyataan_risiko' => 'Keterlambatan Penyerapan Anggaran BOS Pemda',
-            'kode_risiko' => 'RSP.01',
-        ]);
-
-        // 4. Form 3B: Identifikasi OPD Strategis
+        // 3. Form 3B: Identifikasi OPD Strategis
         $dokumen3b = IdentifikasiRisikoOpd::create([
             'opd_id' => $this->opd->id,
             'periode_penilaian_id' => $this->activePeriode->id,
@@ -340,13 +324,7 @@ class RisikoComprehensiveApiScenarioTest extends TestCase
             'kode_risiko' => 'ROO.01',
         ]);
 
-        // 6. Form RCA: 5-Whys untuk 3A, 3B, 3C
-        RootCauseAnalysis::create([
-            'source_type' => '3a',
-            'identifikasi_risiko_pemda_item_id' => $item3a->id,
-            'akar_penyebab' => 'Sistem pencairan birokrasi berbelit',
-            'jenis_penyebab' => 'Sistem / Prosedur',
-        ]);
+        // 6. Form RCA: 5-Whys untuk 3B & 3C
         RootCauseAnalysis::create([
             'source_type' => '3b',
             'identifikasi_risiko_opd_item_id' => $item3b->id,
@@ -490,11 +468,15 @@ class RisikoComprehensiveApiScenarioTest extends TestCase
         // =========================================================================
         Sanctum::actingAs($this->kepalaOpdUser);
 
-        $kadisRes = $this->postJson("/api/risiko/pengajuan/{$submissionId}/review-kepala", [
-            'status' => 'approved',
+        foreach (['2b', '2c', '3b', '3c', 'rca', '4', '5', '6', '7', '8', '9', '10', 'fra'] as $code) {
+            $this->postJson("/api/risiko/pengajuan/{$submissionId}/review-kepala", [
+                'form_code' => $code,
+                'status' => 'approved',
+            ])->assertOk();
+        }
+        $this->postJson("/api/risiko/pengajuan/{$submissionId}/forward-auditor", [
             'catatan' => 'Disetujui untuk diperiksa Auditor Inspektorat.',
-        ]);
-        $kadisRes->assertOk();
+        ])->assertOk();
 
         $this->assertDatabaseHas('pengajuan_penilaian_risikos', [
             'id' => $submissionId,
@@ -511,14 +493,14 @@ class RisikoComprehensiveApiScenarioTest extends TestCase
         $this->postJson("/api/pengawasan/review-risiko/{$submissionId}/start")->assertOk();
 
         // Verifikasi semua form dapat diambil via Registry Handler API
-        foreach (['2b', '2c', '3a', '3b', '3c', 'rca', '4', '5', '6', '7', '8', '9', '10'] as $code) {
+        foreach (['2b', '2c', '3b', '3c', 'rca', '4', '5', '6', '7', '8', '9', '10'] as $code) {
             $this->getJson("/api/pengawasan/review-risiko/{$submissionId}/forms/{$code}")
                 ->assertOk()
                 ->assertJsonStructure(['data']);
         }
 
         // Auditor menyetujui form 2B, 2C, 3A, 3B, 3C, 5, 6, 7, 8, 9, 10
-        foreach (['2b', '2c', '3a', '3b', '3c', 'rca', '5', '6', '7', '8', '9', '10'] as $code) {
+        foreach (['2b', '2c', '3b', '3c', 'rca', '5', '6', '7', '8', '9', '10'] as $code) {
             $this->postJson("/api/pengawasan/review-risiko/{$submissionId}/item", [
                 'form_code' => $code,
                 'status' => 'approved',
@@ -533,9 +515,11 @@ class RisikoComprehensiveApiScenarioTest extends TestCase
         ]);
         $rejectRes->assertOk();
 
-        $this->assertDatabaseHas('pengajuan_penilaian_risikos', [
-            'id' => $submissionId,
-            'status' => PengajuanPenilaianRisiko::STATUS_REVISION_BY_AUDITOR,
+        $this->assertDatabaseHas('pengajuan_penilaian_risiko_items', [
+            'pengajuan_id' => $submissionId,
+            'form_code' => '4',
+            'status' => 'rejected',
+            'status_auditor' => 'rejected',
             'current_tier' => PengajuanPenilaianRisiko::TIER_KEPALA_OPD,
         ]);
 
@@ -564,9 +548,10 @@ class RisikoComprehensiveApiScenarioTest extends TestCase
         Sanctum::actingAs($this->kepalaOpdUser);
         $this->postJson("/api/risiko/pengajuan/{$submissionId}/delegate-operator")->assertOk();
 
-        $this->assertDatabaseHas('pengajuan_penilaian_risikos', [
-            'id' => $submissionId,
-            'status' => PengajuanPenilaianRisiko::STATUS_REVISION_TO_OPERATOR,
+        $this->assertDatabaseHas('pengajuan_penilaian_risiko_items', [
+            'pengajuan_id' => $submissionId,
+            'form_code' => '4',
+            'status' => 'rejected',
             'current_tier' => PengajuanPenilaianRisiko::TIER_OPERATOR,
         ]);
 
@@ -578,9 +563,10 @@ class RisikoComprehensiveApiScenarioTest extends TestCase
             'catatan' => 'Form 4 telah direvisi sesuai catatan auditor.',
         ])->assertOk();
 
-        // Kadis approve resubmission ke Auditor
+        // Kadis approve Form 4 yang dikembalikan (otomatis naik kembali ke Auditor)
         Sanctum::actingAs($this->kepalaOpdUser);
         $this->postJson("/api/risiko/pengajuan/{$submissionId}/review-kepala", [
+            'form_code' => '4',
             'status' => 'approved',
         ])->assertOk();
 
@@ -589,13 +575,14 @@ class RisikoComprehensiveApiScenarioTest extends TestCase
         // =========================================================================
         Sanctum::actingAs($this->auditorUser);
 
-        // Auditor menyetujui seluruh form pada pengajuan ulang
-        foreach (['2b', '2c', '3a', '3b', '3c', 'rca', '4', '5', '6', '7', '8', '9', '10', 'fra'] as $code) {
+        // Auditor menyetujui seluruh form pada pengajuan ulang lalu meneruskan ke Pengawas
+        foreach (['2b', '2c', '3b', '3c', 'rca', '4', '5', '6', '7', '8', '9', '10', 'fra'] as $code) {
             $this->postJson("/api/pengawasan/review-risiko/{$submissionId}/item", [
                 'form_code' => $code,
                 'status' => 'approved',
             ])->assertOk();
         }
+        $this->postJson("/api/pengawasan/review-risiko/{$submissionId}/forward-pengawas")->assertOk();
 
         // Parent submission sekarang berpindah ke Pengawas (Tier 4)
         $this->assertDatabaseHas('pengajuan_penilaian_risikos', [
@@ -604,14 +591,15 @@ class RisikoComprehensiveApiScenarioTest extends TestCase
             'current_tier' => PengajuanPenilaianRisiko::TIER_PENGAWAS,
         ]);
 
-        // Pengawas Dalnis menyetujui seluruh form (Tier 4 Final Approval)
+        // Pengawas Dalnis menyetujui seluruh form lalu mengesahkan final (Tier 4 Final Approval)
         Sanctum::actingAs($this->pengawasUser);
-        foreach (['2b', '2c', '3a', '3b', '3c', 'rca', '4', '5', '6', '7', '8', '9', '10', 'fra'] as $code) {
+        foreach (['2b', '2c', '3b', '3c', 'rca', '4', '5', '6', '7', '8', '9', '10', 'fra'] as $code) {
             $this->postJson("/api/pengawasan/review-risiko/{$submissionId}/review-pengawas", [
                 'form_code' => $code,
                 'status' => 'approved',
             ])->assertOk();
         }
+        $this->postJson("/api/pengawasan/review-risiko/{$submissionId}/finalize-pengawas")->assertOk();
 
         // Verifikasi Status Akhir Disetujui Penuh
         $this->assertDatabaseHas('pengajuan_penilaian_risikos', [

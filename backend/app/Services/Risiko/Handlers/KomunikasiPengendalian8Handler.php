@@ -8,6 +8,7 @@ use App\Contracts\Risiko\LaporanFormHandlerInterface;
 use App\Contracts\Risiko\RiskFormHandlerInterface;
 use App\Models\Opd;
 use App\Models\Perencanaan\PeriodePenilaian;
+use App\Models\Risiko\IdentifikasiRisikoOpd;
 use App\Models\Risiko\PengajuanPenilaianRisiko;
 use App\Models\User;
 use App\Policies\Risiko\AnalisisRisikoPolicy;
@@ -85,15 +86,20 @@ class KomunikasiPengendalian8Handler implements LaporanFormHandlerInterface, Ris
 
     public function getDownstreamFormCodes(): array
     {
-        return [];
+        return ['9'];
     }
 
     public function getLaporanData(Opd $opd, PeriodePenilaian $periode, User $user): array
     {
         $result = $this->komunikasiService->list((string) $opd->id, (string) $periode->id, $user, ['per_page' => 1000]);
+        $urusan = IdentifikasiRisikoOpd::where('opd_id', (string) $opd->id)
+            ->where('periode_penilaian_id', (string) $periode->id)
+            ->with('urusanPemerintahan:id,kode,nama')
+            ->first()?->urusanPemerintahan;
 
         return [
             'rows' => $result['items'],
+            'urusan_pemerintahan' => $urusan ? ['id' => $urusan->id, 'kode' => $urusan->kode, 'nama' => $urusan->nama] : null,
         ];
     }
 

@@ -29,7 +29,6 @@ export function IdentifikasiOpdPage() {
     opds,
     effectiveOpdId,
     activePeriode,
-    dokumen3A,
     dokumen3B,
     meta3B,
     steps,
@@ -90,7 +89,7 @@ export function IdentifikasiOpdPage() {
         <RisikoWizardHeader
           pageTitle='Identifikasi Risiko Strategis Perangkat Daerah'
           formCode='3B'
-          stepNumber={4}
+          stepNumber={3}
           currentStepId='3b'
           steps={steps}
           completedCount={completedCount}
@@ -121,7 +120,7 @@ export function IdentifikasiOpdPage() {
             {/* 1. IDENTITY CARD */}
             <IdentifikasiOpdIdentityCard
               dokumen={dokumen3B}
-              urusan={dokumen3A?.urusan_pemerintahan ?? null}
+              urusanOptions={meta3B?.urusan_pemerintahans || []}
               opdName={resolvedOpdName}
               opdId={effectiveOpdId}
               periodeId={activePeriode?.id}
@@ -149,10 +148,10 @@ export function IdentifikasiOpdPage() {
               <div className='p-6 rounded-lg border bg-muted/20 text-center space-y-2'>
                 <AlertCircle className='h-6 w-6 text-primary mx-auto' />
                 <h4 className='text-xs sm:text-sm font-bold text-foreground'>
-                  Menyiapkan Identitas Form
+                  Pilih Urusan Pemerintahan Form 3B
                 </h4>
                 <p className='text-xs text-muted-foreground max-w-md mx-auto'>
-                  Pastikan urusan pemerintahan sudah dipilih pada Form 3A.
+                  Pilih Urusan Pemerintahan pada kartu identitas Form 3B di atas lalu klik Simpan untuk mulai mengidentifikasi risiko.
                 </p>
               </div>
             )}

@@ -119,11 +119,7 @@ export function LaporanTable10({ data }: LaporanTable10Props) {
             <tbody className='divide-y divide-border/60'>
               {items.map((row, idx) => {
                 const sourceLabel =
-                  row.source_type === '3a'
-                    ? '3A - Pemda'
-                    : row.source_type === '3b'
-                      ? '3B - Strategis'
-                      : '3C - Operasional'
+                  row.source_type === '3b' ? '3B - Strategis' : '3C - Operasional'
 
                 return (
                   <tr key={row.id} className='hover:bg-muted/20'>

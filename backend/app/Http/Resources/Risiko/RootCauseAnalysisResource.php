@@ -22,14 +22,12 @@ class RootCauseAnalysisResource extends JsonResource
     {
         $resolvedItem = match ($this->source_type) {
             '3c' => $this->relationLoaded('itemOperasional') ? $this->itemOperasional : null,
-            '3b' => $this->relationLoaded('itemOpd') ? $this->itemOpd : null,
-            default => $this->relationLoaded('itemPemda') ? $this->itemPemda : ($this->relationLoaded('item') ? $this->item : null),
+            default => $this->relationLoaded('itemOpd') ? $this->itemOpd : null,
         };
 
         return [
             'id' => $this->id,
-            'source_type' => $this->source_type ?? '3a',
-            'identifikasi_risiko_pemda_item_id' => $this->identifikasi_risiko_pemda_item_id,
+            'source_type' => $this->source_type ?? '3b',
             'identifikasi_risiko_opd_item_id' => $this->identifikasi_risiko_opd_item_id,
             'identifikasi_risiko_opd_operasional_item_id' => $this->identifikasi_risiko_opd_operasional_item_id,
             'why_1' => $this->why_1,

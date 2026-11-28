@@ -14,9 +14,14 @@ import {
   RisikoWorkflowBanners,
 } from '../shared/risiko-wizard-header'
 import { useRisikoWizardProgress } from '../shared/risiko-wizard-store'
-import type { IdentifikasiRisikoOpdOperasionalItem } from '@/types/risiko'
+import type {
+  IdentifikasiRisikoOpdOperasionalItem,
+  KonteksOperasionalItemJenis,
+  KonteksOperasionalItemNode,
+} from '@/types/risiko'
+import { OperasionalItemDialog } from '../konteks-operasional/components/operasional-item-dialog'
 import { IdentifikasiOperasionalIdentityCard } from './components/identifikasi-operasional-identity-card'
-import { IdentifikasiOperasionalTable } from './components/identifikasi-operasional-table'
+import { IdentifikasiOperasionalTreeTable } from './components/identifikasi-operasional-tree-table'
 import { IdentifikasiOperasionalItemDialog } from './components/identifikasi-operasional-item-dialog'
 import { IdentifikasiOperasionalFooterNav } from './components/identifikasi-operasional-footer-nav'
 
@@ -29,7 +34,7 @@ export function IdentifikasiOperasionalPage() {
     opds,
     effectiveOpdId,
     activePeriode,
-    dokumen3A,
+    dokumen3B,
     dokumen3C,
     meta3C,
     steps,
@@ -55,7 +60,14 @@ export function IdentifikasiOperasionalPage() {
   // Modal dialog states
   const [isDialogOpen, setIsDialogOpen] = useState(false)
   const [itemToEdit, setItemToEdit] = useState<IdentifikasiRisikoOpdOperasionalItem | null>(null)
+  const [defaultTargetId, setDefaultTargetId] = useState<string | null>(null)
   const [isSubmitDialogOpen, setIsSubmitDialogOpen] = useState(false)
+
+  // Konteks hierarchy dialog states (Program -> Kegiatan -> Sub-Kegiatan synced to Form 2C)
+  const [konteksDialogOpen, setKonteksDialogOpen] = useState(false)
+  const [editingKonteksItem, setEditingKonteksItem] = useState<KonteksOperasionalItemNode | null>(null)
+  const [parentKonteksItem, setParentKonteksItem] = useState<KonteksOperasionalItemNode | null>(null)
+  const [targetKonteksJenis, setTargetKonteksJenis] = useState<KonteksOperasionalItemJenis>('program')
 
   const resolvedOpdName = useMemo(() => {
     if (isOpdRole) {
@@ -65,14 +77,30 @@ export function IdentifikasiOperasionalPage() {
     return found?.nama || dokumen3C?.opd?.nama || 'Pilih Perangkat Daerah'
   }, [isOpdRole, user, dokumen3C, opds, effectiveOpdId])
 
-  function handleOpenAdd() {
+  function handleOpenAdd(targetNodeId?: string) {
     setItemToEdit(null)
+    setDefaultTargetId(targetNodeId || null)
     setIsDialogOpen(true)
   }
 
   function handleOpenEdit(item: IdentifikasiRisikoOpdOperasionalItem) {
     setItemToEdit(item)
+    setDefaultTargetId(null)
     setIsDialogOpen(true)
+  }
+
+  function handleAddKonteksNode(jenis: KonteksOperasionalItemJenis, parent: KonteksOperasionalItemNode | null = null) {
+    setEditingKonteksItem(null)
+    setParentKonteksItem(parent)
+    setTargetKonteksJenis(jenis)
+    setKonteksDialogOpen(true)
+  }
+
+  function handleEditKonteksNode(item: KonteksOperasionalItemNode) {
+    setEditingKonteksItem(item)
+    setParentKonteksItem(null)
+    setTargetKonteksJenis(item.jenis)
+    setKonteksDialogOpen(true)
   }
 
   return (
@@ -90,7 +118,7 @@ export function IdentifikasiOperasionalPage() {
         <RisikoWizardHeader
           pageTitle='Identifikasi Risiko Operasional Perangkat Daerah'
           formCode='3C'
-          stepNumber={5}
+          stepNumber={4}
           currentStepId='3c'
           steps={steps}
           completedCount={completedCount}
@@ -121,7 +149,7 @@ export function IdentifikasiOperasionalPage() {
             {/* 1. IDENTITY CARD */}
             <IdentifikasiOperasionalIdentityCard
               dokumen={dokumen3C}
-              urusan={dokumen3A?.urusan_pemerintahan ?? null}
+              urusan={dokumen3C?.urusan_pemerintahan ?? meta3C?.urusan_from_3b ?? dokumen3B?.urusan_pemerintahan ?? null}
               opdName={resolvedOpdName}
               opdId={effectiveOpdId}
               periodeId={activePeriode?.id}
@@ -135,14 +163,17 @@ export function IdentifikasiOperasionalPage() {
               onSaved={refetchWizardProgress}
             />
 
-            {/* 2. TABLE RISIKO FORM 3C */}
+            {/* 2. DYNAMIC TREE & RISIKO FORM 3C */}
             {dokumen3C?.id ? (
-              <IdentifikasiOperasionalTable
+              <IdentifikasiOperasionalTreeTable
                 dokumenId={dokumen3C.id}
+                programs={meta3C?.programs_from_2c || []}
                 items={dokumen3C.items || []}
                 canEdit={canEdit}
-                onAddItem={handleOpenAdd}
-                onEditItem={handleOpenEdit}
+                onAddKonteksNode={handleAddKonteksNode}
+                onEditKonteksNode={handleEditKonteksNode}
+                onAddRisk={handleOpenAdd}
+                onEditRisk={handleOpenEdit}
                 onRefresh={refetchWizardProgress}
               />
             ) : (
@@ -152,7 +183,7 @@ export function IdentifikasiOperasionalPage() {
                   Menyiapkan Identitas Form
                 </h4>
                 <p className='text-xs text-muted-foreground max-w-md mx-auto'>
-                  Pastikan urusan pemerintahan sudah dipilih pada Form 3A.
+                  Pastikan urusan pemerintahan sudah dipilih pada Form 3B.
                 </p>
               </div>
             )}
@@ -168,7 +199,7 @@ export function IdentifikasiOperasionalPage() {
           </div>
         )}
 
-        {/* ITEM DIALOG (TAMBAH / EDIT) */}
+        {/* ITEM DIALOG (TAMBAH / EDIT RISIKO) */}
         {dokumen3C?.id && (
           <IdentifikasiOperasionalItemDialog
             open={isDialogOpen}
@@ -176,6 +207,22 @@ export function IdentifikasiOperasionalPage() {
             dokumenId={dokumen3C.id}
             meta={meta3C}
             itemToEdit={itemToEdit}
+            defaultTargetId={defaultTargetId}
+            onSuccess={refetchWizardProgress}
+          />
+        )}
+
+        {/* DIALOG PROGRAM / KEGIATAN / SUB-KEGIATAN (TERSINKRON KE FORM 2C) */}
+        {dokumen3C?.id && (
+          <OperasionalItemDialog
+            open={konteksDialogOpen}
+            onOpenChange={setKonteksDialogOpen}
+            konteksId={meta3C?.konteks_2c_id || ''}
+            dokumen3cId={dokumen3C.id}
+            editingItem={editingKonteksItem}
+            parentItem={parentKonteksItem}
+            targetJenis={targetKonteksJenis}
+            programsList={meta3C?.programs_from_2c || []}
             onSuccess={refetchWizardProgress}
           />
         )}

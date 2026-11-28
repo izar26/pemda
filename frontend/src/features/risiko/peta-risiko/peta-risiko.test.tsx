@@ -205,10 +205,26 @@ describe('PetaRisikoView Component', () => {
       .toBeInTheDocument()
   })
 
-  it('renders tab triggers for residual, inherent, treated, and comparison', async () => {
+  it('renders all 5 tables simultaneously (referensi, inherent, residual, treated, and rekapitulasi)', async () => {
     const screen = await render(
       <PetaRisikoView data={mockPetaData} isLoading={false} />
     )
+
+    await expect
+      .element(screen.getByText('1. A. Referensi Matriks Skala Risiko'))
+      .toBeInTheDocument()
+
+    await expect
+      .element(screen.getByText('2. B. Peta Risiko Inheren (Inherent Risk)'))
+      .toBeInTheDocument()
+
+    await expect
+      .element(screen.getByText('3. C. Peta Risiko Residual (Current Risk)'))
+      .toBeInTheDocument()
+
+    await expect
+      .element(screen.getByText('4. D. Peta Risiko Treated (Target RTP)'))
+      .toBeInTheDocument()
 
     await expect
       .element(screen.getByText('Residual (2)'))

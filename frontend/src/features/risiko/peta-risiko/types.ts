@@ -56,6 +56,9 @@ export interface PetaRisikoData {
     tahun_penilaian?: number
   }
   matrices: {
+    referensi?: {
+      cells: PetaRisikoCell[]
+    }
     inherent: PetaRisikoMatrix
     residual: PetaRisikoMatrix
     treated: PetaRisikoMatrix

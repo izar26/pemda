@@ -2,7 +2,6 @@ import type { ReactNode } from 'react'
 import type {
   KonteksPenilaianItem,
   KonteksOperasionalItem,
-  IdentifikasiRisikoPemda,
   IdentifikasiRisikoOpd,
   IdentifikasiRisikoOpdOperasional,
   RootCauseAnalysis,
@@ -16,7 +15,6 @@ import type { KejadianRisikoRow } from '@/features/risiko/kejadian-risiko/types'
 import type { FraudRiskAssessmentRow } from '@/features/risiko/fra/types'
 import { ReviewStep2B } from './steps/review-step-2b'
 import { ReviewStep2C } from './steps/review-step-2c'
-import { ReviewStep3A } from './steps/review-step-3a'
 import { ReviewStep3B } from './steps/review-step-3b'
 import { ReviewStep3C } from './steps/review-step-3c'
 import { ReviewStep4 } from './steps/review-step-4'
@@ -62,19 +60,6 @@ export const REVIEW_STEP_REGISTRY: Record<string, StepRegistryEntry> = {
     render: ({ data, isLoading }) => (
       <ReviewStep2C
         konteks2C={data as KonteksOperasionalItem | null}
-        isLoading={isLoading}
-      />
-    ),
-  },
-  '3a': {
-    isPaginated: true,
-    filters: {
-      hasSearch: true,
-      searchPlaceholder: 'Cari kode atau pernyataan risiko',
-    },
-    render: ({ data, isLoading }) => (
-      <ReviewStep3A
-        dokumen3A={data as IdentifikasiRisikoPemda | null}
         isLoading={isLoading}
       />
     ),

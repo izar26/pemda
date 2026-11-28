@@ -18,7 +18,7 @@ interface FormCluster {
 
 const FORM_CLUSTERS: FormCluster[] = [
   { label: 'Konteks', ids: ['2b', '2c'] },
-  { label: 'Identifikasi', ids: ['3a', '3b', '3c', 'rca'] },
+  { label: 'Identifikasi', ids: ['3b', '3c', 'rca'] },
   { label: 'Analisis & Mitigasi', ids: ['4', '5', '6', '7'] },
   { label: 'Pemantauan & Fraud', ids: ['8', '9', '10', 'fra'] },
 ]

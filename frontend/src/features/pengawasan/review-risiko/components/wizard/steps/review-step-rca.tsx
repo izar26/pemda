@@ -84,9 +84,7 @@ export function ReviewStepRca({ rcaList = [], isLoading }: ReviewStepRcaProps) {
                             rca.source_type ||
                             (rca.identifikasi_risiko_opd_operasional_item_id
                               ? '3c'
-                              : rca.identifikasi_risiko_opd_item_id
-                                ? '3b'
-                                : '3a')
+                              : '3b')
                           ).toUpperCase()}
                         </Badge>
                         <Badge className='bg-amber-400 font-mono text-[9px] font-bold text-slate-900'>

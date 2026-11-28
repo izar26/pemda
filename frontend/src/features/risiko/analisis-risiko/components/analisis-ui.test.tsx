@@ -54,6 +54,21 @@ describe('Form 4', () => {
     }
   })
 
+  it('prefills pengendalian_uraian from RCA when pengendalian_ada switches to Ada', async () => {
+    const onSave = vi.fn()
+    const rcaRow: AnalisisRow = {
+      ...row,
+      rca_kegiatan_pengendalian: 'SOP Pengadaan Barang Terintegrasi',
+      rca_sumber_risiko: 'Method',
+      rca_akar_penyebab: 'Belum ada SOP baku',
+    }
+    const screen = await render(<AnalisisDialog row={rcaRow} canEdit isSaving={false} subUnsur={[]} onClose={vi.fn()} onSave={onSave} />)
+    await userEvent.click(screen.getByRole('combobox', { name: 'Ketersediaan pengendalian' }))
+    await userEvent.click(screen.getByRole('option', { name: 'Ada', exact: true }))
+    await userEvent.click(screen.getByRole('button', { name: 'Simpan Analisis' }))
+    expect(onSave).toHaveBeenCalledWith(rcaRow, expect.objectContaining({ pengendalian_ada: true, pengendalian_uraian: 'SOP Pengadaan Barang Terintegrasi' }))
+  })
+
   it('keeps the risk list within the mobile viewport', async () => {
     await page.viewport(375, 667)
     try {

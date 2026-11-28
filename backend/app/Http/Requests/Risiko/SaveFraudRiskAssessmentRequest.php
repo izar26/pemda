@@ -13,8 +13,7 @@ class SaveFraudRiskAssessmentRequest extends FormRequest
         $user = $this->user();
 
         return (bool) ($user?->can('identifikasi_risiko_opd.edit')
-            || $user?->can('identifikasi_risiko_opd_operasional.edit')
-            || $user?->can('identifikasi_risiko_pemda.edit'));
+            || $user?->can('identifikasi_risiko_opd_operasional.edit'));
     }
 
     protected function prepareForValidation(): void

@@ -182,8 +182,7 @@ export function FraudRiskAssessmentPage() {
       !wizard.isLocked &&
       !wizard.readiness?.is_fra_approved &&
       (hasPermission('identifikasi_risiko_opd.edit') ||
-        hasPermission('identifikasi_risiko_opd_operasional.edit') ||
-        hasPermission('identifikasi_risiko_pemda.edit'))
+        hasPermission('identifikasi_risiko_opd_operasional.edit'))
   )
 
   const data = listQuery.data
@@ -227,7 +226,7 @@ export function FraudRiskAssessmentPage() {
         <RisikoWizardHeader
           pageTitle='Penilaian Risiko Kecurangan (Fraud Risk Assessment / FRA)'
           formCode='fra'
-          stepNumber={14}
+          stepNumber={13}
           currentStepId='fra'
           steps={wizard.steps}
           completedCount={wizard.completedCount}

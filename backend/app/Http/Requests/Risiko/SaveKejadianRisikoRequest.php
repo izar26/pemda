@@ -13,8 +13,7 @@ class SaveKejadianRisikoRequest extends FormRequest
         $user = $this->user();
 
         return (bool) ($user?->can('identifikasi_risiko_opd.edit')
-            || $user?->can('identifikasi_risiko_opd_operasional.edit')
-            || $user?->can('identifikasi_risiko_pemda.edit'));
+            || $user?->can('identifikasi_risiko_opd_operasional.edit'));
     }
 
     public function rules(): array
@@ -24,7 +23,7 @@ class SaveKejadianRisikoRequest extends FormRequest
         return [
             'opd_id' => [$isPost ? 'required' : 'sometimes', 'uuid', 'exists:opds,id'],
             'periode_penilaian_id' => [$isPost ? 'required' : 'sometimes', 'uuid', 'exists:periode_penilaians,id'],
-            'source_type' => [$isPost ? 'required' : 'required_with:risk_item_id', 'in:3a,3b,3c'],
+            'source_type' => [$isPost ? 'required' : 'required_with:risk_item_id', 'in:3b,3c'],
             'risk_item_id' => [$isPost ? 'required' : 'required_with:source_type', 'uuid'],
             'tanggal_kejadian' => [$isPost ? 'required' : 'sometimes', 'date'],
             'sebab' => [$isPost ? 'required' : 'sometimes', 'string', 'max:5000'],

@@ -6,7 +6,6 @@ namespace App\Services\Risiko\Pengajuan;
 
 use App\Models\Risiko\IdentifikasiRisikoOpd;
 use App\Models\Risiko\IdentifikasiRisikoOpdOperasional;
-use App\Models\Risiko\IdentifikasiRisikoPemda;
 use App\Models\Risiko\KonteksOperasional;
 use App\Models\Risiko\PengajuanPenilaianRisiko;
 use App\Services\Risiko\KonteksPenilaianService;
@@ -24,9 +23,8 @@ class ReviewFormService
     {
         $opd = (string) $submission->opd_id;
         $periode = (string) $submission->periode_penilaian_id;
-        if (in_array($form, ['3a', '3b', '3c'], true)) {
+        if (in_array($form, ['3b', '3c'], true)) {
             $model = match ($form) {
-                '3a' => IdentifikasiRisikoPemda::class,
                 '3b' => IdentifikasiRisikoOpd::class,
                 '3c' => IdentifikasiRisikoOpdOperasional::class,
             };
@@ -50,9 +48,13 @@ class ReviewFormService
             $query = $this->rcaService->queryRcaByOpd($opd, $periode)->orderBy('id');
             if ($source) {
                 $relation = match ($source) {
-                    '3a' => 'itemPemda', '3b' => 'itemOpd', '3c' => 'itemOperasional'
+                    '3b' => 'itemOpd',
+                    '3c' => 'itemOperasional',
+                    default => null,
                 };
-                $query->whereHas($relation);
+                if ($relation) {
+                    $query->whereHas($relation);
+                }
             }
             if ($status === 'complete') {
                 $query->whereNotNull('akar_penyebab')->where('akar_penyebab', '!=', '')->whereNotNull('jenis_penyebab')->where('jenis_penyebab', '!=', '');
@@ -61,8 +63,7 @@ class ReviewFormService
             }
             if ($search !== null && $search !== '') {
                 $term = '%'.mb_strtolower($search).'%';
-                $query->where(fn ($q) => $q->whereHas('itemPemda', fn ($item) => $item->whereRaw('LOWER(pernyataan_risiko) LIKE ? OR LOWER(kode_risiko) LIKE ?', [$term, $term]))
-                    ->orWhereHas('itemOpd', fn ($item) => $item->whereRaw('LOWER(pernyataan_risiko) LIKE ? OR LOWER(kode_risiko) LIKE ?', [$term, $term]))
+                $query->where(fn ($q) => $q->whereHas('itemOpd', fn ($item) => $item->whereRaw('LOWER(pernyataan_risiko) LIKE ? OR LOWER(kode_risiko) LIKE ?', [$term, $term]))
                     ->orWhereHas('itemOperasional', fn ($item) => $item->whereRaw('LOWER(pernyataan_risiko) LIKE ? OR LOWER(kode_risiko) LIKE ?', [$term, $term])));
             }
             $results = $query->paginate($perPage, ['*'], 'page', $page);

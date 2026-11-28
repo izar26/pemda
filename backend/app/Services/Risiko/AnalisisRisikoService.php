@@ -28,16 +28,29 @@ class AnalisisRisikoService
         abort_unless($this->policy->view($user, $opdId), 403);
         $complete = self::COMPLETE_SQL;
         $sources = [
-            ['3b', 'identifikasi_risiko_opd_items', 'identifikasi_risiko_opds', 'identifikasi_risiko_opd_id', 'risiko_opd_item_id'],
-            ['3c', 'identifikasi_risiko_opd_operasional_items', 'identifikasi_risiko_opd_operasionals', 'identifikasi_risiko_opd_operasional_id', 'risiko_operasional_item_id'],
+            ['3b', 'identifikasi_risiko_opd_items', 'identifikasi_risiko_opds', 'identifikasi_risiko_opd_id', 'risiko_opd_item_id', 'identifikasi_risiko_opd_item_id'],
+            ['3c', 'identifikasi_risiko_opd_operasional_items', 'identifikasi_risiko_opd_operasionals', 'identifikasi_risiko_opd_operasional_id', 'risiko_operasional_item_id', 'identifikasi_risiko_opd_operasional_item_id'],
         ];
         $queries = [];
-        foreach ($sources as [$source, $itemTable, $docTable, $docKey, $analysisKey]) {
+        foreach ($sources as [$source, $itemTable, $docTable, $docKey, $analysisKey, $rcaKey]) {
             $queries[] = DB::table($itemTable.' as i')
                 ->join($docTable.' as d', 'd.id', '=', 'i.'.$docKey)
                 ->leftJoin('analisis_risikos as a', 'a.'.$analysisKey, '=', 'i.id')
+                ->leftJoin('root_cause_analyses as r', 'r.'.$rcaKey, '=', 'i.id')
                 ->where('d.opd_id', $opdId)->where('d.periode_penilaian_id', $periodeId)
-                ->select('i.id', 'i.kode_risiko', 'i.pernyataan_risiko', 'i.kategori_risiko', 'i.pemilik_risiko', 'i.urutan', 'a.id as analysis_id')
+                ->select(
+                    'i.id',
+                    'i.kode_risiko',
+                    'i.pernyataan_risiko',
+                    'i.kategori_risiko',
+                    'i.pemilik_risiko',
+                    'i.urutan',
+                    'a.id as analysis_id',
+                    'a.is_prioritas_manual',
+                    'r.akar_penyebab as rca_akar_penyebab',
+                    'r.jenis_penyebab as rca_sumber_risiko',
+                    'r.kegiatan_pengendalian as rca_kegiatan_pengendalian'
+                )
                 ->selectRaw('? as source', [$source])
                 ->selectRaw('CASE WHEN '.$complete.' THEN 1 ELSE 0 END as complete')
                 ->selectRaw($this->skala->sql('a.inheren_kemungkinan', 'a.inheren_dampak').' as skala_inheren')
@@ -72,6 +85,10 @@ class AnalisisRisikoService
                 'id' => $row->id, 'source' => $row->source, 'kode_risiko' => $row->kode_risiko,
                 'pernyataan_risiko' => $row->pernyataan_risiko, 'kategori_risiko' => $row->kategori_risiko,
                 'pemilik_risiko' => $row->pemilik_risiko, 'analysis' => $analysis,
+                'rca_akar_penyebab' => $row->rca_akar_penyebab,
+                'rca_sumber_risiko' => $row->rca_sumber_risiko,
+                'rca_kegiatan_pengendalian' => $row->rca_kegiatan_pengendalian,
+                'is_prioritas_manual' => (bool) ($row->is_prioritas_manual ?? false),
                 'skala_inheren' => $row->skala_inheren === null ? null : (int) $row->skala_inheren,
                 'skala_residual' => $row->skala_residual === null ? null : (int) $row->skala_residual,
                 'peringkat' => $row->peringkat === null ? null : (int) $row->peringkat,
@@ -90,13 +107,16 @@ class AnalisisRisikoService
     public function save(string $source, string $itemId, array $data, User $user): AnalisisRisiko
     {
         $model = $source === '3b' ? IdentifikasiRisikoOpdItem::class : IdentifikasiRisikoOpdOperasionalItem::class;
-        $item = $model::with('dokumen')->findOrFail($itemId);
+        $item = $model::with(['dokumen', 'rca'])->findOrFail($itemId);
         $opdId = (string) $item->dokumen->opd_id;
         abort_unless($this->policy->edit($user, $opdId, $source), 403);
         $this->readiness->assertOpdCanEdit($opdId, (string) $item->dokumen->periode_penilaian_id, $user, '4');
         $column = $source === '3b' ? 'risiko_opd_item_id' : 'risiko_operasional_item_id';
         if (array_key_exists('pengendalian_ada', $data) && $data['pengendalian_ada'] !== null) {
             $data['pengendalian_ada'] = (bool) $data['pengendalian_ada'];
+        }
+        if (array_key_exists('pengendalian_ada', $data) && $data['pengendalian_ada'] === true && trim((string) ($data['pengendalian_uraian'] ?? '')) === '' && ! empty($item->rca?->kegiatan_pengendalian)) {
+            $data['pengendalian_uraian'] = $item->rca->kegiatan_pengendalian;
         }
         if (array_key_exists('pengendalian_ada', $data) && $data['pengendalian_ada'] === false) {
             $data['pengendalian_uraian'] = null;

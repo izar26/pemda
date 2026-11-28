@@ -8,7 +8,11 @@ interface PriorityRiskItem {
   kategori_risiko?: string
   pemilik_risiko?: string
   skala_residual?: number | string
+  is_prioritas_manual?: boolean
   akar_penyebab?: string
+  uraian_sebab?: string
+  rca_sumber_risiko?: string
+  sumber_risiko?: string
   uraian_dampak?: string
 }
 
@@ -64,6 +68,7 @@ export function LaporanTable5({ data }: LaporanTable5Props) {
                 <th className='w-20 p-2.5 text-center'>Skala Residual</th>
                 <th className='min-w-[120px] p-2.5 text-start'>Pemilik Risiko</th>
                 <th className='min-w-[170px] p-2.5 text-start'>Penyebab (Akar Masalah)</th>
+                <th className='min-w-[110px] p-2.5 text-start'>Sumber Risiko (RCA)</th>
                 <th className='min-w-[170px] p-2.5 text-start'>Uraian Dampak</th>
               </tr>
             </thead>
@@ -96,7 +101,10 @@ export function LaporanTable5({ data }: LaporanTable5Props) {
                     {row.pemilik_risiko || '-'}
                   </td>
                   <td className='p-2.5 align-top leading-snug text-muted-foreground print:text-black'>
-                    {row.akar_penyebab || '-'}
+                    {row.akar_penyebab || row.uraian_sebab || '-'}
+                  </td>
+                  <td className='p-2.5 align-top text-foreground print:text-black'>
+                    {row.rca_sumber_risiko || row.sumber_risiko || '-'}
                   </td>
                   <td className='p-2.5 align-top leading-snug text-muted-foreground print:text-black'>
                     {row.uraian_dampak || '-'}

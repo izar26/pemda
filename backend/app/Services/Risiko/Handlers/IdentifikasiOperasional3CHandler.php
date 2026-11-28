@@ -146,13 +146,13 @@ class IdentifikasiOperasional3CHandler implements LaporanFormHandlerInterface, R
     {
         return [
             'No',
-            'Sub-Kegiatan Operasional',
+            'Program / Kegiatan / Sub-Kegiatan',
             'Proses Bisnis (PROBIS)',
             'Kategori Risiko',
             'Kode Risiko',
             'Pernyataan Risiko',
             'Pemilik Risiko',
-            'Uraian Sebab (RCA)',
+            'Uraian Sebab',
             'Sumber Risiko',
             'C/UC',
             'Uraian Dampak',
@@ -174,7 +174,9 @@ class IdentifikasiOperasional3CHandler implements LaporanFormHandlerInterface, R
         $no = 1;
         $rows = [];
         foreach ($items as $item) {
-            $subKegiatanName = $item['sub_kegiatan']['nama'] ?? '-';
+            $kode = trim((string) ($item['konteks_item_kode'] ?? ($item['sub_kegiatan']['kode'] ?? '')));
+            $nama = trim((string) ($item['konteks_item_nama'] ?? ($item['sub_kegiatan']['nama'] ?? '')));
+            $subKegiatanName = $nama !== '' ? ($kode !== '' ? "{$kode} {$nama}" : $nama) : '-';
             $rows[] = [
                 (string) ($item['nomor_urut'] ?? $no++),
                 $subKegiatanName,

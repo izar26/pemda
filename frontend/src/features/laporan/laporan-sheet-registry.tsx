@@ -2,7 +2,6 @@ import type { ReactNode } from 'react'
 import type {
   KonteksPenilaianItem,
   KonteksOperasionalItem,
-  IdentifikasiRisikoPemda,
   IdentifikasiRisikoOpd,
   IdentifikasiRisikoOpdOperasional,
   RootCauseAnalysis,
@@ -11,7 +10,6 @@ import type { PetaRisikoData } from '@/features/risiko/peta-risiko/types'
 import type { RisikoWizardStepConfig } from '@/features/risiko/shared/risiko-wizard-store'
 import { LaporanTable2B } from './components/laporan-table-2b'
 import { LaporanTable2C } from './components/laporan-table-2c'
-import { LaporanTable3A } from './components/laporan-table-3a'
 import { LaporanTable3B } from './components/laporan-table-3b'
 import { LaporanTable3C } from './components/laporan-table-3c'
 import { LaporanTableRca } from './components/laporan-table-rca'
@@ -55,12 +53,6 @@ export const LAPORAN_SHEET_REGISTRY: Record<string, LaporanSheetRegistryEntry> =
     render: ({ data }) => {
       const item = resolveRaw<KonteksOperasionalItem>(data)
       return <LaporanTable2C data={item} />
-    },
-  },
-  '3a': {
-    render: ({ data }) => {
-      const item = resolveRaw<IdentifikasiRisikoPemda>(data)
-      return <LaporanTable3A data={item} />
     },
   },
   '3b': {

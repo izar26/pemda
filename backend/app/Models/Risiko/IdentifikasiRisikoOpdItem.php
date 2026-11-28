@@ -34,6 +34,8 @@ class IdentifikasiRisikoOpdItem extends Model
         'pernyataan_risiko',
         'kode_risiko',
         'pemilik_risiko',
+        'uraian_sebab',
+        'sumber_risiko',
         'sifat_risiko',
         'uraian_dampak',
         'pihak_terkena',

@@ -8,8 +8,6 @@ use App\Models\Risiko\IdentifikasiRisikoOpd;
 use App\Models\Risiko\IdentifikasiRisikoOpdItem;
 use App\Models\Risiko\IdentifikasiRisikoOpdOperasional;
 use App\Models\Risiko\IdentifikasiRisikoOpdOperasionalItem;
-use App\Models\Risiko\IdentifikasiRisikoPemda;
-use App\Models\Risiko\IdentifikasiRisikoPemdaItem;
 use App\Models\Risiko\RootCauseAnalysis;
 use App\Models\User;
 use App\Services\Risiko\Pengajuan\PengajuanReadinessService;
@@ -21,12 +19,12 @@ class RootCauseAnalysisService
 {
     public function __construct(
         protected PengajuanReadinessService $readinessService,
-        protected IdentifikasiRisikoPemdaService $identifikasiService
+        protected IdentifikasiRisikoOpdService $identifikasiService
     ) {}
 
     /**
      * Get all RCA records for an OPD in the active evaluation period,
-     * optionally filtered by source type ('3a', '3b', or '3c').
+     * optionally filtered by source type ('3b' or '3c').
      *
      * @return Collection<int, RootCauseAnalysis>
      */
@@ -39,10 +37,6 @@ class RootCauseAnalysisService
     {
         $resolvedPeriodeId = $this->identifikasiService->resolvePeriodeId($periodeId);
 
-        $dokumen3a = IdentifikasiRisikoPemda::where('opd_id', $opdId)
-            ->where('periode_penilaian_id', $resolvedPeriodeId)
-            ->first();
-
         $dokumen3b = IdentifikasiRisikoOpd::where('opd_id', $opdId)
             ->where('periode_penilaian_id', $resolvedPeriodeId)
             ->first();
@@ -52,21 +46,15 @@ class RootCauseAnalysisService
             ->first();
 
         $query = RootCauseAnalysis::query()
-            ->where(function ($q) use ($dokumen3a, $dokumen3b, $dokumen3c, $sourceType) {
-                if ($sourceType === '3a' && $dokumen3a) {
-                    $q->whereHas('itemPemda', fn ($sub) => $sub->where('identifikasi_risiko_pemda_id', $dokumen3a->id));
-                } elseif ($sourceType === '3b' && $dokumen3b) {
+            ->where(function ($q) use ($dokumen3b, $dokumen3c, $sourceType) {
+                if ($sourceType === '3b' && $dokumen3b) {
                     $q->whereHas('itemOpd', fn ($sub) => $sub->where('identifikasi_risiko_opd_id', $dokumen3b->id));
                 } elseif ($sourceType === '3c' && $dokumen3c) {
                     $q->whereHas('itemOperasional', fn ($sub) => $sub->where('identifikasi_risiko_opd_operasional_id', $dokumen3c->id));
+                } elseif ($sourceType === '3b' || $sourceType === '3c') {
+                    $q->whereRaw('1 = 0');
                 } else {
-                    $q->where(function ($subQ) use ($dokumen3a) {
-                        if ($dokumen3a) {
-                            $subQ->whereHas('itemPemda', fn ($inner) => $inner->where('identifikasi_risiko_pemda_id', $dokumen3a->id));
-                        } else {
-                            $subQ->whereRaw('1 = 0');
-                        }
-                    })->orWhere(function ($subQ) use ($dokumen3b) {
+                    $q->where(function ($subQ) use ($dokumen3b) {
                         if ($dokumen3b) {
                             $subQ->whereHas('itemOpd', fn ($inner) => $inner->where('identifikasi_risiko_opd_id', $dokumen3b->id));
                         } else {
@@ -82,8 +70,6 @@ class RootCauseAnalysisService
                 }
             })
             ->with([
-                'itemPemda.sasaran',
-                'itemPemda.indikator',
                 'itemOpd.sasaran',
                 'itemOpd.indikator',
                 'itemOperasional.subKegiatan.parent.parent',
@@ -96,31 +82,10 @@ class RootCauseAnalysisService
     }
 
     /**
-     * Get or create RCA record for a specific risk item (3A, 3B, or 3C).
+     * Get or create RCA record for a specific risk item (3B or 3C).
      */
     public function getOrCreateRcaByItem(string $itemId, ?User $user = null): RootCauseAnalysis
     {
-        // 1. Try Form 3A (Pemda)
-        $item3a = IdentifikasiRisikoPemdaItem::with('dokumen')->find($itemId);
-        if ($item3a) {
-            $dokumen = $item3a->dokumen;
-            if ($user && $user->isRestrictedToOpd() && $dokumen) {
-                if ((string) $user->opd_id !== (string) $dokumen->opd_id) {
-                    abort(403, 'Anda tidak memiliki hak akses untuk data RCA perangkat daerah lain.');
-                }
-            }
-
-            return RootCauseAnalysis::firstOrCreate(
-                ['identifikasi_risiko_pemda_item_id' => $item3a->id],
-                [
-                    'source_type' => '3a',
-                    'created_by' => $user?->id ?? auth()->id(),
-                    'updated_by' => $user?->id ?? auth()->id(),
-                ]
-            )->load(['itemPemda.sasaran', 'itemPemda.indikator']);
-        }
-
-        // 2. Try Form 3B (OPD Strategis)
         $item3b = IdentifikasiRisikoOpdItem::with('dokumen')->find($itemId);
         if ($item3b) {
             $dokumen = $item3b->dokumen;
@@ -140,7 +105,6 @@ class RootCauseAnalysisService
             )->load(['itemOpd.sasaran', 'itemOpd.indikator']);
         }
 
-        // 3. Try Form 3C (OPD Operasional)
         $item3c = IdentifikasiRisikoOpdOperasionalItem::with('dokumen')->find($itemId);
         if ($item3c) {
             $dokumen = $item3c->dokumen;
@@ -171,8 +135,11 @@ class RootCauseAnalysisService
         $item = match ($rca->source_type) {
             '3c' => $rca->itemOperasional,
             '3b' => $rca->itemOpd,
-            default => ($rca->itemPemda ?? $rca->item),
+            default => null,
         };
+        if (! $item) {
+            abort(404, 'Item risiko sumber RCA tidak tersedia.');
+        }
         $dokumen = $item?->dokumen;
 
         if ($dokumen) {
@@ -206,8 +173,6 @@ class RootCauseAnalysisService
             $rca->save();
 
             return $rca->load([
-                'itemPemda.sasaran',
-                'itemPemda.indikator',
                 'itemOpd.sasaran',
                 'itemOpd.indikator',
                 'itemOperasional.subKegiatan.parent.parent',

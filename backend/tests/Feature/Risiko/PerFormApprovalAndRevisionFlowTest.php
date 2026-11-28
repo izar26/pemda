@@ -17,8 +17,6 @@ use App\Models\Risiko\IdentifikasiRisikoOpd;
 use App\Models\Risiko\IdentifikasiRisikoOpdItem;
 use App\Models\Risiko\IdentifikasiRisikoOpdOperasional;
 use App\Models\Risiko\IdentifikasiRisikoOpdOperasionalItem;
-use App\Models\Risiko\IdentifikasiRisikoPemda;
-use App\Models\Risiko\IdentifikasiRisikoPemdaItem;
 use App\Models\Risiko\KomunikasiPengendalianRisiko;
 use App\Models\Risiko\KonteksOperasional;
 use App\Models\Risiko\KonteksOperasionalItem;
@@ -185,36 +183,6 @@ class PerFormApprovalAndRevisionFlowTest extends TestCase
             ['nama' => 'Pendidikan', 'is_active' => true, 'urutan' => 1]
         );
 
-        $dokumen3a = IdentifikasiRisikoPemda::create([
-            'periode_penilaian_id' => $this->periode->id,
-            'opd_id' => $this->opd->id,
-            'master_urusan_pemerintahan_id' => $urusan->id,
-            'nama_pemda' => 'Pemerintah Kabupaten Cianjur',
-            'status' => 'draft',
-        ]);
-        $item3a = IdentifikasiRisikoPemdaItem::create([
-            'identifikasi_risiko_pemda_id' => $dokumen3a->id,
-            'sasaran_penilaian_id' => $this->sasaran->id,
-            'indikator_penilaian_id' => $this->indikator->id,
-            'kategori_risiko' => 'Risiko Strategis',
-            'nomor_urut' => 1,
-            'pernyataan_risiko' => 'Risiko Capaian SPM',
-            'kode_risiko' => 'RSP.26.RS.001',
-            'pemilik_risiko' => 'Kepala Daerah',
-            'sifat_risiko' => 'C',
-            'uraian_dampak' => 'Capaian SPM rendah',
-            'pihak_terkena' => 'Masyarakat',
-            'urutan' => 1,
-        ]);
-        RootCauseAnalysis::create([
-            'source_type' => '3a',
-            'identifikasi_risiko_pemda_item_id' => $item3a->id,
-            'why_1' => 'Fasilitas belum memadai',
-            'akar_penyebab' => 'Fasilitas belum memadai',
-            'jenis_penyebab' => 'Material',
-            'kegiatan_pengendalian' => 'Pengadaan sarpras',
-        ]);
-
         $dokumen3b = IdentifikasiRisikoOpd::create([
             'periode_penilaian_id' => $this->periode->id,
             'opd_id' => $this->opd->id,
@@ -360,11 +328,11 @@ class PerFormApprovalAndRevisionFlowTest extends TestCase
             'catatan' => 'Perbaiki target kegiatan BOS di Form 2C.',
         ])->assertStatus(200);
 
-        // 3. Kepala OPD is NOT disabled! Can still reject Form 3A AND approve Form 3B in the same session!
+        // 3. Kepala OPD is NOT disabled! Can still reject Form 3C AND approve Form 3B in the same session!
         $this->postJson("/api/risiko/pengajuan/{$submission->id}/review-kepala", [
-            'form_code' => '3a',
+            'form_code' => '3c',
             'status' => 'rejected',
-            'catatan' => 'Lengkapi pernyataan risiko Pemda pada Form 3A.',
+            'catatan' => 'Lengkapi pernyataan risiko Operasional pada Form 3C.',
         ])->assertStatus(200);
 
         $this->postJson("/api/risiko/pengajuan/{$submission->id}/review-kepala", [
@@ -379,7 +347,7 @@ class PerFormApprovalAndRevisionFlowTest extends TestCase
         $this->assertEquals('approved', $items['2b']->status_kepala_opd);
         $this->assertEquals('kepala_opd', $items['2b']->current_tier);
         $this->assertEquals('operator', $items['2c']->current_tier);
-        $this->assertEquals('operator', $items['3a']->current_tier);
+        $this->assertEquals('operator', $items['3c']->current_tier);
         $this->assertEquals('approved', $items['3b']->status_kepala_opd);
 
         // 4. Cannot forward to Evaluator yet (not 100% approved & 2 forms in yellow revision)
@@ -394,7 +362,7 @@ class PerFormApprovalAndRevisionFlowTest extends TestCase
         Sanctum::actingAs($this->kepalaOpd);
         $codes = app(RiskFormRegistry::class)->getCodes();
         foreach ($codes as $code) {
-            if (in_array($code, ['2c', '3a'], true)) {
+            if (in_array($code, ['2c', '3c'], true)) {
                 $this->postJson("/api/risiko/pengajuan/{$submission->id}/review-kepala", [
                     'form_code' => $code,
                     'status' => 'rejected',
@@ -408,13 +376,13 @@ class PerFormApprovalAndRevisionFlowTest extends TestCase
             }
         }
 
-        // Operator checks readiness: ONLY 2c and 3a are in editable_forms
+        // Operator checks readiness: ONLY 2c and 3c are in editable_forms
         Sanctum::actingAs($this->operator);
         $readiness = $this->getJson("/api/risiko/pengajuan/status?opd_id={$this->opd->id}&periode_penilaian_id={$this->periode->id}")
             ->assertStatus(200)
             ->json('data');
 
-        $this->assertEqualsCanonicalizing(['2c', '3a'], $readiness['editable_forms']);
+        $this->assertEqualsCanonicalizing(['2c', '3c'], $readiness['editable_forms']);
         $this->assertEquals(2, $readiness['revision_forms_count']);
 
         // Operator CANNOT edit approved Form 2B (403)
@@ -437,7 +405,7 @@ class PerFormApprovalAndRevisionFlowTest extends TestCase
         $itemsAfter2c = $submission->items()->get()->keyBy('form_code');
         $this->assertEquals('kepala_opd', $itemsAfter2c['2c']->current_tier);
         $this->assertEquals('submitted', $itemsAfter2c['2c']->status_kepala_opd);
-        $this->assertEquals('operator', $itemsAfter2c['3a']->current_tier);
+        $this->assertEquals('operator', $itemsAfter2c['3c']->current_tier);
         $this->assertEquals('approved', $itemsAfter2c['2b']->status_kepala_opd);
 
         // Operator resubmits remaining revised forms (bulk "Kirim Ulang Semua Perbaikan")
@@ -447,16 +415,16 @@ class PerFormApprovalAndRevisionFlowTest extends TestCase
         ])->assertStatus(200);
 
         $itemsAfterAll = $submission->items()->get()->keyBy('form_code');
-        $this->assertEquals('kepala_opd', $itemsAfterAll['3a']->current_tier);
+        $this->assertEquals('kepala_opd', $itemsAfterAll['3c']->current_tier);
 
-        // Kepala OPD approves 2C & 3A -> now 100% green -> forward to Evaluator succeeds!
+        // Kepala OPD approves 2C & 3C -> now 100% green -> forward to Evaluator succeeds!
         Sanctum::actingAs($this->kepalaOpd);
         $this->postJson("/api/risiko/pengajuan/{$submission->id}/review-kepala", [
             'form_code' => '2c',
             'status' => 'approved',
         ])->assertStatus(200);
         $this->postJson("/api/risiko/pengajuan/{$submission->id}/review-kepala", [
-            'form_code' => '3a',
+            'form_code' => '3c',
             'status' => 'approved',
         ])->assertStatus(200);
 

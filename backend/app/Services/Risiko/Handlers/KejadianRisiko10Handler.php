@@ -140,7 +140,6 @@ class KejadianRisiko10Handler implements LaporanFormHandlerInterface, RiskFormHa
 
         foreach ($items as $item) {
             $source = match ($item['source_type'] ?? '') {
-                '3a' => 'Pemda (3A)',
                 '3b' => 'Strategis OPD (3B)',
                 '3c' => 'Operasional OPD (3C)',
                 default => '-',

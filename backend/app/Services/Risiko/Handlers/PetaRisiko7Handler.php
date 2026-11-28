@@ -96,36 +96,67 @@ class PetaRisiko7Handler implements LaporanFormHandlerInterface, RiskFormHandler
     public function getExcelHeaders(): array
     {
         return [
-            'No',
-            'Zona Risiko',
-            'Rentang Skor Matriks',
-            'Jumlah Risiko Inheren',
-            'Jumlah Risiko Residual',
-            'Jumlah Risiko Treated',
+            'Bagian / Skala Kemungkinan',
+            'Dampak 1 (Tidak Signifikan)',
+            'Dampak 2 (Minor)',
+            'Dampak 3 (Moderat)',
+            'Dampak 4 (Signifikan)',
+            'Dampak 5 (Sangat Signifikan)',
         ];
     }
 
     public function getExcelRows(array $laporanData): iterable
     {
+        $matrices = $laporanData['matrices'] ?? [];
         $rekap = $laporanData['rekapitulasi'] ?? [];
 
-        if (empty($rekap)) {
+        if (empty($matrices) && empty($rekap)) {
             return [
-                ['1', 'Belum ada data pemetaan risiko 5x5 untuk periode ini', '-', '0', '0', '0'],
+                ['Belum ada data pemetaan risiko 5x5 untuk periode ini', '-', '-', '-', '-', '-'],
             ];
         }
 
-        $no = 1;
         $rows = [];
-        foreach ($rekap as $z) {
-            $rows[] = [
-                (string) ($no++),
-                $z['label'] ?? '-',
-                (string) ($z['skor_range'] ?? '-'),
-                (string) ($z['inherent_count'] ?? 0),
-                (string) ($z['residual_count'] ?? 0),
-                (string) ($z['treated_count'] ?? 0),
-            ];
+        $buildMatrixSection = function (string $sectionTitle, array $cells, string $valueKey) use (&$rows): void {
+            if (empty($cells)) {
+                return;
+            }
+            $rows[] = [$sectionTitle, '', '', '', '', ''];
+            for ($k = 5; $k >= 1; $k--) {
+                $rowCells = array_values(array_filter($cells, fn (array $c) => (int) ($c['kemungkinan'] ?? 0) === $k));
+                usort($rowCells, fn (array $a, array $b) => ((int) ($a['dampak'] ?? 0)) <=> ((int) ($b['dampak'] ?? 0)));
+                $labelK = $rowCells[0]['kemungkinan_label'] ?? (string) $k;
+                $cols = ["{$k} - {$labelK}"];
+                for ($d = 1; $d <= 5; $d++) {
+                    $cell = collect($rowCells)->firstWhere('dampak', $d);
+                    if ($valueKey === 'score') {
+                        $cols[] = $cell ? "{$cell['score']}" : '0';
+                    } else {
+                        $cols[] = (string) ($cell['count'] ?? 0);
+                    }
+                }
+                $rows[] = $cols;
+            }
+            $rows[] = ['', '', '', '', '', ''];
+        };
+
+        $buildMatrixSection('A. TABEL REFERENSI MATRIKS SKALA RISIKO', $matrices['referensi']['cells'] ?? [], 'score');
+        $buildMatrixSection('B. PETA INHERENT RISK (Total: '.($matrices['inherent']['total_risks'] ?? 0).')', $matrices['inherent']['cells'] ?? [], 'count');
+        $buildMatrixSection('C. PETA RESIDUAL RISK (Total: '.($matrices['residual']['total_risks'] ?? 0).')', $matrices['residual']['cells'] ?? [], 'count');
+        $buildMatrixSection('D. PETA TREATED RISK (Total: '.($matrices['treated']['total_risks'] ?? 0).')', $matrices['treated']['cells'] ?? [], 'count');
+
+        if (! empty($rekap)) {
+            $rows[] = ['E. REKAPITULASI JUMLAH RISIKO PER ZONA', 'Rentang Skor', 'Inherent', 'Residual', 'Treated', 'Zona'];
+            foreach ($rekap as $z) {
+                $rows[] = [
+                    $z['label'] ?? '-',
+                    (string) ($z['skor_range'] ?? '-'),
+                    (string) ($z['inherent_count'] ?? 0),
+                    (string) ($z['residual_count'] ?? 0),
+                    (string) ($z['treated_count'] ?? 0),
+                    strtoupper((string) ($z['short_label'] ?? ($z['zona'] ?? '-'))),
+                ];
+            }
         }
 
         return $rows;

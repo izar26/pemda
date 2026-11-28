@@ -164,7 +164,7 @@ class AnalisisRisiko4Handler implements LaporanFormHandlerInterface, RiskFormHan
                 (string) ($analysis['inheren_dampak'] ?? '-'),
                 (string) ($row['skala_inheren'] ?? '-'),
                 $pengendalianAda,
-                $analysis['pengendalian_uraian'] ?? '-',
+                $analysis['pengendalian_uraian'] ?: (($analysis['pengendalian_ada'] ?? false) ? ($row['rca_kegiatan_pengendalian'] ?? '-') : '-'),
                 $memadai,
                 (string) ($analysis['residual_kemungkinan'] ?? '-'),
                 (string) ($analysis['residual_dampak'] ?? '-'),

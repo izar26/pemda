@@ -25,8 +25,8 @@ class RootCauseAnalysisController extends Controller
     {
         $user = $request->user();
         $canView = $user?->can('rca.view')
-            || $user?->can('identifikasi_risiko_pemda.view')
             || $user?->can('identifikasi_risiko_opd.view')
+            || $user?->can('identifikasi_risiko_opd_operasional.view')
             || $user?->can('review_risiko.view')
             || $user?->can('laporan.view')
             || $user?->hasRole(['Auditor', 'Inspektorat', 'Superadmin', 'Admin Office']);

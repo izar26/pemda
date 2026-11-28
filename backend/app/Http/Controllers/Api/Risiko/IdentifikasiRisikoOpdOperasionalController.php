@@ -6,16 +6,22 @@ namespace App\Http\Controllers\Api\Risiko;
 
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Risiko\ReorderIdentifikasiRisikoOpdOperasionalItemRequest;
+use App\Http\Requests\Risiko\ReorderKonteksOperasionalItemRequest;
 use App\Http\Requests\Risiko\SaveIdentifikasiRisikoOpdOperasionalHeaderRequest;
 use App\Http\Requests\Risiko\SaveIdentifikasiRisikoOpdOperasionalItemRequest;
+use App\Http\Requests\Risiko\SaveKonteksOperasionalItemRequest;
+use App\Http\Requests\Risiko\SaveRootCauseAnalysisRequest;
 use App\Http\Resources\Risiko\IdentifikasiRisikoOpdOperasionalItemResource;
 use App\Http\Resources\Risiko\IdentifikasiRisikoOpdOperasionalResource;
+use App\Http\Resources\Risiko\KonteksOperasionalItemResource;
 use App\Models\Master\MasterUrusanPemerintahan;
+use App\Models\Risiko\IdentifikasiRisikoOpd;
 use App\Models\Risiko\IdentifikasiRisikoOpdOperasional;
 use App\Models\Risiko\IdentifikasiRisikoOpdOperasionalItem;
 use App\Models\Risiko\KonteksOperasional;
 use App\Policies\Risiko\IdentifikasiRisikoPolicy;
 use App\Services\Risiko\IdentifikasiRisikoOpdOperasionalService;
+use App\Services\Risiko\KonteksOperasionalService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -23,7 +29,8 @@ class IdentifikasiRisikoOpdOperasionalController extends Controller
 {
     public function __construct(
         protected IdentifikasiRisikoOpdOperasionalService $service,
-        protected IdentifikasiRisikoPolicy $policy
+        protected IdentifikasiRisikoPolicy $policy,
+        protected KonteksOperasionalService $konteksService
     ) {}
 
     /**
@@ -64,8 +71,15 @@ class IdentifikasiRisikoOpdOperasionalController extends Controller
         // Fetch Form 2C for this OPD in this period to link Programs, Kegiatans, and Sub-Kegiatans
         $konteks2c = KonteksOperasional::where('opd_id', $targetOpdId)
             ->where('periode_penilaian_id', $resolvedPeriodeId)
-            ->with(['items.parent.parent', 'items.indikators'])
-            ->first();
+            ->with([
+                'programs.indikators',
+                'programs.children.indikators',
+                'programs.children.children.indikators',
+                'items.parent.parent',
+                'items.indikators',
+            ])
+            ->first()
+            ?? $this->konteksService->getKonteksByOpd((string) $targetOpdId, $resolvedPeriodeId);
 
         $form2cSubKegiatans = [];
         if ($konteks2c && $konteks2c->items) {
@@ -90,6 +104,11 @@ class IdentifikasiRisikoOpdOperasionalController extends Controller
             }
         }
 
+        $doc3b = IdentifikasiRisikoOpd::where('opd_id', $targetOpdId)
+            ->where('periode_penilaian_id', $resolvedPeriodeId)
+            ->with('urusanPemerintahan:id,kode,nama')
+            ->first();
+
         $urusanList = MasterUrusanPemerintahan::where('is_active', true)
             ->orderBy('urutan', 'asc')
             ->select(['id', 'kode', 'nama'])
@@ -99,6 +118,8 @@ class IdentifikasiRisikoOpdOperasionalController extends Controller
             'data' => $dokumen ? new IdentifikasiRisikoOpdOperasionalResource($dokumen) : null,
             'meta' => [
                 'form_2c_exists' => $konteks2c !== null,
+                'konteks_2c_id' => $konteks2c?->id,
+                'programs_from_2c' => $konteks2c ? KonteksOperasionalItemResource::collection($konteks2c->programs)->resolve() : [],
                 'sub_kegiatans_from_2c' => $form2cSubKegiatans,
                 'pemilik_risiko_options' => $this->service->pemilikRisikoOptions(),
                 'probis_options' => [
@@ -109,8 +130,14 @@ class IdentifikasiRisikoOpdOperasionalController extends Controller
                     'Pelaporan',
                     'Pengawasan / Evaluasi',
                 ],
+                'urusan_from_3b' => $doc3b?->urusanPemerintahan ? [
+                    'id' => $doc3b->urusanPemerintahan->id,
+                    'kode' => $doc3b->urusanPemerintahan->kode,
+                    'nama' => $doc3b->urusanPemerintahan->nama,
+                ] : null,
                 'urusan_pemerintahans' => $urusanList,
                 'kategori_options' => array_keys(IdentifikasiRisikoOpdOperasionalService::KATEGORI_KODE_MAP),
+                'penyebab_risiko_options' => SaveRootCauseAnalysisRequest::VALID_JENIS_PENYEBAB,
             ],
         ]);
     }
@@ -200,6 +227,61 @@ class IdentifikasiRisikoOpdOperasionalController extends Controller
         return response()->json([
             'status' => 'success',
             'message' => 'Urutan risiko operasional berhasil diperbarui.',
+        ]);
+    }
+
+    public function storeKonteksItem(SaveKonteksOperasionalItemRequest $request, IdentifikasiRisikoOpdOperasional $dokumen): JsonResponse
+    {
+        $user = $request->user();
+        abort_unless($this->policy->edit($user, (string) $dokumen->opd_id, '3c'), 403, 'Anda tidak memiliki hak akses untuk menambah Program/Kegiatan/Sub-Kegiatan pada Form 3C.');
+
+        $item = $this->service->saveKonteksItem($dokumen, $request->validated(), null, $user);
+
+        return response()->json([
+            'status' => 'success',
+            'message' => 'Program/Kegiatan/Sub-Kegiatan berhasil ditambahkan dan disinkronkan ke Form 2C.',
+            'data' => new KonteksOperasionalItemResource($item),
+        ], 201);
+    }
+
+    public function updateKonteksItem(SaveKonteksOperasionalItemRequest $request, IdentifikasiRisikoOpdOperasional $dokumen, string $konteksItem): JsonResponse
+    {
+        $user = $request->user();
+        abort_unless($this->policy->edit($user, (string) $dokumen->opd_id, '3c'), 403, 'Anda tidak memiliki hak akses untuk mengubah Program/Kegiatan/Sub-Kegiatan pada Form 3C.');
+
+        $item = $this->service->saveKonteksItem($dokumen, $request->validated(), $konteksItem, $user);
+
+        return response()->json([
+            'status' => 'success',
+            'message' => 'Program/Kegiatan/Sub-Kegiatan berhasil diperbarui dan disinkronkan ke Form 2C.',
+            'data' => new KonteksOperasionalItemResource($item),
+        ]);
+    }
+
+    public function destroyKonteksItem(Request $request, IdentifikasiRisikoOpdOperasional $dokumen, string $konteksItem): JsonResponse
+    {
+        $user = $request->user();
+        abort_unless($this->policy->delete($user, (string) $dokumen->opd_id, '3c'), 403, 'Anda tidak memiliki hak akses untuk menghapus Program/Kegiatan/Sub-Kegiatan pada Form 3C.');
+
+        $this->service->deleteKonteksItem($dokumen, $konteksItem, $user);
+
+        return response()->json([
+            'status' => 'success',
+            'message' => 'Program/Kegiatan/Sub-Kegiatan berhasil dihapus dan disinkronkan ke Form 2C.',
+        ]);
+    }
+
+    public function reorderKonteksItems(ReorderKonteksOperasionalItemRequest $request, IdentifikasiRisikoOpdOperasional $dokumen): JsonResponse
+    {
+        $user = $request->user();
+        abort_unless($this->policy->edit($user, (string) $dokumen->opd_id, '3c'), 403, 'Anda tidak memiliki hak akses untuk mengatur ulang urutan Program/Kegiatan/Sub-Kegiatan pada Form 3C.');
+
+        $itemIds = $request->validated('item_ids') ?? $request->validated('ids');
+        $this->service->reorderKonteksItems($dokumen, $itemIds, $user);
+
+        return response()->json([
+            'status' => 'success',
+            'message' => 'Urutan Program/Kegiatan/Sub-Kegiatan berhasil diperbarui.',
         ]);
     }
 }

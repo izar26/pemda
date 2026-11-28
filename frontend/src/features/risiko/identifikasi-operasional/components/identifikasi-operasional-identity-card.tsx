@@ -158,7 +158,7 @@ export function IdentifikasiOperasionalIdentityCard({
               Urusan Pemerintahan
             </Label>
             <div className='min-h-9 rounded-md border bg-muted/40 px-3 py-2 text-xs font-medium break-words'>
-              {urusan ? `${urusan.kode} - ${urusan.nama}` : 'Belum ditentukan'}
+              {urusan ? `${urusan.kode} - ${urusan.nama}` : 'Belum ditentukan di Form 3B'}
             </div>
           </div>
 

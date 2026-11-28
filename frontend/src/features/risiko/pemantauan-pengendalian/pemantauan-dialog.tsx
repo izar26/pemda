@@ -35,7 +35,8 @@ export function PemantauanDialog({
     penanggung_jawab_pemantauan:
       row.penanggung_jawab_pemantauan || 'Irban Khusus',
     rencana_waktu_pemantauan: row.rencana_waktu_pemantauan,
-    realisasi_waktu_pemantauan: row.realisasi_waktu_pemantauan,
+    realisasi_waktu_pemantauan:
+      row.realisasi_waktu_pemantauan ?? row.komunikasi_realisasi_waktu ?? null,
     keterangan: row.keterangan,
   })
 
@@ -83,6 +84,14 @@ export function PemantauanDialog({
               {
                 label: 'Rencana Tindak (Form 6)',
                 value: row.rencana_tindak || 'Belum ada rencana tindak',
+              },
+              {
+                label: 'Media Komunikasi (Form 8)',
+                value: row.media_komunikasi || '—',
+              },
+              {
+                label: 'Realisasi Waktu (Form 8)',
+                value: row.komunikasi_realisasi_waktu || '—',
               },
             ]}
           />

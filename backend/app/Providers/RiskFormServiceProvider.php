@@ -8,7 +8,6 @@ use App\Services\Risiko\Handlers\AnalisisRisiko4Handler;
 use App\Services\Risiko\Handlers\FraudRiskAssessmentHandler;
 use App\Services\Risiko\Handlers\IdentifikasiOpd3BHandler;
 use App\Services\Risiko\Handlers\IdentifikasiOperasional3CHandler;
-use App\Services\Risiko\Handlers\IdentifikasiPemda3AHandler;
 use App\Services\Risiko\Handlers\KejadianRisiko10Handler;
 use App\Services\Risiko\Handlers\KomunikasiPengendalian8Handler;
 use App\Services\Risiko\Handlers\KonteksOperasional2CHandler;
@@ -30,7 +29,6 @@ class RiskFormServiceProvider extends ServiceProvider
 
             $registry->register('2b', KonteksPenilaian2BHandler::class);
             $registry->register('2c', KonteksOperasional2CHandler::class);
-            $registry->register('3a', IdentifikasiPemda3AHandler::class);
             $registry->register('3b', IdentifikasiOpd3BHandler::class);
             $registry->register('3c', IdentifikasiOperasional3CHandler::class);
             $registry->register('rca', RootCauseAnalysisHandler::class);

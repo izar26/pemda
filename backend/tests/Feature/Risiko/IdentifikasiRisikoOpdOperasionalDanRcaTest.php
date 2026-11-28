@@ -12,7 +12,6 @@ use App\Models\Pengawasan\AuditorOpdAssignment;
 use App\Models\Perencanaan\PeriodePenilaian;
 use App\Models\Risiko\IdentifikasiRisikoOpdOperasional;
 use App\Models\Risiko\IdentifikasiRisikoOpdOperasionalItem;
-use App\Models\Risiko\IdentifikasiRisikoPemda;
 use App\Models\Risiko\KonteksOperasional;
 use App\Models\Risiko\KonteksOperasionalIndikator;
 use App\Models\Risiko\KonteksOperasionalItem;
@@ -173,16 +172,6 @@ class IdentifikasiRisikoOpdOperasionalDanRcaTest extends TestCase
     {
         Sanctum::actingAs($this->opdUser);
 
-        IdentifikasiRisikoPemda::updateOrCreate(
-            [
-                'periode_penilaian_id' => $this->activePeriode->id,
-                'opd_id' => $this->opd->id,
-            ],
-            [
-                'master_urusan_pemerintahan_id' => $this->urusan->id,
-            ]
-        );
-
         $payload = [
             'opd_id' => $this->opd->id,
             'periode_penilaian_id' => $this->activePeriode->id,
@@ -264,7 +253,7 @@ class IdentifikasiRisikoOpdOperasionalDanRcaTest extends TestCase
         ];
         $this->postJson($url, array_merge($payload, ['sub_kegiatan_kustom' => 'Manual']))->assertUnprocessable()->assertJsonValidationErrors('sub_kegiatan_kustom');
         $this->postJson($url, array_merge($payload, ['pemilik_risiko' => 'Tidak terdaftar']))->assertUnprocessable()->assertJsonValidationErrors('pemilik_risiko');
-        $this->postJson($url, array_merge($payload, ['operasional_sub_kegiatan_id' => $this->subKegiatan->parent_id]))->assertUnprocessable()->assertJsonValidationErrors('operasional_sub_kegiatan_id');
+        $this->postJson($url, array_merge($payload, ['operasional_sub_kegiatan_id' => $this->subKegiatan->parent_id]))->assertCreated();
         $otherOpd = Opd::create(['nama' => 'OPD lain', 'kode' => 'LAIN', 'kategori' => 'Dinas', 'is_active' => true]);
         $otherKonteks = KonteksOperasional::create(['opd_id' => $otherOpd->id, 'periode_penilaian_id' => $this->activePeriode->id]);
         $otherSub = KonteksOperasionalItem::create(['konteks_operasional_id' => $otherKonteks->id, 'jenis' => 'sub_kegiatan', 'kode' => 'X', 'nama' => 'Sub lain']);
@@ -349,11 +338,13 @@ class IdentifikasiRisikoOpdOperasionalDanRcaTest extends TestCase
             ->assertJsonPath('data.akar_penyebab', 'Sebagian pegawai kurang memahami pengisian SKP')
             ->assertJsonPath('data.jenis_penyebab', 'Man');
 
-        // Fetching 3C current document should reflect the synchronized RCA data
+        // Fetching 3C current document keeps own sebab independent while exposing RCA reference fields
         $res3c = $this->getJson("/api/risiko/identifikasi-operasional/current?opd_id={$this->opd->id}");
         $res3c->assertOk()
-            ->assertJsonPath('data.items.0.uraian_sebab', 'Sebagian pegawai kurang memahami pengisian SKP')
-            ->assertJsonPath('data.items.0.sumber_risiko', 'Man')
+            ->assertJsonPath('data.items.0.uraian_sebab', null)
+            ->assertJsonPath('data.items.0.sumber_risiko', null)
+            ->assertJsonPath('data.items.0.rca_uraian_sebab', 'Sebagian pegawai kurang memahami pengisian SKP')
+            ->assertJsonPath('data.items.0.rca_sumber_risiko', 'Man')
             ->assertJsonPath('data.items.0.has_rca', true);
     }
 

@@ -6,6 +6,7 @@ namespace App\Services\Risiko;
 
 use App\Models\Opd;
 use App\Models\Perencanaan\PeriodePenilaian;
+use App\Models\Risiko\IdentifikasiRisikoOpdOperasionalItem;
 use App\Models\Risiko\KonteksOperasional;
 use App\Models\Risiko\KonteksOperasionalIndikator;
 use App\Models\Risiko\KonteksOperasionalItem;
@@ -421,6 +422,12 @@ class KonteksOperasionalService
 
                 throw ValidationException::withMessages([
                     'item' => "Tidak dapat menghapus {$selfLabel} '{$item->nama}' karena masih memiliki {$childCount} {$childLabel} di bawahnya. Bersihkan data {$childLabel} terlebih dahulu dari bawah.",
+                ]);
+            }
+
+            if (IdentifikasiRisikoOpdOperasionalItem::where('operasional_sub_kegiatan_id', $item->id)->exists()) {
+                throw ValidationException::withMessages([
+                    'item' => "Tidak dapat menghapus '{$item->nama}' karena masih dirujuk oleh butir risiko pada Form 3C.",
                 ]);
             }
 

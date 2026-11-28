@@ -38,14 +38,36 @@ class TindakPengendalianService
                 ->leftJoin('tindak_pengendalian_risikos as t', 't.analisis_risiko_id', '=', 'a.id')
                 ->where('d.opd_id', $opdId)->where('d.periode_penilaian_id', $periodeId)
                 ->whereRaw(AnalisisRisikoService::COMPLETE_SQL)
-                ->select('i.id', 'i.kode_risiko', 'i.pernyataan_risiko', 'i.kategori_risiko', 'i.pemilik_risiko', 'i.uraian_dampak', 'i.urutan', 'a.id as analysis_id', 'a.pengendalian_uraian', 'a.rencana_tindak', 'r.akar_penyebab', 't.celah_pengendalian', 't.penanggung_jawab', 't.target_waktu', 't.treated_kemungkinan', 't.treated_dampak')
+                ->select(
+                    'i.id',
+                    'i.kode_risiko',
+                    'i.pernyataan_risiko',
+                    'i.kategori_risiko',
+                    'i.pemilik_risiko',
+                    'i.uraian_sebab',
+                    'i.sumber_risiko',
+                    'i.uraian_dampak',
+                    'i.urutan',
+                    'a.id as analysis_id',
+                    'a.is_prioritas_manual',
+                    'a.rencana_tindak',
+                    'r.akar_penyebab',
+                    'r.jenis_penyebab as rca_sumber_risiko',
+                    'r.kegiatan_pengendalian as rca_kegiatan_pengendalian',
+                    't.celah_pengendalian',
+                    't.penanggung_jawab',
+                    't.target_waktu',
+                    't.treated_kemungkinan',
+                    't.treated_dampak'
+                )
+                ->selectRaw("CASE WHEN a.pengendalian_ada = true THEN COALESCE(NULLIF(a.pengendalian_uraian, ''), r.kegiatan_pengendalian) ELSE a.pengendalian_uraian END as pengendalian_uraian")
                 ->selectRaw('? as source', [$source])
                 ->selectRaw($this->skala->sql('a.residual_kemungkinan', 'a.residual_dampak').' as skala_residual')
                 ->selectRaw($this->skala->sql('t.treated_kemungkinan', 't.treated_dampak').' as skala_treated');
         }
 
         return DB::query()->fromSub($queries[0]->unionAll($queries[1]), 'risiko_prioritas')
-            ->where('skala_residual', '>', 9);
+            ->where(fn (Builder $q) => $q->where('skala_residual', '>', 9)->orWhere('is_prioritas_manual', true));
     }
 
     public function list(string $opdId, string $periodeId, User $user, array $filters = []): array
@@ -67,7 +89,10 @@ class TindakPengendalianService
         $perPage = (int) ($filters['per_page'] ?? 20);
         $total = (clone $query)->count();
         $rows = $query->orderBy('source')->orderByDesc('skala_residual')->orderBy('urutan')->orderBy('id')->forPage($page, $perPage)->get();
-        $rows->each(fn ($row) => $row->complete = self::isComplete((array) $row));
+        $rows->each(function ($row): void {
+            $row->complete = self::isComplete((array) $row);
+            $row->is_prioritas_manual = (bool) ($row->is_prioritas_manual ?? false);
+        });
 
         return ['items' => $rows, 'pagination' => [
             'current_page' => $page, 'per_page' => $perPage, 'total' => $total, 'last_page' => max(1, (int) ceil($total / $perPage)),
@@ -83,6 +108,88 @@ class TindakPengendalianService
         }
 
         return ($row['treated_kemungkinan'] ?? null) !== null && ($row['treated_dampak'] ?? null) !== null;
+    }
+
+    public function listCandidates(string $opdId, string $periodeId, User $user, array $filters = []): array
+    {
+        abort_unless($this->policy->view($user, $opdId), 403);
+        $queries = [];
+        foreach ([
+            ['3b', 'identifikasi_risiko_opd_items', 'identifikasi_risiko_opds', 'identifikasi_risiko_opd_id', 'risiko_opd_item_id', 'identifikasi_risiko_opd_item_id'],
+            ['3c', 'identifikasi_risiko_opd_operasional_items', 'identifikasi_risiko_opd_operasionals', 'identifikasi_risiko_opd_operasional_id', 'risiko_operasional_item_id', 'identifikasi_risiko_opd_operasional_item_id'],
+        ] as [$source, $items, $documents, $documentKey, $analysisKey, $rcaKey]) {
+            $queries[] = DB::table($items.' as i')
+                ->join($documents.' as d', 'd.id', '=', 'i.'.$documentKey)
+                ->join('analisis_risikos as a', 'a.'.$analysisKey, '=', 'i.id')
+                ->leftJoin('root_cause_analyses as r', 'r.'.$rcaKey, '=', 'i.id')
+                ->where('d.opd_id', $opdId)
+                ->where('d.periode_penilaian_id', $periodeId)
+                ->whereRaw(AnalisisRisikoService::COMPLETE_SQL)
+                ->select(
+                    'i.id',
+                    'i.kode_risiko',
+                    'i.pernyataan_risiko',
+                    'i.kategori_risiko',
+                    'i.pemilik_risiko',
+                    'i.urutan',
+                    'a.id as analysis_id',
+                    'a.is_prioritas_manual',
+                    'r.akar_penyebab',
+                    'r.jenis_penyebab as rca_sumber_risiko'
+                )
+                ->selectRaw('? as source', [$source])
+                ->selectRaw($this->skala->sql('a.residual_kemungkinan', 'a.residual_dampak').' as skala_residual');
+        }
+
+        $query = DB::query()->fromSub($queries[0]->unionAll($queries[1]), 'kandidat_prioritas')
+            ->where('skala_residual', '<=', 9);
+
+        if ($search = trim((string) ($filters['search'] ?? ''))) {
+            $pattern = '%'.mb_strtolower($search).'%';
+            $query->where(fn ($q) => $q->whereRaw('LOWER(kode_risiko) LIKE ?', [$pattern])->orWhereRaw('LOWER(pernyataan_risiko) LIKE ?', [$pattern]));
+        }
+
+        $rows = $query->orderBy('source')->orderByDesc('skala_residual')->orderBy('urutan')->orderBy('id')->get();
+        $rows->each(fn ($row) => $row->is_prioritas_manual = (bool) ($row->is_prioritas_manual ?? false));
+
+        return ['items' => $rows];
+    }
+
+    public function setPrioritasManual(string $source, string $itemId, bool $isPrioritasManual, User $user): array
+    {
+        $model = $source === '3b' ? IdentifikasiRisikoOpdItem::class : IdentifikasiRisikoOpdOperasionalItem::class;
+        $item = $model::with('dokumen')->findOrFail($itemId);
+        $opdId = (string) $item->dokumen->opd_id;
+        $periodeId = (string) $item->dokumen->periode_penilaian_id;
+        abort_unless($this->policy->edit($user, $opdId, $source), 403);
+        if (! PeriodePenilaian::whereKey($periodeId)->where('status', 'aktif')->exists()) {
+            throw ValidationException::withMessages(['periode' => 'Periode penilaian tidak aktif.']);
+        }
+        $readiness = app(PengajuanReadinessService::class);
+        $readiness->assertOpdCanEdit($opdId, $periodeId, $user, '5');
+
+        $analysisColumn = $source === '3b' ? 'risiko_opd_item_id' : 'risiko_operasional_item_id';
+        DB::transaction(function () use ($analysisColumn, $itemId, $isPrioritasManual, $opdId, $periodeId, $user, $readiness) {
+            $readiness->assertOpdCanEdit($opdId, $periodeId, $user, '5');
+            $analysis = AnalisisRisiko::where($analysisColumn, $itemId)->lockForUpdate()->first();
+            if (! $analysis) {
+                throw ValidationException::withMessages(['analisis' => 'Risiko harus dianalisis di Form 4 terlebih dahulu.']);
+            }
+            $isCompleteAnalysis = DB::table('analisis_risikos as a')
+                ->where('a.id', $analysis->id)
+                ->whereRaw(AnalisisRisikoService::COMPLETE_SQL)
+                ->exists();
+            if (! $isCompleteAnalysis) {
+                throw ValidationException::withMessages(['analisis' => 'Analisis risiko pada Form 4 belum lengkap.']);
+            }
+            $analysis->update(['is_prioritas_manual' => $isPrioritasManual]);
+        });
+
+        return [
+            'id' => $itemId,
+            'source' => $source,
+            'is_prioritas_manual' => $isPrioritasManual,
+        ];
     }
 
     public function save(string $source, string $itemId, array $data, User $user): object

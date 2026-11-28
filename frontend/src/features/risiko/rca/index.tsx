@@ -42,7 +42,6 @@ export function RcaPage() {
 
   const canEdit =
     (hasPermission('rca.edit') ||
-      hasPermission('identifikasi_risiko_pemda.edit') ||
       hasPermission('identifikasi_risiko_opd.edit') ||
       hasPermission('identifikasi_risiko_opd_operasional.edit')) &&
     hasAuditor &&
@@ -95,7 +94,7 @@ export function RcaPage() {
         <RisikoWizardHeader
           pageTitle='Root Cause Analysis (RCA)'
           formCode='RCA'
-          stepNumber={6}
+          stepNumber={5}
           currentStepId='rca'
           steps={steps}
           completedCount={completedCount}

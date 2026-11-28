@@ -17,8 +17,6 @@ use App\Models\Risiko\IdentifikasiRisikoOpd;
 use App\Models\Risiko\IdentifikasiRisikoOpdItem;
 use App\Models\Risiko\IdentifikasiRisikoOpdOperasional;
 use App\Models\Risiko\IdentifikasiRisikoOpdOperasionalItem;
-use App\Models\Risiko\IdentifikasiRisikoPemda;
-use App\Models\Risiko\IdentifikasiRisikoPemdaItem;
 use App\Models\Risiko\KomunikasiPengendalianRisiko;
 use App\Models\Risiko\KonteksOperasional;
 use App\Models\Risiko\KonteksOperasionalItem;
@@ -199,45 +197,12 @@ class PengajuanRisiko4TierTest extends TestCase
             'urutan' => 1,
         ]);
 
-        // Complete 3A & RCA
+        // Complete 3B & RCA
         $urusan = MasterUrusanPemerintahan::firstOrCreate(
             ['kode' => '01'],
             ['nama' => 'Pendidikan', 'is_active' => true, 'urutan' => 1]
         );
 
-        $dokumen3a = IdentifikasiRisikoPemda::create([
-            'periode_penilaian_id' => $this->activePeriode->id,
-            'opd_id' => $this->opd->id,
-            'master_urusan_pemerintahan_id' => $urusan->id,
-            'nama_pemda' => 'Pemerintah Kabupaten Cianjur',
-            'status' => 'draft',
-        ]);
-
-        $item3a = IdentifikasiRisikoPemdaItem::create([
-            'identifikasi_risiko_pemda_id' => $dokumen3a->id,
-            'sasaran_penilaian_id' => $this->sasaran->id,
-            'indikator_penilaian_id' => $this->indikator->id,
-            'kategori_risiko' => 'Risiko Strategis',
-            'nomor_urut' => 1,
-            'pernyataan_risiko' => 'Risiko Capaian SPM',
-            'kode_risiko' => 'RSP.26.RS.001',
-            'pemilik_risiko' => 'Kepala Daerah',
-            'sifat_risiko' => 'C',
-            'uraian_dampak' => 'Capaian SPM rendah',
-            'pihak_terkena' => 'Masyarakat',
-            'urutan' => 1,
-        ]);
-
-        RootCauseAnalysis::create([
-            'source_type' => '3a',
-            'identifikasi_risiko_pemda_item_id' => $item3a->id,
-            'why_1' => 'Fasilitas belum memadai',
-            'akar_penyebab' => 'Fasilitas belum memadai',
-            'jenis_penyebab' => 'Material',
-            'kegiatan_pengendalian' => 'Pengadaan sarpras',
-        ]);
-
-        // Complete 3B & RCA
         $dokumen3b = IdentifikasiRisikoOpd::create([
             'periode_penilaian_id' => $this->activePeriode->id,
             'opd_id' => $this->opd->id,
@@ -462,7 +427,7 @@ class PengajuanRisiko4TierTest extends TestCase
         $submission->refresh();
         $this->assertEquals(PengajuanPenilaianRisiko::TIER_KEPALA_OPD, $submission->current_tier);
         $this->assertDatabaseHas('pengajuan_penilaian_risiko_items', ['pengajuan_id' => $submission->id, 'form_code' => '2b', 'current_tier' => 'operator', 'status' => 'rejected', 'catatan_revisi' => 'Sasaran strategis masih kurang spesifik pada sarpras 3T.']);
-        foreach (['2c', '3a', '3b', '3c', 'rca', '4'] as $code) {
+        foreach (['2c', '3b', '3c', 'rca', '4'] as $code) {
             $this->assertDatabaseHas('pengajuan_penilaian_risiko_items', ['pengajuan_id' => $submission->id, 'form_code' => $code, 'current_tier' => 'kepala_opd', 'status' => 'submitted', 'catatan_kepala_opd' => null, 'catatan_revisi' => null]);
         }
 
@@ -599,7 +564,7 @@ class PengajuanRisiko4TierTest extends TestCase
             $this->getJson("/api/pengawasan/review-risiko/{$submission->id}/forms/{$code}")->assertNotFound();
             $this->postJson("/api/pengawasan/review-risiko/{$submission->id}/item", ['form_code' => $code, 'status' => 'approved'])->assertUnprocessable();
         }
-        foreach (['2b', '2c', '3a', '3b', '3c', 'rca'] as $code) {
+        foreach (['2b', '2c', '3b', '3c', 'rca'] as $code) {
             $this->postJson("/api/pengawasan/review-risiko/{$submission->id}/item", ['form_code' => $code, 'status' => 'approved'])->assertOk();
         }
         $this->postJson("/api/pengawasan/review-risiko/{$submission->id}/forward-pengawas")->assertOk();
@@ -618,7 +583,7 @@ class PengajuanRisiko4TierTest extends TestCase
         Sanctum::actingAs($this->kepalaOpdUser);
         $this->postJson("/api/risiko/pengajuan/{$submission->id}/review-kepala", ['status' => 'rejected', 'form_code' => '2b', 'catatan' => 'Perbaiki konteks strategis'])->assertOk();
         Sanctum::actingAs($this->operatorUser);
-        // All forms must be complete (14/14: 100%) before resubmitting; missing forms 4-9, 10, FRA must be rejected with 422
+        // All forms must be complete (13/13: 100%) before resubmitting; missing forms 4-9, 10, FRA must be rejected with 422
         $this->postJson('/api/risiko/pengajuan/submit', ['opd_id' => $this->opd->id, 'periode_penilaian_id' => $this->activePeriode->id])
             ->assertUnprocessable()
             ->assertJsonValidationErrors(['forms']);
@@ -648,7 +613,7 @@ class PengajuanRisiko4TierTest extends TestCase
         foreach (['5', '6'] as $code) {
             $this->getJson("/api/pengawasan/review-risiko/{$submission->id}/forms/{$code}")->assertOk()->assertJsonCount(2, 'data');
         }
-        foreach (['2b', '2c', '3a', '3b', '3c', '4', 'rca', '5', '6', '7', '8', '9', '10', 'fra'] as $code) {
+        foreach (['2b', '2c', '3b', '3c', '4', 'rca', '5', '6', '7', '8', '9', '10', 'fra'] as $code) {
             $this->postJson("/api/pengawasan/review-risiko/{$submission->id}/item", ['form_code' => $code, 'status' => 'approved'])->assertOk();
         }
         $this->postJson("/api/pengawasan/review-risiko/{$submission->id}/forward-pengawas")->assertOk();
@@ -660,7 +625,7 @@ class PengajuanRisiko4TierTest extends TestCase
 
         // Tier 4: Pengawas reviews and approves all forms per-form, then finalizes
         Sanctum::actingAs($this->pengawasUser);
-        foreach (['2b', '2c', '3a', '3b', '3c', '4', 'rca', '5', '6', '7', '8', '9', '10', 'fra'] as $code) {
+        foreach (['2b', '2c', '3b', '3c', '4', 'rca', '5', '6', '7', '8', '9', '10', 'fra'] as $code) {
             $this->postJson("/api/pengawasan/review-risiko/{$submission->id}/review-pengawas", ['form_code' => $code, 'status' => 'approved'])->assertOk();
         }
         $this->postJson("/api/pengawasan/review-risiko/{$submission->id}/finalize-pengawas")->assertOk();
@@ -687,7 +652,7 @@ class PengajuanRisiko4TierTest extends TestCase
         $this->approveAllKepalaAndForward($submission);
 
         Sanctum::actingAs($this->auditorUser);
-        foreach (['2b', '2c', '3a', '3b', '3c', '4', 'rca', '5', '6', '7', '8', '9', '10', 'fra'] as $code) {
+        foreach (['2b', '2c', '3b', '3c', '4', 'rca', '5', '6', '7', '8', '9', '10', 'fra'] as $code) {
             $this->postJson("/api/pengawasan/review-risiko/{$submission->id}/item", ['form_code' => $code, 'status' => 'approved'])->assertOk();
         }
         $this->postJson("/api/pengawasan/review-risiko/{$submission->id}/forward-pengawas")->assertOk();

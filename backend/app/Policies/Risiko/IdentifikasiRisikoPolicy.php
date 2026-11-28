@@ -12,7 +12,6 @@ class IdentifikasiRisikoPolicy
      * Map form code to required view permission.
      */
     public const VIEW_PERMISSIONS = [
-        '3a' => 'identifikasi_risiko_pemda.view',
         '3b' => 'identifikasi_risiko_opd.view',
         '3c' => 'identifikasi_risiko_opd_operasional.view',
         'rca' => 'rca.view',
@@ -22,7 +21,6 @@ class IdentifikasiRisikoPolicy
      * Map form code to required edit permission.
      */
     public const EDIT_PERMISSIONS = [
-        '3a' => 'identifikasi_risiko_pemda.edit',
         '3b' => 'identifikasi_risiko_opd.edit',
         '3c' => 'identifikasi_risiko_opd_operasional.edit',
         'rca' => 'rca.edit',
@@ -32,7 +30,6 @@ class IdentifikasiRisikoPolicy
      * Map form code to required delete permission.
      */
     public const DELETE_PERMISSIONS = [
-        '3a' => 'identifikasi_risiko_pemda.delete',
         '3b' => 'identifikasi_risiko_opd.delete',
         '3c' => 'identifikasi_risiko_opd_operasional.delete',
         'rca' => 'rca.edit',
@@ -41,9 +38,9 @@ class IdentifikasiRisikoPolicy
     /**
      * Check if user can view risk identification documents of an OPD.
      */
-    public function view(User $user, string $opdId, string $form = '3a'): bool
+    public function view(User $user, string $opdId, string $form = '3b'): bool
     {
-        $perm = self::VIEW_PERMISSIONS[$form] ?? 'identifikasi_risiko_pemda.view';
+        $perm = self::VIEW_PERMISSIONS[$form] ?? 'identifikasi_risiko_opd.view';
         $hasGeneralView = $user->can($perm)
             || $user->can('review_risiko.view')
             || $user->can('laporan.view');
@@ -70,21 +67,20 @@ class IdentifikasiRisikoPolicy
     /**
      * Check if user can create or edit risk identification items for an OPD.
      */
-    public function edit(User $user, string $opdId, string $form = '3a'): bool
+    public function edit(User $user, string $opdId, string $form = '3b'): bool
     {
         if ($user->hasRole(['Superadmin', 'Admin Office'])) {
             return true;
         }
 
-        $perm = self::EDIT_PERMISSIONS[$form] ?? 'identifikasi_risiko_pemda.edit';
+        $perm = self::EDIT_PERMISSIONS[$form] ?? 'identifikasi_risiko_opd.edit';
         $createPerm = str_replace('.edit', '.create', $perm);
 
         $hasPerm = $user->can($perm) || $user->can($createPerm);
 
-        // For RCA, also allow if user has permission to edit the source risk forms (3A, 3B, 3C)
+        // For RCA, also allow if user has permission to edit the source risk forms (3B, 3C)
         if ($form === 'rca' && ! $hasPerm) {
-            $hasPerm = $user->can('identifikasi_risiko_pemda.edit')
-                || $user->can('identifikasi_risiko_opd.edit')
+            $hasPerm = $user->can('identifikasi_risiko_opd.edit')
                 || $user->can('identifikasi_risiko_opd_operasional.edit');
         }
 
@@ -99,13 +95,13 @@ class IdentifikasiRisikoPolicy
     /**
      * Check if user can delete risk identification items for an OPD.
      */
-    public function delete(User $user, string $opdId, string $form = '3a'): bool
+    public function delete(User $user, string $opdId, string $form = '3b'): bool
     {
         if ($user->hasRole(['Superadmin', 'Admin Office'])) {
             return true;
         }
 
-        $perm = self::DELETE_PERMISSIONS[$form] ?? 'identifikasi_risiko_pemda.delete';
+        $perm = self::DELETE_PERMISSIONS[$form] ?? 'identifikasi_risiko_opd.delete';
         $editPerm = str_replace('.delete', '.edit', $perm);
 
         $hasPerm = $user->can($perm) || $user->can($editPerm);

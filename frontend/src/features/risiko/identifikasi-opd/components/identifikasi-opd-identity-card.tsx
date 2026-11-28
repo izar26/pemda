@@ -1,16 +1,17 @@
-import { useState, useEffect, useRef } from 'react'
+import { useState, useEffect } from 'react'
 import { Building2, Calendar, FileText, Landmark, Save, Loader2, CheckCircle2, Tag } from 'lucide-react'
 import { toast } from 'sonner'
 import { Card, CardContent } from '@/components/ui/card'
 import { Label } from '@/components/ui/label'
 import { Input } from '@/components/ui/input'
 import { Button } from '@/components/ui/button'
+import { SearchableSelect } from '@/components/searchable-select'
 import type { IdentifikasiRisikoOpd } from '@/types/risiko'
 import { risikoService } from '@/services/risiko-service'
 
 interface IdentifikasiOpdIdentityCardProps {
   dokumen: IdentifikasiRisikoOpd | null
-  urusan: { id: string; kode: string; nama: string } | null
+  urusanOptions: Array<{ id: string; kode: string; nama: string }>
   opdName: string
   opdId: string
   periodeId?: string
@@ -22,7 +23,7 @@ interface IdentifikasiOpdIdentityCardProps {
 
 export function IdentifikasiOpdIdentityCard({
   dokumen,
-  urusan,
+  urusanOptions,
   opdName,
   opdId,
   periodeId,
@@ -31,35 +32,31 @@ export function IdentifikasiOpdIdentityCard({
   canEdit,
   onSaved,
 }: IdentifikasiOpdIdentityCardProps) {
-  const initialized = useRef('')
   const [singkatanOpd, setSingkatanOpd] = useState<string>('')
+  const [selectedUrusanId, setSelectedUrusanId] = useState<string>('')
   const [isSaving, setIsSaving] = useState(false)
 
   useEffect(() => {
-    if (dokumen?.singkatan_opd) {
-      setSingkatanOpd(dokumen.singkatan_opd)
-    }
-  }, [dokumen?.singkatan_opd])
+    setSingkatanOpd(dokumen?.singkatan_opd || dokumen?.opd?.singkatan || '')
+    setSelectedUrusanId(dokumen?.master_urusan_pemerintahan_id || '')
+  }, [dokumen?.singkatan_opd, dokumen?.opd?.singkatan, dokumen?.master_urusan_pemerintahan_id])
 
-  const hasChanged = singkatanOpd !== (dokumen?.singkatan_opd || '')
-
-  useEffect(() => {
-    const key = `${opdId}:${periodeId}`
-    if (dokumen || !canEdit || !urusan || !opdId || !periodeId || initialized.current === key) return
-    initialized.current = key
-    void risikoService.saveIdentifikasiOpdHeader({ opd_id: opdId, periode_penilaian_id: periodeId })
-      .then(() => onSaved())
-      .catch((err: unknown) => {
-        toast.error(err instanceof Error ? err.message : 'Gagal menyiapkan identitas dokumen.')
-      })
-  }, [dokumen, canEdit, urusan, opdId, periodeId, onSaved])
+  const hasChanged =
+    singkatanOpd !== (dokumen?.singkatan_opd || '') ||
+    selectedUrusanId !== (dokumen?.master_urusan_pemerintahan_id || '') ||
+    (!dokumen?.id && Boolean(selectedUrusanId))
 
   async function handleSaveHeader() {
+    if (!selectedUrusanId) {
+      toast.warning('Pilih Urusan Pemerintahan terlebih dahulu.')
+      return
+    }
     try {
       setIsSaving(true)
       await risikoService.saveIdentifikasiOpdHeader({
         opd_id: opdId,
         periode_penilaian_id: periodeId,
+        master_urusan_pemerintahan_id: selectedUrusanId,
         nama_pemda: dokumen?.nama_pemda || 'Pemerintah Kabupaten Cianjur',
         singkatan_opd: singkatanOpd || undefined,
       })
@@ -169,9 +166,19 @@ export function IdentifikasiOpdIdentityCard({
               )}
             </div>
 
-            <p className='font-semibold text-foreground py-1'>
-              {urusan ? `${urusan.kode} - ${urusan.nama}` : 'Belum ditentukan di Form 3A'}
-            </p>
+            {canEdit ? (
+              <SearchableSelect
+                options={urusanOptions.map((u) => ({ value: u.id, label: `${u.kode} - ${u.nama}` }))}
+                value={selectedUrusanId}
+                onValueChange={setSelectedUrusanId}
+                placeholder='Pilih Urusan Pemerintahan...'
+                className='h-8 text-xs bg-background'
+              />
+            ) : (
+              <p className='font-semibold text-foreground py-1'>
+                {dokumen?.urusan_pemerintahan ? `${dokumen.urusan_pemerintahan.kode} - ${dokumen.urusan_pemerintahan.nama}` : 'Belum ditentukan'}
+              </p>
+            )}
           </div>
         </div>
       </CardContent>

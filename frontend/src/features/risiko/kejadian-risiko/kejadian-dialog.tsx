@@ -150,7 +150,7 @@ export function KejadianDialog({
             >
               <SelectTrigger
                 id='risk-select'
-                aria-label='Risiko yang Teridentifikasi (3A / 3B / 3C) *'
+                aria-label='Risiko yang Teridentifikasi (3B / 3C) *'
                 className='w-full text-xs'
               >
                 <SelectValue placeholder='-- Pilih Risiko Teridentifikasi --' />
@@ -159,20 +159,6 @@ export function KejadianDialog({
                 <SelectItem value='__none' className='text-xs'>
                   -- Pilih Risiko Teridentifikasi --
                 </SelectItem>
-                {riskOptions.some((r) => r.source_type === '3a') && (
-                  <SelectGroup>
-                    <SelectLabel className='text-[11px] font-bold text-muted-foreground'>
-                      Risiko Strategis Pemda (Form 3A)
-                    </SelectLabel>
-                    {riskOptions
-                      .filter((r) => r.source_type === '3a')
-                      .map((r) => (
-                        <SelectItem key={`3a:${r.id}`} value={`3a:${r.id}`} className='text-xs'>
-                          [{r.kode_risiko}] {r.pernyataan_risiko}
-                        </SelectItem>
-                      ))}
-                  </SelectGroup>
-                )}
                 {riskOptions.some((r) => r.source_type === '3b') && (
                   <SelectGroup>
                     <SelectLabel className='text-[11px] font-bold text-muted-foreground'>

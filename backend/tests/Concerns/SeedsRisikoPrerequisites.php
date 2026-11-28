@@ -14,8 +14,6 @@ use App\Models\Risiko\IdentifikasiRisikoOpd;
 use App\Models\Risiko\IdentifikasiRisikoOpdItem;
 use App\Models\Risiko\IdentifikasiRisikoOpdOperasional;
 use App\Models\Risiko\IdentifikasiRisikoOpdOperasionalItem;
-use App\Models\Risiko\IdentifikasiRisikoPemda;
-use App\Models\Risiko\IdentifikasiRisikoPemdaItem;
 use App\Models\Risiko\KomunikasiPengendalianRisiko;
 use App\Models\Risiko\KonteksOperasional;
 use App\Models\Risiko\KonteksOperasionalItem;
@@ -27,7 +25,6 @@ use App\Models\Risiko\TindakPengendalianRisiko;
 use App\Services\Risiko\Handlers\AnalisisRisiko4Handler;
 use App\Services\Risiko\Handlers\IdentifikasiOpd3BHandler;
 use App\Services\Risiko\Handlers\IdentifikasiOperasional3CHandler;
-use App\Services\Risiko\Handlers\IdentifikasiPemda3AHandler;
 use App\Services\Risiko\Handlers\KejadianRisiko10Handler;
 use App\Services\Risiko\Handlers\KomunikasiPengendalian8Handler;
 use App\Services\Risiko\Handlers\KonteksOperasional2CHandler;
@@ -43,7 +40,7 @@ trait SeedsRisikoPrerequisites
      */
     protected function seedPrerequisitesBefore(string $opdId, string $periodeId, string $targetForm, bool $makePriority = false): void
     {
-        $order = ['2b', '2c', '3a', '3b', '3c', 'rca', '4', '5', '6', '7', '8', '9', '10', 'fra'];
+        $order = ['2b', '2c', '3b', '3c', 'rca', '4', '5', '6', '7', '8', '9', '10', 'fra'];
         $targetIdx = array_search(strtolower($targetForm), $order, true);
         if ($targetIdx === false || $targetIdx === 0) {
             return;
@@ -56,9 +53,6 @@ trait SeedsRisikoPrerequisites
         }
         if (in_array('2c', $needed, true)) {
             $this->ensureForm2cComplete($opdId, $periodeId);
-        }
-        if (in_array('3a', $needed, true)) {
-            $this->ensureForm3aComplete($opdId, $periodeId);
         }
         if (in_array('3b', $needed, true)) {
             $this->ensureForm3bComplete($opdId, $periodeId);
@@ -168,49 +162,6 @@ trait SeedsRisikoPrerequisites
         ]);
     }
 
-    protected function ensureForm3aComplete(string $opdId, string $periodeId): void
-    {
-        if (app(IdentifikasiPemda3AHandler::class)->isComplete($opdId, $periodeId)) {
-            return;
-        }
-
-        $urusan = MasterUrusanPemerintahan::first() ?? MasterUrusanPemerintahan::create([
-            'kode' => '99',
-            'nama' => 'Urusan Pemerintahan Prasyarat',
-            'is_active' => true,
-            'urutan' => 1,
-        ]);
-
-        $dokumen = IdentifikasiRisikoPemda::firstOrCreate(
-            ['opd_id' => $opdId, 'periode_penilaian_id' => $periodeId],
-            ['master_urusan_pemerintahan_id' => $urusan->id, 'nama_pemda' => 'Pemerintah Kabupaten Cianjur', 'status' => 'draft']
-        );
-
-        if (! $dokumen->master_urusan_pemerintahan_id) {
-            $dokumen->update(['master_urusan_pemerintahan_id' => $urusan->id]);
-        }
-
-        if ($dokumen->items()->count() === 0) {
-            $sasaran = SasaranPenilaian::where('opd_id', $opdId)->where('periode_penilaian_id', $periodeId)->first();
-            $indikator = IndikatorPenilaian::where('opd_id', $opdId)->where('periode_penilaian_id', $periodeId)->first();
-
-            IdentifikasiRisikoPemdaItem::create([
-                'identifikasi_risiko_pemda_id' => $dokumen->id,
-                'sasaran_penilaian_id' => $sasaran?->id,
-                'indikator_penilaian_id' => $indikator?->id,
-                'kategori_risiko' => 'Risiko Strategis',
-                'nomor_urut' => 1,
-                'pernyataan_risiko' => 'Risiko Pemda Prasyarat',
-                'kode_risiko' => 'RSP.26.RS.901',
-                'pemilik_risiko' => 'Kepala Daerah',
-                'sifat_risiko' => 'C',
-                'uraian_dampak' => 'Dampak prasyarat',
-                'pihak_terkena' => 'Masyarakat',
-                'urutan' => 1,
-            ]);
-        }
-    }
-
     protected function ensureForm3bComplete(string $opdId, string $periodeId): void
     {
         if (app(IdentifikasiOpd3BHandler::class)->isComplete($opdId, $periodeId)) {
@@ -298,14 +249,6 @@ trait SeedsRisikoPrerequisites
     {
         if (app(RootCauseAnalysisHandler::class)->isComplete($opdId, $periodeId)) {
             return;
-        }
-
-        $items3a = IdentifikasiRisikoPemdaItem::whereHas('dokumen', fn ($q) => $q->where('opd_id', $opdId)->where('periode_penilaian_id', $periodeId))->get();
-        foreach ($items3a as $item) {
-            RootCauseAnalysis::updateOrCreate(
-                ['identifikasi_risiko_pemda_item_id' => $item->id],
-                ['source_type' => '3a', 'why_1' => 'Akar 3A', 'akar_penyebab' => 'Akar 3A', 'jenis_penyebab' => 'Man', 'kegiatan_pengendalian' => 'Pengendalian 3A']
-            );
         }
 
         $items3b = IdentifikasiRisikoOpdItem::whereHas('dokumen', fn ($q) => $q->where('opd_id', $opdId)->where('periode_penilaian_id', $periodeId))->get();
