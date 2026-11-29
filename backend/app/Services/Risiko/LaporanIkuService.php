@@ -17,6 +17,13 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use OpenSpout\Common\Entity\Cell;
 use OpenSpout\Common\Entity\Row;
+use OpenSpout\Common\Entity\Style\Border;
+use OpenSpout\Common\Entity\Style\BorderName;
+use OpenSpout\Common\Entity\Style\BorderPart;
+use OpenSpout\Common\Entity\Style\BorderStyle;
+use OpenSpout\Common\Entity\Style\BorderWidth;
+use OpenSpout\Common\Entity\Style\CellAlignment;
+use OpenSpout\Common\Entity\Style\CellVerticalAlignment;
 use OpenSpout\Common\Entity\Style\Color;
 use OpenSpout\Common\Entity\Style\Style;
 use OpenSpout\Writer\XLSX\Options;
@@ -400,85 +407,201 @@ class LaporanIkuService
 
         return new StreamedResponse(function () use ($report) {
             $options = new Options;
-            $widths = [6, 28, 34, 14, 14, 14, 16, 18, 28, 32, 18, 30, 28, 30, 28, 24];
+            $widths = [6, 26, 32, 13, 14, 14, 15, 18, 28, 30, 18, 32, 28, 30, 30, 24];
             foreach ($widths as $colIdx => $width) {
                 $options->setColumnWidth((float) $width, $colIdx + 1);
             }
 
+            // Merge layout aligned with Format_IKU_MR.xlsx (0-based cols, 1-based rows)
+            $options->mergeCells(0, 1, 15, 1);   // A1:P1 Title
+            $options->mergeCells(0, 3, 1, 3);    // A3:B3 OPD Label
+            $options->mergeCells(3, 3, 5, 3);    // D3:F3 OPD Value
+            $options->mergeCells(6, 3, 7, 3);    // G3:H3 Periode Label
+            $options->mergeCells(8, 3, 10, 3);   // I3:K3 Periode Value
+            $options->mergeCells(11, 3, 12, 3);  // L3:M3 Penanggung Jawab Label
+            $options->mergeCells(13, 3, 15, 3);  // N3:P3 Penanggung Jawab Value
+            $options->mergeCells(6, 4, 7, 4);    // G4:H4 Triwulan Label
+            $options->mergeCells(8, 4, 10, 4);   // I4:K4 Triwulan Value
+
+            // Row 6: 4 KPI boxes
+            $options->mergeCells(0, 6, 1, 6);    // A6:B6 Total IKU Label
+            $options->mergeCells(2, 6, 3, 6);    // C6:D6 Total IKU Value
+            $options->mergeCells(4, 6, 5, 6);    // E6:F6 IKU Tercapai Label
+            $options->mergeCells(6, 6, 7, 6);    // G6:H6 IKU Tercapai Value
+            $options->mergeCells(8, 6, 9, 6);    // I6:J6 Risiko Terjadi Label
+            $options->mergeCells(10, 6, 11, 6);  // K6:L6 Risiko Terjadi Value
+            $options->mergeCells(13, 6, 15, 6);  // N6:P6 Risiko Tidak Terjadi Value
+
             $writer = new Writer($options);
             $writer->openToFile('php://output');
+            $writer->getCurrentSheet()->setName('Laporan Manajemen Risiko');
+
+            $cellBorder = new Border(
+                new BorderPart(BorderName::LEFT, '94A3B8', BorderWidth::THIN, BorderStyle::SOLID),
+                new BorderPart(BorderName::RIGHT, '94A3B8', BorderWidth::THIN, BorderStyle::SOLID),
+                new BorderPart(BorderName::TOP, '94A3B8', BorderWidth::THIN, BorderStyle::SOLID),
+                new BorderPart(BorderName::BOTTOM, '94A3B8', BorderWidth::THIN, BorderStyle::SOLID)
+            );
+            $headerBorder = new Border(
+                new BorderPart(BorderName::LEFT, '1E3A5F', BorderWidth::THIN, BorderStyle::SOLID),
+                new BorderPart(BorderName::RIGHT, '1E3A5F', BorderWidth::THIN, BorderStyle::SOLID),
+                new BorderPart(BorderName::TOP, '1E3A5F', BorderWidth::THIN, BorderStyle::SOLID),
+                new BorderPart(BorderName::BOTTOM, '1E3A5F', BorderWidth::THIN, BorderStyle::SOLID)
+            );
 
             $titleStyle = (new Style)
                 ->withFontBold(true)
-                ->withFontSize(13)
-                ->withFontColor(Color::rgb(20, 50, 40));
+                ->withFontSize(14)
+                ->withFontColor(Color::rgb(15, 23, 42))
+                ->withCellAlignment(CellAlignment::CENTER)
+                ->withCellVerticalAlignment(CellVerticalAlignment::CENTER);
 
-            $boldStyle = (new Style)->withFontBold(true);
-            $kpiStyle = (new Style)
+            $metaLabelStyle = (new Style)
                 ->withFontBold(true)
-                ->withBackgroundColor(Color::rgb(240, 245, 242));
+                ->withFontSize(10)
+                ->withFontColor(Color::rgb(30, 41, 59))
+                ->withCellAlignment(CellAlignment::LEFT)
+                ->withCellVerticalAlignment(CellVerticalAlignment::CENTER);
+
+            $metaColonStyle = (new Style)
+                ->withFontBold(true)
+                ->withFontSize(10)
+                ->withCellAlignment(CellAlignment::CENTER)
+                ->withCellVerticalAlignment(CellVerticalAlignment::CENTER);
+
+            $metaValueStyle = (new Style)
+                ->withFontSize(10)
+                ->withFontColor(Color::rgb(15, 23, 42))
+                ->withCellAlignment(CellAlignment::LEFT)
+                ->withCellVerticalAlignment(CellVerticalAlignment::CENTER)
+                ->withShouldWrapText(true);
+
+            $kpiBaseLabelStyle = (new Style)
+                ->withFontBold(true)
+                ->withFontSize(10)
+                ->withFontColor(Color::rgb(15, 23, 42))
+                ->withCellAlignment(CellAlignment::CENTER)
+                ->withCellVerticalAlignment(CellVerticalAlignment::CENTER)
+                ->withShouldWrapText(true)
+                ->withBorder($cellBorder);
+
+            $kpiValueStyle = (new Style)
+                ->withFontBold(true)
+                ->withFontSize(12)
+                ->withFontColor(Color::rgb(15, 23, 42))
+                ->withCellAlignment(CellAlignment::CENTER)
+                ->withCellVerticalAlignment(CellVerticalAlignment::CENTER)
+                ->withBorder($cellBorder);
+
             $tableHeaderStyle = (new Style)
                 ->withFontBold(true)
+                ->withFontSize(10)
                 ->withFontColor(Color::WHITE)
                 ->withBackgroundColor(Color::rgb(30, 58, 95))
-                ->withShouldWrapText(true);
-            $wrapStyle = (new Style)->withShouldWrapText(true);
+                ->withCellAlignment(CellAlignment::CENTER)
+                ->withCellVerticalAlignment(CellVerticalAlignment::CENTER)
+                ->withShouldWrapText(true)
+                ->withBorder($headerBorder);
 
-            $writer->addRow($this->styledRow(['LAPORAN HASIL PEMANTAUAN MANAJEMEN RISIKO'], $titleStyle));
-            $writer->addRow(Row::fromValues(['']));
+            $dataLeftStyle = (new Style)
+                ->withFontSize(10)
+                ->withFontColor(Color::rgb(15, 23, 42))
+                ->withCellAlignment(CellAlignment::LEFT)
+                ->withCellVerticalAlignment(CellVerticalAlignment::TOP)
+                ->withShouldWrapText(true)
+                ->withBorder($cellBorder);
 
-            $writer->addRow($this->styledRow([
-                'Perangkat Daerah/Unit Kerja',
-                ':',
-                $report['opd']['nama'] ?? '-',
-                '',
-                '',
-                '',
-                'Periode Pelaporan',
-                ':',
-                $report['periode']['nama'] ?? (string) ($report['periode']['tahun'] ?? '-'),
-                '',
-                '',
-                'Penanggung Jawab',
-                ':',
-                $report['penanggung_jawab'] ?: '-',
-            ], $boldStyle));
+            $dataCenterStyle = (new Style)
+                ->withFontSize(10)
+                ->withFontColor(Color::rgb(15, 23, 42))
+                ->withCellAlignment(CellAlignment::CENTER)
+                ->withCellVerticalAlignment(CellVerticalAlignment::TOP)
+                ->withShouldWrapText(true)
+                ->withBorder($cellBorder);
 
-            $writer->addRow($this->styledRow([
-                '',
-                '',
-                '',
-                '',
-                '',
-                '',
-                'Triwulan',
-                ':',
-                $report['triwulan_label'] ?? "Triwulan {$report['triwulan']}",
-            ], $boldStyle));
+            // Row 1: Title
+            $writer->addRow($this->styledRow(
+                array_merge(['LAPORAN HASIL PEMANTAUAN MANAJEMEN RISIKO'], array_fill(0, 15, '')),
+                $titleStyle,
+                30.0
+            ));
 
-            $writer->addRow(Row::fromValues(['']));
+            // Row 2: Spacer
+            $writer->addRow(new Row([], 10.0));
 
+            // Row 3: Metadata bar line 1
+            $opdText = (string) ($report['opd']['nama'] ?? '-');
+            $periodeText = ': '.($report['periode']['nama'] ?? (string) ($report['periode']['tahun'] ?? '-'));
+            $pjText = ': '.($report['penanggung_jawab'] ?: '-');
+            $twText = ': '.($report['triwulan_label'] ?? "Triwulan {$report['triwulan']}");
+
+            $writer->addRow(new Row([
+                Cell::fromValue('Perangkat Daerah / Unit Kerja', $metaLabelStyle),
+                Cell::fromValue('', $metaLabelStyle),
+                Cell::fromValue(':', $metaColonStyle),
+                Cell::fromValue($opdText, $metaValueStyle),
+                Cell::fromValue('', $metaValueStyle),
+                Cell::fromValue('', $metaValueStyle),
+                Cell::fromValue('Periode Pelaporan', $metaLabelStyle),
+                Cell::fromValue('', $metaLabelStyle),
+                Cell::fromValue($periodeText, $metaValueStyle),
+                Cell::fromValue('', $metaValueStyle),
+                Cell::fromValue('', $metaValueStyle),
+                Cell::fromValue('Penanggung Jawab', $metaLabelStyle),
+                Cell::fromValue('', $metaLabelStyle),
+                Cell::fromValue($pjText, $metaValueStyle),
+                Cell::fromValue('', $metaValueStyle),
+                Cell::fromValue('', $metaValueStyle),
+            ], 22.0));
+
+            // Row 4: Metadata bar line 2
+            $writer->addRow(new Row([
+                Cell::fromValue(''),
+                Cell::fromValue(''),
+                Cell::fromValue(''),
+                Cell::fromValue(''),
+                Cell::fromValue(''),
+                Cell::fromValue(''),
+                Cell::fromValue('Triwulan', $metaLabelStyle),
+                Cell::fromValue('', $metaLabelStyle),
+                Cell::fromValue($twText, $metaValueStyle),
+                Cell::fromValue('', $metaValueStyle),
+                Cell::fromValue('', $metaValueStyle),
+            ], 22.0));
+
+            // Row 5: Spacer
+            $writer->addRow(new Row([], 10.0));
+
+            // Row 6: 4 KPI summary boxes
             $summary = $report['summary'];
-            $writer->addRow($this->styledRow([
-                'Jumlah IKU dipantau',
-                ':',
-                (int) ($summary['total_iku'] ?? 0),
-                '',
-                'IKU tercapai (≥100%)',
-                ':',
-                (int) ($summary['iku_tercapai'] ?? 0),
-                '',
-                'Risiko terjadi',
-                ':',
-                (int) ($summary['risiko_terjadi'] ?? 0),
-                '',
-                'Risiko tidak terjadi',
-                ':',
-                (int) ($summary['risiko_tidak_terjadi'] ?? 0),
-            ], $kpiStyle));
+            $kpiSlate = $kpiBaseLabelStyle->withBackgroundColor(Color::rgb(241, 245, 249));
+            $kpiGreen = $kpiBaseLabelStyle->withBackgroundColor(Color::rgb(236, 253, 245));
+            $kpiRose = $kpiBaseLabelStyle->withBackgroundColor(Color::rgb(255, 241, 242));
+            $kpiBlue = $kpiBaseLabelStyle->withBackgroundColor(Color::rgb(239, 246, 255));
 
-            $writer->addRow(Row::fromValues(['']));
+            $writer->addRow(new Row([
+                Cell::fromValue('Jumlah IKU dipantau', $kpiSlate),
+                Cell::fromValue('', $kpiSlate),
+                Cell::fromValue((int) ($summary['total_iku'] ?? 0), $kpiValueStyle),
+                Cell::fromValue('', $kpiValueStyle),
+                Cell::fromValue('IKU tercapai (≥100%)', $kpiGreen),
+                Cell::fromValue('', $kpiGreen),
+                Cell::fromValue((int) ($summary['iku_tercapai'] ?? 0), $kpiValueStyle),
+                Cell::fromValue('', $kpiValueStyle),
+                Cell::fromValue('Risiko terjadi', $kpiRose),
+                Cell::fromValue('', $kpiRose),
+                Cell::fromValue((int) ($summary['risiko_terjadi'] ?? 0), $kpiValueStyle),
+                Cell::fromValue('', $kpiValueStyle),
+                Cell::fromValue('Risiko tidak terjadi', $kpiBlue),
+                Cell::fromValue((int) ($summary['risiko_tidak_terjadi'] ?? 0), $kpiValueStyle),
+                Cell::fromValue('', $kpiValueStyle),
+                Cell::fromValue('', $kpiValueStyle),
+            ], 30.0));
 
+            // Row 7: Spacer
+            $writer->addRow(new Row([], 10.0));
+
+            // Row 8: Table Headers
             $headers = [
                 'No.',
                 'Sasaran Perangkat Daerah',
@@ -497,10 +620,21 @@ class LaporanIkuService
                 'Rencana Tindak Lanjut',
                 'PIC dan Batas Waktu',
             ];
-            $writer->addRow($this->styledRow($headers, $tableHeaderStyle));
+            $writer->addRow($this->styledRow($headers, $tableHeaderStyle, 54.0));
+
+            $centerCols = [0, 3, 4, 5, 6, 7, 10];
+            $buildDataRow = function (array $vals) use ($centerCols, $dataCenterStyle, $dataLeftStyle): Row {
+                $cells = [];
+                foreach ($vals as $colIdx => $val) {
+                    $style = in_array($colIdx, $centerCols, true) ? $dataCenterStyle : $dataLeftStyle;
+                    $cells[] = Cell::fromValue($val, $style);
+                }
+
+                return new Row($cells);
+            };
 
             if (empty($report['items'])) {
-                $writer->addRow($this->styledRow(['1', 'Belum ada IKU pada Form 2B OPD periode ini', '-', '-', '-', '-', '0', '-', '-', '-', '-', '-', '-', '-', '-', '-'], $wrapStyle));
+                $writer->addRow($buildDataRow(['1', 'Belum ada IKU pada Form 2B OPD periode ini', '-', '-', '-', '-', '0%', '-', '-', '-', '-', '-', '-', '-', '-', '-']));
             } else {
                 foreach ($report['items'] as $item) {
                     $keterjadianLabel = match ($item['keterjadian_risiko'] ?? null) {
@@ -508,15 +642,18 @@ class LaporanIkuService
                         'tidak' => 'Tidak',
                         default => '-',
                     };
+                    $capaianText = $item['has_capaian']
+                        ? rtrim(rtrim(number_format((float) $item['capaian_persen'], 2, '.', ''), '0'), '.').'%'
+                        : '0%';
 
-                    $writer->addRow($this->styledRow([
+                    $writer->addRow($buildDataRow([
                         $item['no'],
                         $item['sasaran'] ?? '-',
                         $item['indikator'] ?? '-',
                         $item['satuan'] ?? '-',
                         $item['target'] ?? '-',
                         $item['realisasi'] ?? '-',
-                        $item['has_capaian'] ? number_format((float) $item['capaian_persen'], 2, '.', '') : '0',
+                        $capaianText,
                         $item['status_capaian'] ?? '-',
                         $item['hambatan'] ?? '-',
                         $item['risiko_teridentifikasi'] ?? '-',
@@ -526,7 +663,7 @@ class LaporanIkuService
                         $item['pengendalian_dilaksanakan'] ?? '-',
                         $item['rencana_tindak_lanjut'] ?? '-',
                         $item['pic_batas_waktu'] ?? '-',
-                    ], $wrapStyle));
+                    ]));
                 }
             }
 
@@ -924,13 +1061,13 @@ class LaporanIkuService
      *
      * @param  array<int, mixed>  $values
      */
-    private function styledRow(array $values, Style $style): Row
+    private function styledRow(array $values, Style $style, ?float $height = null): Row
     {
         $cells = [];
         foreach ($values as $value) {
             $cells[] = Cell::fromValue($value, $style);
         }
 
-        return new Row($cells);
+        return new Row($cells, $height);
     }
 }

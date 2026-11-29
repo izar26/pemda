@@ -487,15 +487,21 @@ class LaporanIkuTest extends TestCase
 
         $zip = new ZipArchive;
         $this->assertTrue($zip->open($tmpFile) === true);
+        $workbookXml = (string) $zip->getFromName('xl/workbook.xml');
         $sheetXml = (string) $zip->getFromName('xl/worksheets/sheet1.xml');
         $sharedXml = (string) ($zip->getFromName('xl/sharedStrings.xml') ?: '');
         $zip->close();
         @unlink($tmpFile);
 
+        $this->assertStringContainsString('Laporan Manajemen Risiko', $workbookXml);
+        $this->assertStringContainsString('ref="A1:P1"', $sheetXml);
+        $this->assertStringContainsString('ref="A6:B6"', $sheetXml);
+
         $combinedXml = $sheetXml."\n".$sharedXml;
         $this->assertStringContainsString('LAPORAN HASIL PEMANTAUAN MANAJEMEN RISIKO', $combinedXml);
         $this->assertStringContainsString('Sasaran Perangkat Daerah', $combinedXml);
         $this->assertStringContainsString('Cakupan puskesmas terakreditasi paripurna', $combinedXml);
+        $this->assertStringContainsString('110%', $combinedXml);
         $this->assertStringContainsString('Triwulan I', $combinedXml);
     }
 
