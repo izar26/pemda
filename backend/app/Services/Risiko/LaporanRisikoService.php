@@ -198,7 +198,7 @@ class LaporanRisikoService
             }
         }
 
-        $activePeriode = PeriodePenilaian::where('is_active', true)->first();
+        $activePeriode = PeriodePenilaian::where('status', 'aktif')->first();
         if ($activePeriode) {
             return $activePeriode;
         }

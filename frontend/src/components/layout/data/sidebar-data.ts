@@ -210,6 +210,12 @@ export const sidebarData: SidebarData = {
           icon: FileSpreadsheet,
           requiredPermission: 'laporan.view',
         },
+        {
+          title: 'Laporan IKU',
+          url: '/laporan-iku',
+          icon: ClipboardCheck,
+          requiredPermission: 'laporan_iku.view',
+        },
       ],
     },
     {

@@ -12,13 +12,12 @@ use App\Models\Perencanaan\SasaranPenilaian;
 use App\Models\Perencanaan\TujuanIndikator;
 use App\Models\Perencanaan\TujuanPenilaian;
 use App\Models\User;
+use App\Services\Export\ExcelExportService;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use OpenSpout\Common\Entity\Row;
-use OpenSpout\Common\Entity\Style\Border;
-use OpenSpout\Common\Entity\Style\BorderPart;
 use OpenSpout\Common\Entity\Style\Color;
 use OpenSpout\Common\Entity\Style\Style;
 use OpenSpout\Writer\XLSX\Writer;
@@ -495,14 +494,12 @@ class TujuanPenilaianService
             $writer = new Writer;
             $writer->openToFile('php://output');
 
-            $headerBorder = new Border(
-                new BorderPart(Border::BOTTOM, Color::rgb(0, 0, 0), Border::WIDTH_THIN, Border::STYLE_SOLID)
-            );
+            $headerBorder = ExcelExportService::thinBottomBorder('000000');
             $headerStyle = (new Style)
-                ->setFontBold()
-                ->setFontSize(11)
-                ->setBackgroundColor(Color::rgb(220, 240, 225))
-                ->setBorder($headerBorder);
+                ->withFontBold(true)
+                ->withFontSize(11)
+                ->withBackgroundColor(Color::rgb(220, 240, 225))
+                ->withBorder($headerBorder);
 
             $headers = [
                 'No',
@@ -519,7 +516,7 @@ class TujuanPenilaianService
                 'Tahun Penilaian',
             ];
 
-            $writer->addRow(Row::fromValues($headers, $headerStyle));
+            $writer->addRow(ExcelExportService::styledRow($headers, $headerStyle));
 
             $no = 1;
             foreach ($items as $item) {

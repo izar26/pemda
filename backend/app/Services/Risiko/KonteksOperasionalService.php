@@ -12,6 +12,7 @@ use App\Models\Risiko\KonteksOperasionalIndikator;
 use App\Models\Risiko\KonteksOperasionalItem;
 use App\Models\Risiko\KonteksPenilaian;
 use App\Models\User;
+use App\Services\Export\ExcelExportService;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -568,19 +569,19 @@ class KonteksOperasionalService
             $writer->openToFile('php://output');
 
             $titleStyle = (new Style)
-                ->setFontBold()
-                ->setFontSize(14)
-                ->setFontColor(Color::rgb(20, 50, 40));
+                ->withFontBold(true)
+                ->withFontSize(14)
+                ->withFontColor(Color::rgb(20, 50, 40));
 
             $tableHeaderStyle = (new Style)
-                ->setFontBold()
-                ->setFontSize(10)
-                ->setBackgroundColor(Color::rgb(235, 240, 245));
+                ->withFontBold(true)
+                ->withFontSize(10)
+                ->withBackgroundColor(Color::rgb(235, 240, 245));
 
-            $boldStyle = (new Style)->setFontBold();
+            $boldStyle = (new Style)->withFontBold(true);
 
             // Row 1: Title
-            $writer->addRow(Row::fromValues(['PENETAPAN KONTEKS RISIKO OPERASIONAL OPD (FORM 2C)'], $titleStyle));
+            $writer->addRow(ExcelExportService::styledRow(['PENETAPAN KONTEKS RISIKO OPERASIONAL OPD (FORM 2C)'], $titleStyle));
             $writer->addRow(Row::fromValues(['']));
 
             // Header attributes
@@ -592,11 +593,11 @@ class KonteksOperasionalService
 
             // Tujuan Strategis (dari Form 2B)
             $tujuanText = $konteks->konteksStrategis?->tujuan?->tujuan ?? 'Tujuan strategis belum ditentukan di Form 2B';
-            $writer->addRow(Row::fromValues(['Tujuan Strategis', ':', $tujuanText], $boldStyle));
+            $writer->addRow(ExcelExportService::styledRow(['Tujuan Strategis', ':', $tujuanText], $boldStyle));
             $writer->addRow(Row::fromValues(['']));
 
             // Table Header Columns (Row 11 in Excel Sheet 2C)
-            $writer->addRow(Row::fromValues([
+            $writer->addRow(ExcelExportService::styledRow([
                 'NO',
                 'Nama Program / Kegiatan / Sub Kegiatan',
                 'Indikator',
@@ -633,7 +634,7 @@ class KonteksOperasionalService
             $writer->addRow(Row::fromValues(['', '', 'Kabupaten Cianjur']));
             $writer->addRow(Row::fromValues(['']));
             $writer->addRow(Row::fromValues(['']));
-            $writer->addRow(Row::fromValues(['', '', $konteks->nama_kepala ?? '(................................................)'], $boldStyle));
+            $writer->addRow(ExcelExportService::styledRow(['', '', $konteks->nama_kepala ?? '(................................................)'], $boldStyle));
             $writer->addRow(Row::fromValues(['', '', $konteks->nip_kepala ? "NIP. {$konteks->nip_kepala}" : 'NIP. -']));
 
             $writer->close();

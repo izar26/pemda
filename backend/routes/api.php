@@ -25,6 +25,7 @@ use App\Http\Controllers\Api\Risiko\KejadianRisikoController;
 use App\Http\Controllers\Api\Risiko\KomunikasiPengendalianController;
 use App\Http\Controllers\Api\Risiko\KonteksOperasionalController;
 use App\Http\Controllers\Api\Risiko\KonteksPenilaianController;
+use App\Http\Controllers\Api\Risiko\LaporanIkuController;
 use App\Http\Controllers\Api\Risiko\LaporanRisikoController;
 use App\Http\Controllers\Api\Risiko\PemantauanPengendalianController;
 use App\Http\Controllers\Api\Risiko\PengajuanRisikoController;
@@ -203,6 +204,11 @@ Route::middleware(['auth:sanctum', 'two_factor.fully_authenticated'])->group(fun
         // Laporan Risiko OPD (Unified SOLID Architecture)
         Route::get('/laporan/{form_code}', [LaporanRisikoController::class, 'show'])->where('form_code', '[a-zA-Z0-9_-]+');
         Route::get('/laporan/{form_code}/export', [LaporanRisikoController::class, 'exportExcel'])->where('form_code', '[a-zA-Z0-9_-]+');
+
+        // Laporan IKU (Pemantauan Kinerja & Manajemen Risiko)
+        Route::get('/laporan-iku', [LaporanIkuController::class, 'show']);
+        Route::put('/laporan-iku', [LaporanIkuController::class, 'save']);
+        Route::get('/laporan-iku/export', [LaporanIkuController::class, 'exportExcel']);
 
         // Form 2B: Penetapan Konteks Risiko Strategis OPD
         Route::get('/konteks-strategis/current', [KonteksPenilaianController::class, 'current']);

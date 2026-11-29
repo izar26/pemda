@@ -10,6 +10,7 @@ use App\Models\Risiko\KonteksOperasional;
 use App\Models\Risiko\KonteksOperasionalItem;
 use App\Models\Risiko\KonteksPenilaian;
 use App\Models\User;
+use App\Services\Export\ExcelExportService;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -317,19 +318,19 @@ class KonteksPenilaianService
             $writer->openToFile('php://output');
 
             $titleStyle = (new Style)
-                ->setFontBold()
-                ->setFontSize(14)
-                ->setFontColor(Color::rgb(20, 50, 40));
+                ->withFontBold(true)
+                ->withFontSize(14)
+                ->withFontColor(Color::rgb(20, 50, 40));
 
             $headerSectionStyle = (new Style)
-                ->setFontBold()
-                ->setFontSize(11)
-                ->setBackgroundColor(Color::rgb(240, 245, 242));
+                ->withFontBold(true)
+                ->withFontSize(11)
+                ->withBackgroundColor(Color::rgb(240, 245, 242));
 
-            $boldStyle = (new Style)->setFontBold();
+            $boldStyle = (new Style)->withFontBold(true);
 
             // Row 1: Title
-            $writer->addRow(Row::fromValues(['PENETAPAN KONTEKS RISIKO STRATEGIS OPD (FORM 2B)'], $titleStyle));
+            $writer->addRow(ExcelExportService::styledRow(['PENETAPAN KONTEKS RISIKO STRATEGIS OPD (FORM 2B)'], $titleStyle));
             $writer->addRow(Row::fromValues(['']));
 
             // Header attributes
@@ -340,11 +341,11 @@ class KonteksPenilaianService
             $writer->addRow(Row::fromValues(['']));
 
             // Sumber Data & Tujuan Strategis
-            $writer->addRow(Row::fromValues(['Sumber Data', $konteks->sumberData?->nama ?? 'Renstra SKPD'], $boldStyle));
-            $writer->addRow(Row::fromValues(['Tujuan Strategis', $konteks->tujuan?->tujuan ?? '-'], $boldStyle));
+            $writer->addRow(ExcelExportService::styledRow(['Sumber Data', $konteks->sumberData?->nama ?? 'Renstra SKPD'], $boldStyle));
+            $writer->addRow(ExcelExportService::styledRow(['Tujuan Strategis', $konteks->tujuan?->tujuan ?? '-'], $boldStyle));
 
             // Indikator Tujuan Section
-            $writer->addRow(Row::fromValues(['Indikator Tujuan', 'NO', 'IK', 'Target', 'Satuan'], $headerSectionStyle));
+            $writer->addRow(ExcelExportService::styledRow(['Indikator Tujuan', 'NO', 'IK', 'Target', 'Satuan'], $headerSectionStyle));
             if ($konteks->tujuanIndikators->isEmpty()) {
                 $writer->addRow(Row::fromValues(['', '-', '-', '-', '-']));
             } else {
@@ -361,7 +362,7 @@ class KonteksPenilaianService
             }
 
             // IKU Renstra OPD Section
-            $writer->addRow(Row::fromValues(['IKU Renstra OPD yang akan dilakukan penilaian', 'NO', 'Sasaran', 'IK', 'Target / Satuan'], $headerSectionStyle));
+            $writer->addRow(ExcelExportService::styledRow(['IKU Renstra OPD yang akan dilakukan penilaian', 'NO', 'Sasaran', 'IK', 'Target / Satuan'], $headerSectionStyle));
             $sasaranMap = $konteks->sasarans->pluck('sasaran', 'id');
 
             if ($konteks->indikators->isEmpty()) {
@@ -397,7 +398,7 @@ class KonteksPenilaianService
             $writer->addRow(Row::fromValues(['', '', '', 'Kabupaten Cianjur']));
             $writer->addRow(Row::fromValues(['']));
             $writer->addRow(Row::fromValues(['']));
-            $writer->addRow(Row::fromValues(['', '', '', $konteks->nama_kepala ?? '(................................................)'], $boldStyle));
+            $writer->addRow(ExcelExportService::styledRow(['', '', '', $konteks->nama_kepala ?? '(................................................)'], $boldStyle));
             $writer->addRow(Row::fromValues(['', '', '', $konteks->nip_kepala ? "NIP. {$konteks->nip_kepala}" : 'NIP. -']));
 
             $writer->close();

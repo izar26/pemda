@@ -36,6 +36,7 @@ import { Route as AuthenticatedPegawaiIndexRouteImport } from './routes/_authent
 import { Route as AuthenticatedOpdIndexRouteImport } from './routes/_authenticated/opd/index'
 import { Route as AuthenticatedMasterDataIndexRouteImport } from './routes/_authenticated/master-data/index'
 import { Route as AuthenticatedLaporanIndexRouteImport } from './routes/_authenticated/laporan/index'
+import { Route as AuthenticatedLaporanIkuIndexRouteImport } from './routes/_authenticated/laporan-iku/index'
 import { Route as AuthenticatedHelpCenterIndexRouteImport } from './routes/_authenticated/help-center/index'
 import { Route as AuthenticatedChatsIndexRouteImport } from './routes/_authenticated/chats/index'
 import { Route as AuthenticatedAuditLogsIndexRouteImport } from './routes/_authenticated/audit-logs/index'
@@ -206,6 +207,12 @@ const AuthenticatedLaporanIndexRoute =
   AuthenticatedLaporanIndexRouteImport.update({
     id: '/laporan/',
     path: '/laporan/',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
+const AuthenticatedLaporanIkuIndexRoute =
+  AuthenticatedLaporanIkuIndexRouteImport.update({
+    id: '/laporan-iku/',
+    path: '/laporan-iku/',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
 const AuthenticatedHelpCenterIndexRoute =
@@ -429,6 +436,7 @@ export interface FileRoutesByFullPath {
   '/audit-logs/': typeof AuthenticatedAuditLogsIndexRoute
   '/chats/': typeof AuthenticatedChatsIndexRoute
   '/help-center/': typeof AuthenticatedHelpCenterIndexRoute
+  '/laporan-iku/': typeof AuthenticatedLaporanIkuIndexRoute
   '/laporan/': typeof AuthenticatedLaporanIndexRoute
   '/master-data/': typeof AuthenticatedMasterDataIndexRoute
   '/opd/': typeof AuthenticatedOpdIndexRoute
@@ -487,6 +495,7 @@ export interface FileRoutesByTo {
   '/audit-logs': typeof AuthenticatedAuditLogsIndexRoute
   '/chats': typeof AuthenticatedChatsIndexRoute
   '/help-center': typeof AuthenticatedHelpCenterIndexRoute
+  '/laporan-iku': typeof AuthenticatedLaporanIkuIndexRoute
   '/laporan': typeof AuthenticatedLaporanIndexRoute
   '/master-data': typeof AuthenticatedMasterDataIndexRoute
   '/opd': typeof AuthenticatedOpdIndexRoute
@@ -550,6 +559,7 @@ export interface FileRoutesById {
   '/_authenticated/audit-logs/': typeof AuthenticatedAuditLogsIndexRoute
   '/_authenticated/chats/': typeof AuthenticatedChatsIndexRoute
   '/_authenticated/help-center/': typeof AuthenticatedHelpCenterIndexRoute
+  '/_authenticated/laporan-iku/': typeof AuthenticatedLaporanIkuIndexRoute
   '/_authenticated/laporan/': typeof AuthenticatedLaporanIndexRoute
   '/_authenticated/master-data/': typeof AuthenticatedMasterDataIndexRoute
   '/_authenticated/opd/': typeof AuthenticatedOpdIndexRoute
@@ -611,6 +621,7 @@ export interface FileRouteTypes {
     | '/audit-logs/'
     | '/chats/'
     | '/help-center/'
+    | '/laporan-iku/'
     | '/laporan/'
     | '/master-data/'
     | '/opd/'
@@ -669,6 +680,7 @@ export interface FileRouteTypes {
     | '/audit-logs'
     | '/chats'
     | '/help-center'
+    | '/laporan-iku'
     | '/laporan'
     | '/master-data'
     | '/opd'
@@ -731,6 +743,7 @@ export interface FileRouteTypes {
     | '/_authenticated/audit-logs/'
     | '/_authenticated/chats/'
     | '/_authenticated/help-center/'
+    | '/_authenticated/laporan-iku/'
     | '/_authenticated/laporan/'
     | '/_authenticated/master-data/'
     | '/_authenticated/opd/'
@@ -971,6 +984,13 @@ declare module '@tanstack/react-router' {
       path: '/laporan'
       fullPath: '/laporan/'
       preLoaderRoute: typeof AuthenticatedLaporanIndexRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/laporan-iku/': {
+      id: '/_authenticated/laporan-iku/'
+      path: '/laporan-iku'
+      fullPath: '/laporan-iku/'
+      preLoaderRoute: typeof AuthenticatedLaporanIkuIndexRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/help-center/': {
@@ -1233,6 +1253,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedAuditLogsIndexRoute: typeof AuthenticatedAuditLogsIndexRoute
   AuthenticatedChatsIndexRoute: typeof AuthenticatedChatsIndexRoute
   AuthenticatedHelpCenterIndexRoute: typeof AuthenticatedHelpCenterIndexRoute
+  AuthenticatedLaporanIkuIndexRoute: typeof AuthenticatedLaporanIkuIndexRoute
   AuthenticatedLaporanIndexRoute: typeof AuthenticatedLaporanIndexRoute
   AuthenticatedMasterDataIndexRoute: typeof AuthenticatedMasterDataIndexRoute
   AuthenticatedOpdIndexRoute: typeof AuthenticatedOpdIndexRoute
@@ -1274,6 +1295,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedAuditLogsIndexRoute: AuthenticatedAuditLogsIndexRoute,
   AuthenticatedChatsIndexRoute: AuthenticatedChatsIndexRoute,
   AuthenticatedHelpCenterIndexRoute: AuthenticatedHelpCenterIndexRoute,
+  AuthenticatedLaporanIkuIndexRoute: AuthenticatedLaporanIkuIndexRoute,
   AuthenticatedLaporanIndexRoute: AuthenticatedLaporanIndexRoute,
   AuthenticatedMasterDataIndexRoute: AuthenticatedMasterDataIndexRoute,
   AuthenticatedOpdIndexRoute: AuthenticatedOpdIndexRoute,

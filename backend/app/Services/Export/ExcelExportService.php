@@ -474,4 +474,29 @@ class ExcelExportService
 
         return $isZebra ? $cellTextZebra : $cellText;
     }
+
+    /**
+     * Build an OpenSpout Row applying a shared cell Style (OpenSpout v5 compatible).
+     *
+     * @param  array<int, mixed>  $values
+     */
+    public static function styledRow(array $values, Style $style): Row
+    {
+        $cells = [];
+        foreach ($values as $value) {
+            $cells[] = Cell::fromValue($value, $style);
+        }
+
+        return new Row($cells);
+    }
+
+    /**
+     * Build a thin solid bottom border (OpenSpout v5 compatible).
+     */
+    public static function thinBottomBorder(string $hexColor = '000000'): Border
+    {
+        return new Border(
+            new BorderPart(BorderName::BOTTOM, $hexColor, BorderWidth::THIN, BorderStyle::SOLID)
+        );
+    }
 }

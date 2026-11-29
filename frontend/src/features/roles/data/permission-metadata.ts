@@ -63,7 +63,7 @@ export const NAV_CATEGORIES: NavCategoryDefinition[] = [
     id: 'pelaporan-dokumen',
     name: 'Pelaporan & Dokumen',
     sortOrder: 5,
-    modules: ['Laporan Risiko OPD'],
+    modules: ['Laporan Risiko OPD', 'Laporan IKU'],
   },
   {
     id: 'keamanan-sistem',
@@ -576,6 +576,26 @@ export const PERMISSION_METADATA: Record<string, PermissionMetadata> = {
   'laporan.export': {
     label: 'Ekspor & Cetak Laporan',
     description: 'Mengekspor laporan rekapitulasi risiko ke Excel (.xlsx) dan dokumen cetak resmi PDF.',
+    risk: 'low',
+    badgeLabel: 'Aman',
+  },
+
+  // 17. Laporan IKU (Pelaporan & Dokumen)
+  'laporan_iku.view': {
+    label: 'Lihat Laporan IKU',
+    description: 'Melihat laporan hasil pemantauan IKU dan keterjadian risiko perangkat daerah.',
+    risk: 'low',
+    badgeLabel: 'Aman',
+  },
+  'laporan_iku.edit': {
+    label: 'Isi & Ubah Laporan IKU',
+    description: 'Mengisi realisasi IKU, keterjadian risiko, dampak, dan rencana tindak lanjut per triwulan.',
+    risk: 'medium',
+    badgeLabel: 'Menengah',
+  },
+  'laporan_iku.export': {
+    label: 'Ekspor Laporan IKU',
+    description: 'Mengekspor Laporan Hasil Pemantauan Manajemen Risiko (Laporan IKU) ke Excel dan Cetak.',
     risk: 'low',
     badgeLabel: 'Aman',
   },
