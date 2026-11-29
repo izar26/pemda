@@ -53,6 +53,9 @@ yarn-debug.log*
 yarn-error.log*
 pnpm-debug.log*
 
+# Backups
+backups/
+
 # OS and Editor files
 .DS_Store
 Thumbs.db

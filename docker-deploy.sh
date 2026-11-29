@@ -41,11 +41,12 @@ DB_USER_VAL="${DB_USER_VAL:-pemda_user}"
 DB_NAME_VAL="${DB_NAME_VAL:-pemda}"
 
 # Ensure storage directories exist with proper write permissions
-mkdir -p backend/storage/framework/{sessions,views,cache}
-mkdir -p backend/storage/logs
-mkdir -p backend/storage/app/{public,exports,backups}
-mkdir -p backend/bootstrap/cache
-chmod -R 777 backend/storage backend/bootstrap/cache
+sudo mkdir -p backend/storage/framework/{sessions,views,cache}
+sudo mkdir -p backend/storage/logs
+sudo mkdir -p backend/storage/app/{public,exports}
+sudo mkdir -p backend/bootstrap/cache
+sudo chmod -R 777 backend/storage backend/bootstrap/cache
+mkdir -p backups
 
 # 3. Build & Run Containers
 echo "[3/7] Building and starting Docker containers..."
@@ -64,10 +65,10 @@ sudo docker compose exec -T backend composer install --no-dev --optimize-autoloa
 
 # 5. Pre-deploy Database Snapshot
 echo "[5/7] Creating pre-migration database backup..."
-BACKUP_FILE="backend/storage/app/backups/pre_deploy_$(date +%Y%m%d_%H%M%S).sql.gz"
+BACKUP_FILE="backups/pre_deploy_$(date +%Y%m%d_%H%M%S).sql.gz"
 if sudo docker compose exec -T postgres pg_dump -U "$DB_USER_VAL" "$DB_NAME_VAL" | gzip > "$BACKUP_FILE"; then
     echo "Backup saved: $BACKUP_FILE"
-    ls -1t backend/storage/app/backups/pre_deploy_*.sql.gz 2>/dev/null | tail -n +6 | xargs -r rm -f
+    ls -1t backups/pre_deploy_*.sql.gz 2>/dev/null | tail -n +6 | xargs -r rm -f
 else
     echo "Warning: Pre-deploy backup skipped or failed, continuing..."
     rm -f "$BACKUP_FILE"

@@ -38,7 +38,6 @@ WORKDIR /var/www/html
 # Pre-create storage & cache paths owned by www-data so fresh Docker volumes inherit proper ownership
 RUN mkdir -p /var/www/html/storage/app/public \
              /var/www/html/storage/app/exports \
-             /var/www/html/storage/app/backups \
              /var/www/html/storage/logs \
              /var/www/html/bootstrap/cache \
     && chown -R www-data:www-data /var/www/html/storage /var/www/html/bootstrap/cache
