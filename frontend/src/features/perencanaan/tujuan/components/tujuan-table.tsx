@@ -3,6 +3,7 @@ import { Button } from '@/components/ui/button'
 import type {
   IndikatorPenilaianItem,
   SasaranPenilaianItem,
+  TujuanIndikatorItem,
   TujuanPenilaianItem,
 } from '@/types/perencanaan'
 import { useTujuan } from './tujuan-provider'
@@ -27,6 +28,7 @@ export function TujuanTable({
   const {
     setOpen,
     setCurrentRow,
+    setCurrentTujuanIndikator,
     setCurrentSasaran,
     setCurrentIndikator,
     setTableFilters,
@@ -46,6 +48,31 @@ export function TujuanTable({
     setCurrentRow(tujuan)
     setCurrentSasaran(null)
     setOpen('create-sasaran')
+  }
+
+  const handleCreateTujuanIndikator = (tujuan: TujuanPenilaianItem) => {
+    state.setCollapsedTujuan((prev) => ({ ...prev, [tujuan.id]: false }))
+    setCurrentRow(tujuan)
+    setCurrentTujuanIndikator(null)
+    setOpen('create-tujuan-indikator')
+  }
+
+  const handleEditTujuanIndikator = (
+    tujuan: TujuanPenilaianItem,
+    indikator: TujuanIndikatorItem
+  ) => {
+    setCurrentRow(tujuan)
+    setCurrentTujuanIndikator(indikator)
+    setOpen('edit-tujuan-indikator')
+  }
+
+  const handleDeleteTujuanIndikator = (
+    tujuan: TujuanPenilaianItem,
+    indikator: TujuanIndikatorItem
+  ) => {
+    setCurrentRow(tujuan)
+    setCurrentTujuanIndikator(indikator)
+    setOpen('delete-tujuan-indikator')
   }
 
   const handleEditTujuan = (tujuan: TujuanPenilaianItem) => {
@@ -185,6 +212,9 @@ export function TujuanTable({
                     applyReorderTujuan={state.applyReorderTujuan}
                     applyReorderSasaran={state.applyReorderSasaran}
                     applyReorderIndikator={state.applyReorderIndikator}
+                    onCreateTujuanIndikator={handleCreateTujuanIndikator}
+                    onEditTujuanIndikator={handleEditTujuanIndikator}
+                    onDeleteTujuanIndikator={handleDeleteTujuanIndikator}
                     onCreateSasaran={handleCreateSasaran}
                     onEditTujuan={handleEditTujuan}
                     onDeleteTujuan={handleDeleteTujuan}
@@ -224,6 +254,9 @@ export function TujuanTable({
               applyReorderTujuan={state.applyReorderTujuan}
               applyReorderSasaran={state.applyReorderSasaran}
               applyReorderIndikator={state.applyReorderIndikator}
+              onCreateTujuanIndikator={handleCreateTujuanIndikator}
+              onEditTujuanIndikator={handleEditTujuanIndikator}
+              onDeleteTujuanIndikator={handleDeleteTujuanIndikator}
               onCreateSasaran={handleCreateSasaran}
               onEditTujuan={handleEditTujuan}
               onDeleteTujuan={handleDeleteTujuan}

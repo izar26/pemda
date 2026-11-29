@@ -65,6 +65,18 @@ class KonteksPenilaianResource extends JsonResource
                     'urutan' => $this->tujuan->urutan,
                 ];
             }),
+            'tujuan_indikators' => $this->whenLoaded('tujuanIndikators', function () {
+                return $this->tujuanIndikators->map(function ($indikator) {
+                    return [
+                        'id' => $indikator->id,
+                        'tujuan_penilaian_id' => $indikator->tujuan_penilaian_id,
+                        'indikator' => $indikator->indikator,
+                        'target' => $indikator->target,
+                        'satuan' => $indikator->satuan,
+                        'urutan' => $indikator->pivot?->urutan ?? $indikator->urutan,
+                    ];
+                });
+            }),
             'sasarans' => $this->whenLoaded('sasarans', function () {
                 return $this->sasarans->map(function ($sasaran) {
                     return [
@@ -80,6 +92,7 @@ class KonteksPenilaianResource extends JsonResource
                     return [
                         'id' => $indikator->id,
                         'sasaran_penilaian_id' => $indikator->sasaran_penilaian_id,
+                        'sasaran' => $indikator->relationLoaded('sasaran') ? $indikator->sasaran?->sasaran : null,
                         'kode_indikator' => $indikator->kode_indikator,
                         'indikator' => $indikator->indikator,
                         'target' => $indikator->target,

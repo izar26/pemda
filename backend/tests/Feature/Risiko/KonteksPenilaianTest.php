@@ -10,11 +10,13 @@ use App\Models\Pengawasan\AuditorOpdAssignment;
 use App\Models\Perencanaan\IndikatorPenilaian;
 use App\Models\Perencanaan\PeriodePenilaian;
 use App\Models\Perencanaan\SasaranPenilaian;
+use App\Models\Perencanaan\TujuanIndikator;
 use App\Models\Perencanaan\TujuanPenilaian;
 use App\Models\Risiko\KonteksOperasional;
 use App\Models\Risiko\KonteksOperasionalItem;
 use App\Models\Risiko\KonteksPenilaian;
 use App\Models\User;
+use App\Services\Risiko\Handlers\KonteksPenilaian2BHandler;
 use Database\Seeders\RbacSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -438,5 +440,82 @@ class KonteksPenilaianTest extends TestCase
         // Verify 2C status was reset to draft
         $konteks2C->refresh();
         $this->assertEquals('draft', $konteks2C->status);
+    }
+
+    public function test_form_2b_validates_and_serializes_tujuan_indikators_and_target_satuan(): void
+    {
+        $ti1 = TujuanIndikator::create([
+            'periode_penilaian_id' => $this->activePeriode->id,
+            'opd_id' => $this->puprOpd->id,
+            'tujuan_penilaian_id' => $this->tujuanPupr->id,
+            'indikator' => 'Indeks Kualitas Infrastruktur Jalan',
+            'target' => '92',
+            'satuan' => 'Indeks',
+            'urutan' => 1,
+            'created_by' => $this->admin->id,
+        ]);
+
+        $this->indikator1->update([
+            'target' => '85',
+            'satuan' => '%',
+        ]);
+
+        // Missing tujuan_indikator_ids should fail with 422 when Tujuan has IK Tujuans
+        $failRes = $this->actingAs($this->opdPuprUser)->postJson('/api/risiko/konteks-strategis', [
+            'periode_penilaian_id' => $this->activePeriode->id,
+            'opd_id' => $this->puprOpd->id,
+            'sumber_data_id' => $this->sumberData->id,
+            'tujuan_penilaian_id' => $this->tujuanPupr->id,
+            'tujuan_indikator_ids' => [],
+            'sasaran_ids' => [$this->sasaran1->id],
+            'indikator_ids' => [$this->indikator1->id],
+        ]);
+        $failRes->assertStatus(422)->assertJsonValidationErrors(['tujuan_indikator_ids']);
+
+        // Passing valid tujuan_indikator_ids succeeds and serializes Sasaran + Target/Satuan
+        $saveRes = $this->actingAs($this->opdPuprUser)->postJson('/api/risiko/konteks-strategis', [
+            'periode_penilaian_id' => $this->activePeriode->id,
+            'opd_id' => $this->puprOpd->id,
+            'sumber_data_id' => $this->sumberData->id,
+            'tujuan_penilaian_id' => $this->tujuanPupr->id,
+            'tujuan_indikator_ids' => [$ti1->id],
+            'sasaran_ids' => [$this->sasaran1->id],
+            'indikator_ids' => [$this->indikator1->id],
+            'informasi_lain' => '-',
+        ]);
+
+        $saveRes->assertStatus(201)
+            ->assertJsonPath('data.tujuan_indikators.0.id', $ti1->id)
+            ->assertJsonPath('data.tujuan_indikators.0.target', '92')
+            ->assertJsonPath('data.tujuan_indikators.0.satuan', 'Indeks')
+            ->assertJsonPath('data.indikators.0.sasaran', $this->sasaran1->sasaran)
+            ->assertJsonPath('data.indikators.0.target', '85')
+            ->assertJsonPath('data.indikators.0.satuan', '%');
+
+        $konteksId = (string) $saveRes->json('data.id');
+
+        // Verify Form 2B direct Excel export succeeds
+        $this->actingAs($this->opdPuprUser)
+            ->get("/api/risiko/konteks-strategis/{$konteksId}/export")
+            ->assertStatus(200);
+
+        // Verify KonteksPenilaian2BHandler completeness and Excel rows structure
+        $handler = app(KonteksPenilaian2BHandler::class);
+        $this->assertTrue($handler->isComplete((string) $this->puprOpd->id, (string) $this->activePeriode->id));
+
+        $laporanData = $handler->getLaporanData($this->puprOpd, $this->activePeriode, $this->admin);
+        $rows = iterator_to_array($handler->getExcelRows($laporanData));
+
+        $this->assertGreaterThanOrEqual(2, count($rows));
+        $this->assertEquals('Indikator Tujuan #1', $rows[0][0]);
+        $this->assertEquals('Indeks Kualitas Infrastruktur Jalan', $rows[0][2]);
+        $this->assertEquals('92', $rows[0][3]);
+        $this->assertEquals('Indeks', $rows[0][4]);
+
+        $this->assertEquals('1', $rows[1][0]);
+        $this->assertEquals($this->sasaran1->sasaran, $rows[1][1]);
+        $this->assertEquals($this->indikator1->indikator, $rows[1][2]);
+        $this->assertEquals('85', $rows[1][3]);
+        $this->assertEquals('%', $rows[1][4]);
     }
 }

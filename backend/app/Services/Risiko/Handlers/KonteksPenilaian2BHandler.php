@@ -39,13 +39,17 @@ class KonteksPenilaian2BHandler implements LaporanFormHandlerInterface, RiskForm
     {
         $konteks2b = KonteksPenilaian::where('opd_id', $opdId)
             ->where('periode_penilaian_id', $periodeId)
-            ->with(['sasarans', 'indikators'])
+            ->with(['tujuan.indikatorTujuans', 'tujuanIndikators', 'sasarans', 'indikators'])
             ->first();
+
+        $tujuanIndikatorSatisfied = $konteks2b?->tujuan?->indikatorTujuans->isEmpty() !== false
+            || $konteks2b->tujuanIndikators->isNotEmpty();
 
         return (bool) (
             $konteks2b &&
             ! empty($konteks2b->sumber_data_id) &&
             ! empty($konteks2b->tujuan_penilaian_id) &&
+            $tujuanIndikatorSatisfied &&
             $konteks2b->sasarans->isNotEmpty() &&
             $konteks2b->indikators->isNotEmpty()
         );
@@ -108,9 +112,9 @@ class KonteksPenilaian2BHandler implements LaporanFormHandlerInterface, RiskForm
     public function getExcelHeaders(): array
     {
         return [
-            'No',
-            'Sasaran Strategis OPD',
-            'Indikator Kinerja Utama (IKU)',
+            'Bagian / No',
+            'Sasaran / Keterangan',
+            'Indikator Kinerja (IK)',
             'Target',
             'Satuan',
         ];
@@ -119,35 +123,60 @@ class KonteksPenilaian2BHandler implements LaporanFormHandlerInterface, RiskForm
     public function getExcelRows(array $laporanData): iterable
     {
         $raw = $laporanData['raw'] ?? null;
-        if (! $raw || empty($raw['sasarans'])) {
+        if (! $raw) {
             return [
-                ['1', 'Belum ada data sasaran strategis yang ditetapkan', '-', '-', '-'],
+                ['1', 'Belum ada data penetapan konteks risiko strategis (Form 2B)', '-', '-', '-'],
             ];
         }
 
-        $no = 1;
         $rows = [];
-        foreach ($raw['sasarans'] as $sasaran) {
-            $sasaranText = $sasaran['nama_sasaran'] ?? '-';
-            $indikators = $sasaran['indikators'] ?? [];
+        $tujuanIndikators = $raw['tujuan_indikators'] ?? [];
+        $tiNo = 1;
+        foreach ($tujuanIndikators as $ti) {
+            $rows[] = [
+                'Indikator Tujuan #'.$tiNo++,
+                $raw['tujuan']['tujuan'] ?? '-',
+                $ti['indikator'] ?? '-',
+                (string) ($ti['target'] ?? '-'),
+                $ti['satuan'] ?? '-',
+            ];
+        }
 
-            if (empty($indikators)) {
-                $rows[] = [(string) $no++, $sasaranText, '-', '-', '-'];
+        $sasaranMap = [];
+        foreach ($raw['sasarans'] ?? [] as $sasaran) {
+            $sasaranMap[$sasaran['id'] ?? ''] = $sasaran['sasaran'] ?? '-';
+        }
 
-                continue;
-            }
+        $indikators = $raw['indikators'] ?? [];
+        $indNo = 1;
+        $hasIndikators = false;
+        foreach ($indikators as $ind) {
+            $hasIndikators = true;
+            $sasaranText = $ind['sasaran'] ?? ($sasaranMap[$ind['sasaran_penilaian_id'] ?? ''] ?? '-');
+            $rows[] = [
+                (string) $indNo++,
+                $sasaranText,
+                $ind['indikator'] ?? '-',
+                (string) ($ind['target'] ?? '-'),
+                $ind['satuan'] ?? '-',
+            ];
+        }
 
-            foreach ($indikators as $idx => $ind) {
+        if (! $hasIndikators && ! empty($raw['sasarans'])) {
+            $sasNo = 1;
+            foreach ($raw['sasarans'] as $sasaran) {
                 $rows[] = [
-                    $idx === 0 ? (string) $no++ : '',
-                    $idx === 0 ? $sasaranText : '',
-                    $ind['nama_indikator'] ?? '-',
-                    (string) ($ind['target'] ?? '-'),
-                    $ind['satuan'] ?? '-',
+                    (string) $sasNo++,
+                    $sasaran['sasaran'] ?? '-',
+                    '-',
+                    '-',
+                    '-',
                 ];
             }
         }
 
-        return $rows;
+        return empty($rows)
+            ? [['1', 'Belum ada data sasaran atau indikator strategis yang ditetapkan', '-', '-', '-']]
+            : $rows;
     }
 }

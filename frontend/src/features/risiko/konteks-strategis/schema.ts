@@ -5,6 +5,7 @@ export const form2BSchema = z.object({
   tujuan_penilaian_id: z
     .string()
     .min(1, 'Tujuan Strategis wajib dipilih (1 OPD hanya 1 Tujuan).'),
+  tujuan_indikator_ids: z.array(z.string()),
   sasaran_ids: z
     .array(z.string())
     .min(1, 'Pilih minimal 1 Sasaran Strategis yang akan dinilai.'),

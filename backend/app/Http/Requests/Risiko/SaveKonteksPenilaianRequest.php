@@ -7,6 +7,7 @@ namespace App\Http\Requests\Risiko;
 use App\Models\Perencanaan\IndikatorPenilaian;
 use App\Models\Perencanaan\PeriodePenilaian;
 use App\Models\Perencanaan\SasaranPenilaian;
+use App\Models\Perencanaan\TujuanIndikator;
 use App\Models\Perencanaan\TujuanPenilaian;
 use App\Models\Risiko\KonteksPenilaian;
 use Illuminate\Contracts\Validation\ValidationRule;
@@ -85,6 +86,8 @@ class SaveKonteksPenilaianRequest extends FormRequest
                 Rule::exists('master_sumber_datas', 'id')->where('is_active', true),
             ],
             'tujuan_penilaian_id' => ['required', 'uuid', 'exists:tujuan_penilaians,id'],
+            'tujuan_indikator_ids' => ['nullable', 'array'],
+            'tujuan_indikator_ids.*' => ['uuid', 'exists:tujuan_indikators,id'],
             'sasaran_ids' => ['required', 'array', 'min:1'],
             'sasaran_ids.*' => ['uuid', 'exists:sasaran_penilaians,id'],
             'indikator_ids' => ['required', 'array', 'min:1'],
@@ -124,6 +127,25 @@ class SaveKonteksPenilaianRequest extends FormRequest
                 return;
             }
 
+            // 1b. Verify Indikator Tujuan when selected Tujuan has Indikator Tujuans
+            $hasTujuanIndikators = TujuanIndikator::where('tujuan_penilaian_id', $this->tujuan_penilaian_id)->exists();
+            $selectedTujuanIndikators = is_array($this->tujuan_indikator_ids)
+                ? array_values(array_unique($this->tujuan_indikator_ids))
+                : [];
+
+            if ($hasTujuanIndikators && count($selectedTujuanIndikators) === 0) {
+                $validator->errors()->add('tujuan_indikator_ids', 'Minimal 1 Indikator Tujuan wajib dipilih karena Tujuan Strategis ini memiliki Indikator Tujuan.');
+            } elseif (count($selectedTujuanIndikators) > 0) {
+                $tiCount = TujuanIndikator::whereIn('id', $selectedTujuanIndikators)
+                    ->where('tujuan_penilaian_id', $this->tujuan_penilaian_id)
+                    ->where('opd_id', $this->opd_id)
+                    ->count();
+
+                if ($tiCount !== count($selectedTujuanIndikators)) {
+                    $validator->errors()->add('tujuan_indikator_ids', 'Sebagian Indikator Tujuan yang dipilih tidak terhubung dengan tujuan strategis terpilih.');
+                }
+            }
+
             // 2. Verify all selected Sasarans belong to selected Tujuan
             $sasaranCount = SasaranPenilaian::whereIn('id', $this->sasaran_ids)
                 ->where('tujuan_penilaian_id', $this->tujuan_penilaian_id)
@@ -158,6 +180,7 @@ class SaveKonteksPenilaianRequest extends FormRequest
             'opd_id' => 'Perangkat Daerah',
             'sumber_data_id' => 'Sumber Data',
             'tujuan_penilaian_id' => 'Tujuan Strategis',
+            'tujuan_indikator_ids' => 'Indikator Tujuan',
             'sasaran_ids' => 'Sasaran Strategis',
             'indikator_ids' => 'IKU / Indikator Renstra',
             'informasi_lain' => 'Informasi Lain',

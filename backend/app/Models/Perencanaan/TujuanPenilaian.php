@@ -103,6 +103,16 @@ class TujuanPenilaian extends Model
     }
 
     /**
+     * Relasi ke Indikator Tujuan (digunakan di Form 2B bagian Indikator Tujuan).
+     *
+     * @return HasMany<TujuanIndikator, self>
+     */
+    public function indikatorTujuans(): HasMany
+    {
+        return $this->hasMany(TujuanIndikator::class, 'tujuan_penilaian_id')->orderBy('urutan', 'asc');
+    }
+
+    /**
      * Relasi ke Konteks Penilaian (Form 2B).
      *
      * @return HasMany<KonteksPenilaian, self>
@@ -146,6 +156,9 @@ class TujuanPenilaian extends Model
                     })
                     ->orWhereHas('sumberData', function (Builder $sdQ) use ($like) {
                         $sdQ->whereRaw('LOWER(nama) LIKE ?', [$like]);
+                    })
+                    ->orWhereHas('indikatorTujuans', function (Builder $tiQ) use ($like) {
+                        $tiQ->whereRaw('LOWER(indikator) LIKE ?', [$like]);
                     })
                     ->orWhereHas('sasarans', function (Builder $sasQ) use ($like) {
                         $sasQ->whereRaw('LOWER(sasaran) LIKE ?', [$like])

@@ -9,6 +9,7 @@ use App\Models\Opd;
 use App\Models\Perencanaan\IndikatorPenilaian;
 use App\Models\Perencanaan\PeriodePenilaian;
 use App\Models\Perencanaan\SasaranPenilaian;
+use App\Models\Perencanaan\TujuanIndikator;
 use App\Models\Perencanaan\TujuanPenilaian;
 use App\Models\User;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
@@ -76,8 +77,8 @@ class TujuanPenilaianService
         $filters['periode_penilaian_id'] = $periodeId;
 
         $query = TujuanPenilaian::query()
-            ->with(['opd', 'sumberData', 'periode', 'creator'])
-            ->withCount('sasarans')
+            ->with(['opd', 'sumberData', 'periode', 'creator', 'indikatorTujuans'])
+            ->withCount(['sasarans', 'indikatorTujuans'])
             ->filter($filters);
 
         $allowedSorts = ['urutan', 'kode_tujuan', 'created_at'];
@@ -102,8 +103,8 @@ class TujuanPenilaianService
         $filters['periode_penilaian_id'] = $periodeId;
 
         $items = TujuanPenilaian::query()
-            ->with(['opd', 'sumberData', 'periode', 'creator'])
-            ->withCount('sasarans')
+            ->with(['opd', 'sumberData', 'periode', 'creator', 'indikatorTujuans'])
+            ->withCount(['sasarans', 'indikatorTujuans'])
             ->filter($filters)
             ->orderBy('urutan', 'asc')
             ->get();
@@ -183,7 +184,9 @@ class TujuanPenilaianService
      */
     public function getTujuanById(string $id): TujuanPenilaian
     {
-        return TujuanPenilaian::with(['opd', 'sumberData', 'periode', 'creator'])->findOrFail($id);
+        return TujuanPenilaian::with(['opd', 'sumberData', 'periode', 'creator', 'indikatorTujuans'])
+            ->withCount(['sasarans', 'indikatorTujuans'])
+            ->findOrFail($id);
     }
 
     /**
@@ -218,7 +221,7 @@ class TujuanPenilaianService
             }
 
             $tujuan = TujuanPenilaian::create($data);
-            $tujuan->load(['opd', 'sumberData', 'periode', 'creator']);
+            $tujuan->load(['opd', 'sumberData', 'periode', 'creator', 'indikatorTujuans']);
 
             return $tujuan;
         });
@@ -256,7 +259,7 @@ class TujuanPenilaianService
 
         return DB::transaction(function () use ($tujuan, $data) {
             $tujuan->update($data);
-            $tujuan->load(['opd', 'sumberData', 'periode', 'creator']);
+            $tujuan->load(['opd', 'sumberData', 'periode', 'creator', 'indikatorTujuans']);
 
             return $tujuan;
         });
@@ -269,12 +272,16 @@ class TujuanPenilaianService
      */
     public function deleteTujuan(TujuanPenilaian $tujuan): void
     {
+        $tujuanIndikatorCount = $tujuan->indikatorTujuans()->count();
         $sasaranCount = $tujuan->sasarans()->count();
         $indikatorCount = $tujuan->indikators()->count();
         $konteksCount = $tujuan->konteksPenilaians()->count();
 
-        if ($sasaranCount > 0 || $indikatorCount > 0 || $konteksCount > 0) {
+        if ($tujuanIndikatorCount > 0 || $sasaranCount > 0 || $indikatorCount > 0 || $konteksCount > 0) {
             $usages = [];
+            if ($tujuanIndikatorCount > 0) {
+                $usages[] = "{$tujuanIndikatorCount} Indikator Tujuan";
+            }
             if ($sasaranCount > 0) {
                 $usages[] = "{$sasaranCount} Sasaran";
             }
@@ -327,7 +334,7 @@ class TujuanPenilaianService
             ]);
         }
 
-        $query = TujuanPenilaian::with(['sasarans.indikators', 'opd', 'sumberData'])
+        $query = TujuanPenilaian::with(['indikatorTujuans', 'sasarans.indikators', 'opd', 'sumberData'])
             ->where('periode_penilaian_id', $sourcePeriodeId)
             ->whereHas('opd', fn ($q) => $q->where('is_active', true));
 
@@ -378,6 +385,29 @@ class TujuanPenilaianService
                     ]);
 
                     $copiedCount++;
+                }
+
+                // Cascade copy child Indikator Tujuan
+                foreach ($item->indikatorTujuans as $sourceTujuanInd) {
+                    $tiExists = TujuanIndikator::where('periode_penilaian_id', $targetPeriodeId)
+                        ->where('tujuan_penilaian_id', $targetTujuan->id)
+                        ->where('indikator', $sourceTujuanInd->indikator)
+                        ->exists();
+
+                    if (! $tiExists) {
+                        $maxTiUrutan = TujuanIndikator::where('tujuan_penilaian_id', $targetTujuan->id)->max('urutan');
+
+                        TujuanIndikator::create([
+                            'periode_penilaian_id' => $targetPeriodeId,
+                            'opd_id' => $item->opd_id,
+                            'tujuan_penilaian_id' => $targetTujuan->id,
+                            'indikator' => $sourceTujuanInd->indikator,
+                            'target' => $sourceTujuanInd->target,
+                            'satuan' => $sourceTujuanInd->satuan,
+                            'urutan' => ((int) $maxTiUrutan) + 1,
+                            'created_by' => $userId,
+                        ]);
+                    }
                 }
 
                 // Cascade copy child Sasarans & Indikators

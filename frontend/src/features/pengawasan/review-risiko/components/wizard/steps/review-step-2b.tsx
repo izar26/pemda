@@ -1,14 +1,24 @@
-import { Loader2, Target } from 'lucide-react'
+import { Loader2, Sparkles, Target } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
+
+export interface TujuanIndikatorReviewItem {
+  id?: string | number
+  tujuan_penilaian_id?: string | number
+  indikator?: string
+  target?: string | number | null
+  satuan?: string | null
+  urutan?: number
+}
 
 export interface SasaranIndikatorItem {
   id?: string | number
   sasaran_id?: string | number
   sasaran_penilaian_id?: string | number
+  sasaran?: string | null
   indikator?: string
   nama?: string
-  target?: string | number
-  satuan?: string
+  target?: string | number | null
+  satuan?: string | null
   jenis?: string
   polaritas?: string
 }
@@ -23,6 +33,7 @@ export interface Konteks2BData {
   informasi_lain?: string | null
   sumber_data?: { nama?: string } | null
   tujuan?: { tujuan?: string } | null
+  tujuan_indikators?: TujuanIndikatorReviewItem[]
   sasarans?: SasaranItem[]
   indikators?: SasaranIndikatorItem[]
 }
@@ -32,7 +43,23 @@ interface ReviewStep2BProps {
   isLoading: boolean
 }
 
+function formatTargetSatuan(
+  target?: string | number | null,
+  satuan?: string | null
+): string {
+  const t = target !== undefined && target !== null ? String(target).trim() : ''
+  const s = satuan ? String(satuan).trim() : ''
+  const parts = [t, s].filter(Boolean)
+  return parts.length > 0 ? parts.join(' / ') : '-'
+}
+
 export function ReviewStep2B({ konteks2B, isLoading }: ReviewStep2BProps) {
+  const tujuanIndikators = konteks2B?.tujuan_indikators || []
+  const indikators = konteks2B?.indikators || []
+  const sasaranMap = new Map(
+    (konteks2B?.sasarans || []).map((s) => [String(s.id || ''), s.sasaran || s.nama || '-'])
+  )
+
   return (
     <div className='space-y-4'>
       {konteks2B?.informasi_lain && (
@@ -41,10 +68,11 @@ export function ReviewStep2B({ konteks2B, isLoading }: ReviewStep2BProps) {
           {konteks2B.informasi_lain}
         </div>
       )}
+
       <div className='grid grid-cols-1 gap-3 sm:grid-cols-3'>
         <div className='space-y-1 rounded-lg border bg-muted/20 p-3'>
           <span className='block text-[11px] font-medium text-muted-foreground'>
-            Sumber Dokumen Data:
+            Sumber Data:
           </span>
           <p className='text-xs font-bold text-foreground'>
             {isLoading ? (
@@ -59,7 +87,7 @@ export function ReviewStep2B({ konteks2B, isLoading }: ReviewStep2BProps) {
         </div>
         <div className='space-y-1 rounded-lg border bg-muted/20 p-3 sm:col-span-2'>
           <span className='block text-[11px] font-medium text-muted-foreground'>
-            Tujuan Penilaian Risiko:
+            Tujuan Strategis:
           </span>
           <p className='text-xs font-bold text-foreground'>
             {isLoading ? (
@@ -76,111 +104,117 @@ export function ReviewStep2B({ konteks2B, isLoading }: ReviewStep2BProps) {
         </div>
       </div>
 
-      {/* Sasaran & IKU Table */}
-      <div className='space-y-2.5'>
+      {/* Indikator Tujuan Table */}
+      <div className='space-y-2'>
+        <h4 className='flex items-center gap-1.5 text-xs font-bold tracking-wider text-muted-foreground uppercase'>
+          <Sparkles className='h-3.5 w-3.5 text-primary' />
+          Indikator Tujuan ({tujuanIndikators.length})
+        </h4>
+        {isLoading ? (
+          <div className='py-6 text-center text-xs text-muted-foreground'>
+            <Loader2 className='mx-auto mb-2 h-5 w-5 animate-spin text-primary' />
+            Memuat Indikator Tujuan...
+          </div>
+        ) : (
+          <div className='overflow-x-auto rounded-lg border'>
+            <table className='w-full text-xs'>
+              <thead>
+                <tr className='border-b bg-muted/40 text-left text-[10px] font-semibold uppercase tracking-wider text-muted-foreground'>
+                  <th className='px-3 py-2 w-10 text-center'>NO</th>
+                  <th className='px-3 py-2'>IK</th>
+                  <th className='px-3 py-2 w-28'>Target</th>
+                  <th className='px-3 py-2 w-28'>Satuan</th>
+                </tr>
+              </thead>
+              <tbody className='divide-y'>
+                {tujuanIndikators.length > 0 ? (
+                  tujuanIndikators.map((ti, idx) => (
+                    <tr key={ti.id || idx} className='bg-card'>
+                      <td className='px-3 py-2 text-center font-medium text-muted-foreground'>
+                        {idx + 1}
+                      </td>
+                      <td className='px-3 py-2 font-medium text-foreground'>
+                        {ti.indikator || '-'}
+                      </td>
+                      <td className='px-3 py-2 text-muted-foreground'>
+                        {ti.target ?? '-'}
+                      </td>
+                      <td className='px-3 py-2 text-muted-foreground'>
+                        {ti.satuan || '-'}
+                      </td>
+                    </tr>
+                  ))
+                ) : (
+                  <tr>
+                    <td colSpan={4} className='px-3 py-3 text-center text-xs italic text-muted-foreground'>
+                      Tidak ada Indikator Tujuan yang dipilih.
+                    </td>
+                  </tr>
+                )}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
+
+      {/* IKU Renstra OPD Table */}
+      <div className='space-y-2'>
         <h4 className='flex items-center gap-1.5 text-xs font-bold tracking-wider text-muted-foreground uppercase'>
           <Target className='h-3.5 w-3.5 text-primary' />
-          Sasaran Strategis & Indikator Kinerja Utama (IKU)
+          IKU Renstra OPD yang Akan Dilakukan Penilaian ({indikators.length})
         </h4>
 
         {isLoading ? (
           <div className='py-8 text-center text-xs text-muted-foreground'>
             <Loader2 className='mx-auto mb-2 h-5 w-5 animate-spin text-primary' />
-            Memuat data Sasaran Form 2B...
+            Memuat data Form 2B...
           </div>
-        ) : (konteks2B?.sasarans?.length || 0) > 0 ? (
-          <div className='space-y-3'>
-            {konteks2B?.sasarans?.map((sasaran: SasaranItem, sIdx: number) => {
-              const sasaranIndikators = (konteks2B?.indikators || []).filter(
-                (ind: SasaranIndikatorItem) =>
-                  ind.sasaran_penilaian_id === sasaran.id ||
-                  ind.sasaran_id === sasaran.id
-              )
-
-              return (
-                <div
-                  key={sasaran.id || sIdx}
-                  className='space-y-2.5 rounded-lg border bg-card p-3 shadow-2xs'
-                >
-                  <div className='flex items-start justify-between gap-3'>
-                    <div className='space-y-0.5'>
-                      <span className='font-mono text-[10px] font-bold text-primary'>
-                        SASARAN #{sIdx + 1}
-                      </span>
-                      <p className='text-xs font-bold text-foreground'>
-                        {sasaran.sasaran || sasaran.nama || '-'}
-                      </p>
-                    </div>
-                  </div>
-
-                  {/* Indikator Sub-table */}
-                  <div className='space-y-1.5 border-l-2 border-primary/30 pl-3'>
-                    <span className='block text-[11px] font-semibold text-muted-foreground'>
-                      Indikator Kinerja Sasaran:
-                    </span>
-                    {sasaranIndikators.length > 0 ? (
-                      <div className='grid grid-cols-1 gap-2 text-xs sm:grid-cols-2'>
-                        {sasaranIndikators.map(
-                          (ind: SasaranIndikatorItem, iIdx: number) => (
-                            <div
-                              key={ind.id || iIdx}
-                              className='space-y-1 rounded-md border bg-muted/20 p-2 text-[11px] shadow-2xs'
+        ) : indikators.length > 0 ? (
+          <div className='overflow-x-auto rounded-lg border'>
+            <table className='w-full text-xs'>
+              <thead>
+                <tr className='border-b bg-muted/40 text-left text-[10px] font-semibold uppercase tracking-wider text-muted-foreground'>
+                  <th className='px-3 py-2 w-10 text-center'>NO</th>
+                  <th className='px-3 py-2 w-1/3'>Sasaran</th>
+                  <th className='px-3 py-2'>IK</th>
+                  <th className='px-3 py-2 w-36'>Target / Satuan</th>
+                </tr>
+              </thead>
+              <tbody className='divide-y'>
+                {indikators.map((ind, iIdx) => {
+                  const sasaranKey = String(
+                    ind.sasaran_penilaian_id || ind.sasaran_id || ''
+                  )
+                  const sasaranLabel = ind.sasaran || sasaranMap.get(sasaranKey) || '-'
+                  return (
+                    <tr key={ind.id || iIdx} className='bg-card'>
+                      <td className='px-3 py-2 text-center font-medium text-muted-foreground'>
+                        {iIdx + 1}
+                      </td>
+                      <td className='px-3 py-2 text-foreground'>{sasaranLabel}</td>
+                      <td className='px-3 py-2 font-medium text-foreground'>
+                        <div className='flex items-start justify-between gap-2'>
+                          <span>
+                            {ind.indikator || ind.nama || `Indikator #${iIdx + 1}`}
+                          </span>
+                          {ind.jenis && (
+                            <Badge
+                              variant={ind.jenis === 'IKU' ? 'default' : 'secondary'}
+                              className='shrink-0 px-1.5 py-0 text-[9px]'
                             >
-                              <div className='flex items-center gap-1.5'>
-                                {ind.jenis === 'IKU' ? (
-                                  <Badge className='shrink-0 bg-emerald-600 px-1.5 py-0 text-[9px] font-semibold text-white hover:bg-emerald-600'>
-                                    IKU
-                                  </Badge>
-                                ) : ind.jenis ? (
-                                  <Badge
-                                    variant='secondary'
-                                    className='shrink-0 px-1 py-0 text-[9px]'
-                                  >
-                                    {ind.jenis}
-                                  </Badge>
-                                ) : null}
-                                <p className='font-medium text-foreground'>
-                                  {ind.indikator ||
-                                    ind.nama ||
-                                    `Indikator #${iIdx + 1}`}
-                                </p>
-                              </div>
-                              <div className='flex items-center justify-between border-t pt-1 font-mono text-[10px] text-muted-foreground'>
-                                <span>
-                                  Target:{' '}
-                                  <strong className='text-foreground'>
-                                    {ind.target || '-'} {ind.satuan || ''}
-                                  </strong>
-                                </span>
-                                {ind.jenis ? (
-                                  <span>
-                                    Jenis:{' '}
-                                    <strong className='text-foreground'>
-                                      {ind.jenis}
-                                    </strong>
-                                  </span>
-                                ) : ind.polaritas ? (
-                                  <span>
-                                    Polaritas:{' '}
-                                    <strong className='text-foreground'>
-                                      {ind.polaritas}
-                                    </strong>
-                                  </span>
-                                ) : null}
-                              </div>
-                            </div>
-                          )
-                        )}
-                      </div>
-                    ) : (
-                      <p className='text-[11px] text-muted-foreground italic'>
-                        Belum ada indikator yang terhubung dengan sasaran ini.
-                      </p>
-                    )}
-                  </div>
-                </div>
-              )
-            })}
+                              {ind.jenis}
+                            </Badge>
+                          )}
+                        </div>
+                      </td>
+                      <td className='px-3 py-2 font-mono text-[11px] text-muted-foreground'>
+                        {formatTargetSatuan(ind.target, ind.satuan)}
+                      </td>
+                    </tr>
+                  )
+                })}
+              </tbody>
+            </table>
           </div>
         ) : (
           <div className='rounded-xl border border-dashed p-6 text-center text-xs text-muted-foreground'>

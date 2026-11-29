@@ -1,4 +1,5 @@
 export * from './tujuan-action-dialog'
+export * from './tujuan-indikator-action-dialog'
 export * from './sasaran-action-dialog'
 export * from './indikator-action-dialog'
 export * from './tujuan-copy-dialog'

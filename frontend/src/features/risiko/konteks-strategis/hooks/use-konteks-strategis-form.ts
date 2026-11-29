@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
@@ -18,6 +18,7 @@ interface UseKonteksStrategisFormParams {
     id?: string
     sumber_data_id?: string | null
     tujuan_penilaian_id?: string | null
+    tujuan_indikators?: Array<{ id: string }>
     sasarans?: Array<{ id: string }>
     indikators?: Array<{ id: string }>
     informasi_lain?: string | null
@@ -60,6 +61,7 @@ export function useKonteksStrategisForm({
     defaultValues: {
       sumber_data_id: '',
       tujuan_penilaian_id: '',
+      tujuan_indikator_ids: [],
       sasaran_ids: [],
       indikator_ids: [],
       informasi_lain: '',
@@ -68,6 +70,7 @@ export function useKonteksStrategisForm({
 
   const watchedSumberDataId = form.watch('sumber_data_id')
   const watchedTujuanId = form.watch('tujuan_penilaian_id')
+  const watchedTujuanIndikatorIds = form.watch('tujuan_indikator_ids')
   const watchedSasaranIds = form.watch('sasaran_ids')
   const watchedIndikatorIds = form.watch('indikator_ids')
 
@@ -77,6 +80,7 @@ export function useKonteksStrategisForm({
       form.reset({
         sumber_data_id: konteks2B.sumber_data_id || '',
         tujuan_penilaian_id: konteks2B.tujuan_penilaian_id || '',
+        tujuan_indikator_ids: konteks2B.tujuan_indikators?.map((ti) => ti.id) || [],
         sasaran_ids: konteks2B.sasarans?.map((s) => s.id) || [],
         indikator_ids: konteks2B.indikators?.map((i) => i.id) || [],
         informasi_lain: konteks2B.informasi_lain || '',
@@ -85,6 +89,7 @@ export function useKonteksStrategisForm({
       form.reset({
         sumber_data_id: '',
         tujuan_penilaian_id: '',
+        tujuan_indikator_ids: [],
         sasaran_ids: [],
         indikator_ids: [],
         informasi_lain: '',
@@ -186,12 +191,43 @@ export function useKonteksStrategisForm({
     }
   }, [availableIndikators, indikatorResponse?.data, form])
 
+  const availableTujuanIndikators = useMemo(() => {
+    const selectedTujuan = tujuanList.find((t) => t.id === watchedTujuanId)
+    return [...(selectedTujuan?.indikator_tujuans || [])].sort(
+      (a, b) => a.urutan - b.urutan
+    )
+  }, [tujuanList, watchedTujuanId])
+
+  const hasUserEditedTiRef = useRef(false)
+
+  useEffect(() => {
+    hasUserEditedTiRef.current = false
+  }, [konteks2B?.id, effectiveOpdId, watchedTujuanId])
+
+  useEffect(() => {
+    if (
+      !hasUserEditedTiRef.current &&
+      konteks2B?.tujuan_penilaian_id === watchedTujuanId &&
+      (konteks2B?.tujuan_indikators?.length || 0) === 0 &&
+      availableTujuanIndikators.length > 0 &&
+      form.getValues('tujuan_indikator_ids').length === 0
+    ) {
+      form.setValue(
+        'tujuan_indikator_ids',
+        availableTujuanIndikators.map((ti) => ti.id),
+        { shouldValidate: true }
+      )
+    }
+  }, [konteks2B, watchedTujuanId, availableTujuanIndikators, form])
+
   // Handlers for cascading resets
   function handleSumberDataChange(newSumberDataId: string) {
     const prevSumberDataId = form.getValues('sumber_data_id')
     form.setValue('sumber_data_id', newSumberDataId, { shouldValidate: true })
     if (prevSumberDataId && prevSumberDataId !== newSumberDataId) {
+      hasUserEditedTiRef.current = false
       form.setValue('tujuan_penilaian_id', '')
+      form.setValue('tujuan_indikator_ids', [])
       form.setValue('sasaran_ids', [])
       form.setValue('indikator_ids', [])
     }
@@ -201,8 +237,34 @@ export function useKonteksStrategisForm({
     const prevTujuanId = form.getValues('tujuan_penilaian_id')
     form.setValue('tujuan_penilaian_id', newTujuanId, { shouldValidate: true })
     if (prevTujuanId !== newTujuanId) {
+      hasUserEditedTiRef.current = false
+      const selectedTujuan = tujuanList.find((t) => t.id === newTujuanId)
+      const defaultTiIds = (selectedTujuan?.indikator_tujuans || []).map((ti) => ti.id)
+      form.setValue('tujuan_indikator_ids', defaultTiIds, { shouldValidate: true })
       form.setValue('sasaran_ids', [])
       form.setValue('indikator_ids', [])
+    }
+  }
+
+  function toggleTujuanIndikator(tiId: string, checked: boolean) {
+    hasUserEditedTiRef.current = true
+    const current = form.getValues('tujuan_indikator_ids')
+    const next = checked
+      ? Array.from(new Set([...current, tiId]))
+      : current.filter((id) => id !== tiId)
+    form.setValue('tujuan_indikator_ids', next, { shouldValidate: true })
+  }
+
+  function toggleAllTujuanIndikators() {
+    hasUserEditedTiRef.current = true
+    if (watchedTujuanIndikatorIds.length === availableTujuanIndikators.length) {
+      form.setValue('tujuan_indikator_ids', [], { shouldValidate: true })
+    } else {
+      form.setValue(
+        'tujuan_indikator_ids',
+        availableTujuanIndikators.map((ti) => ti.id),
+        { shouldValidate: true }
+      )
     }
   }
 
@@ -250,6 +312,17 @@ export function useKonteksStrategisForm({
   async function handleFormSubmit(values: Form2BValues) {
     if (!effectiveOpdId || !activePeriodeId) return
 
+    if (
+      availableTujuanIndikators.length > 0 &&
+      (!values.tujuan_indikator_ids || values.tujuan_indikator_ids.length === 0)
+    ) {
+      form.setError('tujuan_indikator_ids', {
+        type: 'manual',
+        message: 'Pilih minimal 1 Indikator Tujuan.',
+      })
+      return
+    }
+
     const hasExisting2CItems =
       (opdMeta?.operasional_summary?.total_items || 0) > 0
     const changedSumberData = Boolean(
@@ -290,6 +363,7 @@ export function useKonteksStrategisForm({
         opd_id: effectiveOpdId,
         sumber_data_id: values.sumber_data_id,
         tujuan_penilaian_id: values.tujuan_penilaian_id,
+        tujuan_indikator_ids: values.tujuan_indikator_ids || [],
         sasaran_ids: values.sasaran_ids,
         indikator_ids: values.indikator_ids,
         informasi_lain: values.informasi_lain?.trim() || undefined,
@@ -336,18 +410,22 @@ export function useKonteksStrategisForm({
     form,
     watchedSumberDataId,
     watchedTujuanId,
+    watchedTujuanIndikatorIds,
     watchedSasaranIds,
     watchedIndikatorIds,
     sumberDataList,
     isLoadingSumberData,
     tujuanList,
     isLoadingTujuan,
+    availableTujuanIndikators,
     sasaranList,
     isLoadingSasaran,
     availableIndikators,
     isLoadingIndikator,
     handleSumberDataChange,
     handleTujuanChange,
+    toggleTujuanIndikator,
+    toggleAllTujuanIndikators,
     toggleSasaran,
     toggleAllSasaran,
     toggleIndikator,

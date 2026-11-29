@@ -23,6 +23,8 @@ export interface PeriodePenilaianItem {
     total_risiko_transactions?: number
     tujuan_count: number
     sasaran_count: number
+  indikator_tujuan_count?: number
+  indikator_tujuans?: TujuanIndikatorItem[]
     indikator_count: number
     konteks_strategis_count: number
     konteks_operasional_count: number
@@ -83,6 +85,26 @@ export interface PeriodeFilterParams {
 // FITUR NO. 14: DATA TUJUAN RENSTRA OPD
 // ==========================================
 
+export interface TujuanIndikatorItem {
+  id: string
+  periode_penilaian_id: string
+  opd_id: string
+  tujuan_penilaian_id: string
+  indikator: string
+  target: string | null
+  satuan: string | null
+  urutan: number
+  created_at?: string
+  updated_at?: string
+}
+
+export interface TujuanIndikatorFormData {
+  indikator: string
+  target?: string | null
+  satuan?: string | null
+  urutan?: number
+}
+
 export interface TujuanPenilaianItem {
   id: string
   periode_penilaian_id: string
@@ -93,6 +115,8 @@ export interface TujuanPenilaianItem {
   urutan: number
   keterangan: string | null
   sasaran_count: number
+  indikator_tujuan_count?: number
+  indikator_tujuans?: TujuanIndikatorItem[]
   sumber_data?: {
     id: string
     nama: string

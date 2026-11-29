@@ -1,6 +1,7 @@
 import { useTujuan } from './tujuan-provider'
 import {
   TujuanActionDialog,
+  TujuanIndikatorActionDialog,
   SasaranActionDialog,
   IndikatorActionDialog,
   TujuanCopyDialog,
@@ -21,6 +22,8 @@ export function TujuanDialogs({
     setOpen,
     currentRow,
     setCurrentRow,
+    currentTujuanIndikator,
+    setCurrentTujuanIndikator,
     currentSasaran,
     setCurrentSasaran,
     currentIndikator,
@@ -43,6 +46,20 @@ export function TujuanDialogs({
         defaultOpdId={tableFilters?.opd_id as string | undefined}
         onSuccess={onSuccess}
         isOpdRole={isOpdRole}
+      />
+
+      {/* Level 1b: Create / Edit Indikator Tujuan */}
+      <TujuanIndikatorActionDialog
+        open={open === 'create-tujuan-indikator' || open === 'edit-tujuan-indikator'}
+        onOpenChange={(val) => {
+          if (!val) {
+            setOpen(null)
+            setCurrentTujuanIndikator(null)
+          }
+        }}
+        parentTujuan={currentRow}
+        currentTujuanIndikator={open === 'edit-tujuan-indikator' ? currentTujuanIndikator : null}
+        onSuccess={onSuccess}
       />
 
       {/* Level 2: Create / Edit Sasaran */}

@@ -142,7 +142,10 @@ export function useTujuanTableState({
           (t.opd?.nama || '').toLowerCase().includes(q) ||
           (t.opd?.kode || '').toLowerCase().includes(q) ||
           (t.sumber_data?.nama || '').toLowerCase().includes(q) ||
-          (t.keterangan || '').toLowerCase().includes(q)
+          (t.keterangan || '').toLowerCase().includes(q) ||
+          (t.indikator_tujuans || []).some((ti) =>
+            ti.indikator.toLowerCase().includes(q)
+          )
 
         if (matchTujuan) return true
 

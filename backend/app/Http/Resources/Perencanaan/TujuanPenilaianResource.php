@@ -61,6 +61,8 @@ class TujuanPenilaianResource extends JsonResource
                 ] : null;
             }),
             'sasaran_count' => $this->sasarans_count ?? $this->sasarans()->count(),
+            'indikator_tujuan_count' => $this->indikator_tujuans_count ?? ($this->relationLoaded('indikatorTujuans') ? $this->indikatorTujuans->count() : $this->indikatorTujuans()->count()),
+            'indikator_tujuans' => TujuanIndikatorResource::collection($this->whenLoaded('indikatorTujuans')),
             'created_at' => $this->created_at?->toISOString(),
             'updated_at' => $this->updated_at?->toISOString(),
         ];

@@ -16,6 +16,8 @@ export function TujuanDeleteDialogs({ onSuccess }: { onSuccess: () => void }) {
     setOpen,
     currentRow,
     setCurrentRow,
+    currentTujuanIndikator,
+    setCurrentTujuanIndikator,
     currentSasaran,
     setCurrentSasaran,
     currentIndikator,
@@ -77,6 +79,29 @@ export function TujuanDeleteDialogs({ onSuccess }: { onSuccess: () => void }) {
         toast.error(error.response.data.message)
       } else {
         toast.error('Gagal menghapus data indikator.')
+      }
+    } finally {
+      setIsDeleting(false)
+    }
+  }
+
+  async function handleDeleteTujuanIndikator() {
+    if (!currentRow || !currentTujuanIndikator) return
+    setIsDeleting(true)
+    try {
+      const res = await perencanaanService.deleteTujuanIndikator(
+        currentRow.id,
+        currentTujuanIndikator.id
+      )
+      toast.success(res.message)
+      onSuccess()
+      setOpen(null)
+      setCurrentTujuanIndikator(null)
+    } catch (error) {
+      if (isAxiosError(error) && error.response?.data?.message) {
+        toast.error(error.response.data.message)
+      } else {
+        toast.error('Gagal menghapus Indikator Tujuan.')
       }
     } finally {
       setIsDeleting(false)
@@ -205,6 +230,42 @@ export function TujuanDeleteDialogs({ onSuccess }: { onSuccess: () => void }) {
             <span className='flex items-center gap-1.5'>
               <Trash2 className='h-3.5 w-3.5' />
               Ya, Hapus Indikator
+            </span>
+          }
+          destructive
+        />
+      )}
+
+      {/* Delete Indikator Tujuan */}
+      {currentRow && currentTujuanIndikator && (
+        <ConfirmDialog
+          open={open === 'delete-tujuan-indikator'}
+          onOpenChange={(val) => {
+            if (!val) {
+              setOpen(null)
+              setCurrentTujuanIndikator(null)
+            }
+          }}
+          handleConfirm={handleDeleteTujuanIndikator}
+          isLoading={isDeleting}
+          title={
+            <span className='flex items-center gap-2 text-destructive'>
+              <AlertTriangle className='h-5 w-5' />
+              Hapus Indikator Tujuan
+            </span>
+          }
+          desc={
+            <div className='space-y-2 text-xs'>
+              <p>Apakah Anda yakin ingin menghapus Indikator Tujuan berikut?</p>
+              <div className='rounded-md bg-muted/60 p-2.5 border text-foreground font-medium'>
+                &ldquo;{currentTujuanIndikator.indikator}&rdquo;
+              </div>
+            </div>
+          }
+          confirmText={
+            <span className='flex items-center gap-1.5'>
+              <Trash2 className='h-3.5 w-3.5' />
+              Ya, Hapus Indikator Tujuan
             </span>
           }
           destructive

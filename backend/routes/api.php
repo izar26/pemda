@@ -14,6 +14,7 @@ use App\Http\Controllers\Api\Pengawasan\AuditorAssignmentController;
 use App\Http\Controllers\Api\Perencanaan\IndikatorPenilaianController;
 use App\Http\Controllers\Api\Perencanaan\PeriodePenilaianController;
 use App\Http\Controllers\Api\Perencanaan\SasaranPenilaianController;
+use App\Http\Controllers\Api\Perencanaan\TujuanIndikatorController;
 use App\Http\Controllers\Api\Perencanaan\TujuanPenilaianController;
 use App\Http\Controllers\Api\PublicAppConfigController;
 use App\Http\Controllers\Api\Risiko\AnalisisRisikoController;
@@ -176,6 +177,11 @@ Route::middleware(['auth:sanctum', 'two_factor.fully_authenticated'])->group(fun
         Route::post('/tujuan/copy', [TujuanPenilaianController::class, 'copy']);
         Route::post('/tujuan/reorder', [TujuanPenilaianController::class, 'reorder']);
         Route::apiResource('/tujuan', TujuanPenilaianController::class)->parameters(['tujuan' => 'tujuan']);
+        Route::get('/tujuan/{tujuan}/indikators', [TujuanIndikatorController::class, 'index']);
+        Route::post('/tujuan/{tujuan}/indikators', [TujuanIndikatorController::class, 'store']);
+        Route::post('/tujuan/{tujuan}/indikators/reorder', [TujuanIndikatorController::class, 'reorder']);
+        Route::put('/tujuan/{tujuan}/indikators/{indikator}', [TujuanIndikatorController::class, 'update']);
+        Route::delete('/tujuan/{tujuan}/indikators/{indikator}', [TujuanIndikatorController::class, 'destroy']);
 
         // Fitur 15: Data Sasaran Renstra OPD
         Route::get('/sasaran/stats', [SasaranPenilaianController::class, 'stats']);

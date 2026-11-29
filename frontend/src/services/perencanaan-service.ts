@@ -17,6 +17,8 @@ import type {
   TujuanCopyFormData,
   TujuanFilterParams,
   TujuanFormData,
+  TujuanIndikatorFormData,
+  TujuanIndikatorItem,
   TujuanPenilaianItem,
   TujuanStats,
 } from '@/types/perencanaan'
@@ -216,6 +218,50 @@ export const perencanaanService = {
     const response = await apiClient.post<{ message: string; copied_count: number }>(
       '/perencanaan/tujuan/copy',
       data
+    )
+    return response.data
+  },
+
+  async createTujuanIndikator(
+    tujuanId: string,
+    data: TujuanIndikatorFormData
+  ): Promise<TujuanIndikatorItem> {
+    const response = await apiClient.post<{ message: string; data: TujuanIndikatorItem }>(
+      `/perencanaan/tujuan/${tujuanId}/indikators`,
+      data
+    )
+    return response.data.data
+  },
+
+  async updateTujuanIndikator(
+    tujuanId: string,
+    indikatorId: string,
+    data: TujuanIndikatorFormData
+  ): Promise<TujuanIndikatorItem> {
+    const response = await apiClient.put<{ message: string; data: TujuanIndikatorItem }>(
+      `/perencanaan/tujuan/${tujuanId}/indikators/${indikatorId}`,
+      data
+    )
+    return response.data.data
+  },
+
+  async deleteTujuanIndikator(
+    tujuanId: string,
+    indikatorId: string
+  ): Promise<{ message: string }> {
+    const response = await apiClient.delete<{ message: string }>(
+      `/perencanaan/tujuan/${tujuanId}/indikators/${indikatorId}`
+    )
+    return response.data
+  },
+
+  async reorderTujuanIndikators(
+    tujuanId: string,
+    ids: string[]
+  ): Promise<{ message: string }> {
+    const response = await apiClient.post<{ message: string }>(
+      `/perencanaan/tujuan/${tujuanId}/indikators/reorder`,
+      { ids }
     )
     return response.data
   },

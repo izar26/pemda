@@ -24,6 +24,7 @@ import { Textarea } from '@/components/ui/textarea'
 import type {
   IndikatorPenilaianItem,
   SasaranPenilaianItem,
+  TujuanIndikatorItem,
   TujuanPenilaianItem,
 } from '@/types/perencanaan'
 import type { Form2BValues } from '../schema'
@@ -33,18 +34,22 @@ interface StrategisFieldsProps {
   canEdit: boolean
   watchedSumberDataId: string
   watchedTujuanId: string
+  watchedTujuanIndikatorIds: string[]
   watchedSasaranIds: string[]
   watchedIndikatorIds: string[]
   sumberDataList: Array<{ id: string; nama: string }>
   isLoadingSumberData: boolean
   tujuanList: TujuanPenilaianItem[]
   isLoadingTujuan: boolean
+  availableTujuanIndikators: TujuanIndikatorItem[]
   sasaranList: SasaranPenilaianItem[]
   isLoadingSasaran: boolean
   availableIndikators: IndikatorPenilaianItem[]
   isLoadingIndikator: boolean
   handleSumberDataChange: (id: string) => void
   handleTujuanChange: (id: string) => void
+  toggleTujuanIndikator: (id: string, checked: boolean) => void
+  toggleAllTujuanIndikators: () => void
   toggleSasaran: (id: string, checked: boolean) => void
   toggleAllSasaran: () => void
   toggleIndikator: (id: string, checked: boolean) => void
@@ -56,18 +61,22 @@ export function StrategisFields({
   canEdit,
   watchedSumberDataId,
   watchedTujuanId,
+  watchedTujuanIndikatorIds,
   watchedSasaranIds,
   watchedIndikatorIds,
   sumberDataList,
   isLoadingSumberData,
   tujuanList,
   isLoadingTujuan,
+  availableTujuanIndikators,
   sasaranList,
   isLoadingSasaran,
   availableIndikators,
   isLoadingIndikator,
   handleSumberDataChange,
   handleTujuanChange,
+  toggleTujuanIndikator,
+  toggleAllTujuanIndikators,
   toggleSasaran,
   toggleAllSasaran,
   toggleIndikator,
@@ -241,6 +250,113 @@ export function StrategisFields({
             </FormItem>
           )}
         />
+
+        {/* SUB-BAGIAN 2B: INDIKATOR TUJUAN */}
+        {watchedTujuanId && (
+          <FormField
+            control={form.control}
+            name='tujuan_indikator_ids'
+            render={() => (
+              <FormItem className='pl-7 pt-2'>
+                <div className='rounded-lg border bg-amber-500/[0.04] overflow-hidden'>
+                  <div className='flex items-center justify-between gap-2 flex-wrap px-3.5 py-2.5 border-b bg-amber-500/[0.08]'>
+                    <div className='flex items-center gap-2'>
+                      <span className='text-xs font-bold uppercase tracking-wide text-amber-900 dark:text-amber-300'>
+                        Indikator Tujuan
+                        {availableTujuanIndikators.length > 0 && (
+                          <span className='text-destructive ml-1'>*</span>
+                        )}
+                      </span>
+                    </div>
+                    {availableTujuanIndikators.length > 0 && canEdit && (
+                      <div className='flex items-center gap-2'>
+                        <Badge variant='outline' className='text-[10px] font-mono bg-background'>
+                          {watchedTujuanIndikatorIds.length} / {availableTujuanIndikators.length} dipilih
+                        </Badge>
+                        <Button
+                          type='button'
+                          variant='ghost'
+                          size='sm'
+                          onClick={toggleAllTujuanIndikators}
+                          className='h-6 text-[11px] px-2'
+                        >
+                          {watchedTujuanIndikatorIds.length === availableTujuanIndikators.length
+                            ? 'Batal Pilih Semua'
+                            : 'Pilih Semua IK Tujuan'}
+                        </Button>
+                      </div>
+                    )}
+                  </div>
+
+                  {availableTujuanIndikators.length === 0 ? (
+                    <div className='px-3.5 py-3 text-xs text-muted-foreground flex items-center gap-2'>
+                      <Info className='h-4 w-4 shrink-0 text-muted-foreground' />
+                      <span>
+                        Tujuan Strategis ini belum memiliki Indikator Tujuan di menu Perencanaan Kinerja (opsional).
+                      </span>
+                    </div>
+                  ) : (
+                    <div className='overflow-x-auto'>
+                      <table className='w-full text-xs'>
+                        <thead>
+                          <tr className='border-b bg-muted/30 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground'>
+                            <th className='px-3 py-2 w-10 text-center'>Pilih</th>
+                            <th className='px-2 py-2 w-10 text-center'>NO</th>
+                            <th className='px-3 py-2 text-left'>IK</th>
+                            <th className='px-3 py-2 text-left w-28'>Target</th>
+                            <th className='px-3 py-2 text-left w-28'>Satuan</th>
+                          </tr>
+                        </thead>
+                        <tbody className='divide-y'>
+                          {availableTujuanIndikators.map((ti, idx) => {
+                            const isChecked = watchedTujuanIndikatorIds.includes(ti.id)
+                            return (
+                              <tr
+                                key={ti.id}
+                                onClick={() => canEdit && toggleTujuanIndikator(ti.id, !isChecked)}
+                                className={cn(
+                                  'transition-colors',
+                                  canEdit ? 'cursor-pointer' : 'opacity-60 pointer-events-none',
+                                  isChecked ? 'bg-primary/[0.04]' : 'bg-card hover:bg-muted/30'
+                                )}
+                              >
+                                <td
+                                  className='px-3 py-2 text-center'
+                                  onClick={(e) => e.stopPropagation()}
+                                >
+                                  <Checkbox
+                                    checked={isChecked}
+                                    disabled={!canEdit}
+                                    onCheckedChange={(checked) =>
+                                      toggleTujuanIndikator(ti.id, Boolean(checked))
+                                    }
+                                  />
+                                </td>
+                                <td className='px-2 py-2 text-center font-medium text-muted-foreground'>
+                                  {idx + 1}
+                                </td>
+                                <td className='px-3 py-2 font-medium text-foreground'>
+                                  {ti.indikator}
+                                </td>
+                                <td className='px-3 py-2 text-muted-foreground'>
+                                  {ti.target || '-'}
+                                </td>
+                                <td className='px-3 py-2 text-muted-foreground'>
+                                  {ti.satuan || '-'}
+                                </td>
+                              </tr>
+                            )
+                          })}
+                        </tbody>
+                      </table>
+                    </div>
+                  )}
+                </div>
+                <FormMessage className='mt-1.5' />
+              </FormItem>
+            )}
+          />
+        )}
       </div>
 
       {/* STEP FIELD 3: SASARAN STRATEGIS (DYNAMIC MULTI-SELECT) */}
@@ -485,9 +601,12 @@ export function StrategisFields({
                                         <span className='font-medium text-foreground'>
                                           {ind.indikator}
                                         </span>
-                                        {ind.satuan && (
-                                          <span className='text-muted-foreground ml-1'>
-                                            ({ind.satuan})
+                                        {(ind.target || ind.satuan) && (
+                                          <span className='inline-flex items-center rounded bg-muted px-1.5 py-0.5 text-[10px] font-mono text-muted-foreground ml-1.5'>
+                                            Target:{' '}
+                                            {[ind.target, ind.satuan]
+                                              .filter(Boolean)
+                                              .join(' / ')}
                                           </span>
                                         )}
                                       </div>

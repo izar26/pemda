@@ -37,6 +37,14 @@ export interface KonteksPenilaianItem {
     tujuan: string
     urutan: number
   } | null
+  tujuan_indikators?: Array<{
+    id: string
+    tujuan_penilaian_id: string
+    indikator: string
+    target: string | null
+    satuan: string | null
+    urutan: number
+  }>
   sasarans?: Array<{
     id: string
     kode_sasaran: string | null
@@ -46,8 +54,11 @@ export interface KonteksPenilaianItem {
   indikators?: Array<{
     id: string
     sasaran_penilaian_id: string
+    sasaran?: string | null
     kode_indikator: string | null
     indikator: string
+    target?: string | null
+    satuan?: string | null
     jenis: 'IKU' | 'Biasa'
     urutan: number
   }>
@@ -84,6 +95,7 @@ export interface KonteksPenilaianFormData {
   opd_id: string
   sumber_data_id?: string
   tujuan_penilaian_id: string
+  tujuan_indikator_ids?: string[]
   sasaran_ids: string[]
   indikator_ids: string[]
   informasi_lain?: string

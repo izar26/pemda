@@ -10,6 +10,7 @@ use App\Models\Opd;
 use App\Models\Perencanaan\IndikatorPenilaian;
 use App\Models\Perencanaan\PeriodePenilaian;
 use App\Models\Perencanaan\SasaranPenilaian;
+use App\Models\Perencanaan\TujuanIndikator;
 use App\Models\Perencanaan\TujuanPenilaian;
 use App\Models\User;
 use App\Traits\Auditable;
@@ -93,6 +94,21 @@ class KonteksPenilaian extends Model
             'konteks_penilaian_indikators',
             'konteks_penilaian_id',
             'indikator_penilaian_id'
+        )->withPivot(['urutan'])->withTimestamps()->orderBy('pivot_urutan', 'asc');
+    }
+
+    public function konteksTujuanIndikators(): HasMany
+    {
+        return $this->hasMany(KonteksPenilaianTujuanIndikator::class, 'konteks_penilaian_id')->orderBy('urutan', 'asc');
+    }
+
+    public function tujuanIndikators(): BelongsToMany
+    {
+        return $this->belongsToMany(
+            TujuanIndikator::class,
+            'konteks_penilaian_tujuan_indikators',
+            'konteks_penilaian_id',
+            'tujuan_indikator_id'
         )->withPivot(['urutan'])->withTimestamps()->orderBy('pivot_urutan', 'asc');
     }
 

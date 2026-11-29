@@ -9,7 +9,9 @@ use App\Models\Opd;
 use App\Models\Perencanaan\IndikatorPenilaian;
 use App\Models\Perencanaan\PeriodePenilaian;
 use App\Models\Perencanaan\SasaranPenilaian;
+use App\Models\Perencanaan\TujuanIndikator;
 use App\Models\Perencanaan\TujuanPenilaian;
+use App\Models\Risiko\KonteksPenilaian;
 use App\Models\User;
 use Database\Seeders\RbacSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -629,5 +631,138 @@ class TujuanPenilaianTest extends TestCase
         // PUPR staff requests export
         $exportRes = $this->actingAs($this->opdUser)->get("/api/perencanaan/tujuan/export?opd_id={$otherOpd->id}");
         $exportRes->assertStatus(200);
+    }
+
+    public function test_bapperida_can_crud_reorder_copy_and_guard_tujuan_indikators(): void
+    {
+        $bapperida = User::factory()->create([
+            'email' => 'bapperida_ti@pemda.go.id',
+            'status' => 'active',
+        ]);
+        $bapperida->assignRole('Bapperida');
+
+        $tujuan = TujuanPenilaian::create([
+            'periode_penilaian_id' => $this->activePeriode->id,
+            'opd_id' => $this->puprOpd->id,
+            'kode_tujuan' => 'TUJ-01',
+            'tujuan' => 'Meningkatkan kemantapan infrastruktur daerah',
+            'urutan' => 1,
+            'created_by' => $bapperida->id,
+        ]);
+
+        // Create two Indikator Tujuan items
+        $createRes1 = $this->actingAs($bapperida)->postJson("/api/perencanaan/tujuan/{$tujuan->id}/indikators", [
+            'indikator' => 'Indeks Infrastruktur Daerah',
+            'target' => '85',
+            'satuan' => 'Indeks',
+        ]);
+        $createRes1->assertStatus(201)
+            ->assertJsonPath('data.target', '85')
+            ->assertJsonPath('data.satuan', 'Indeks');
+        $ti1Id = (string) $createRes1->json('data.id');
+
+        $createRes2 = $this->actingAs($bapperida)->postJson("/api/perencanaan/tujuan/{$tujuan->id}/indikators", [
+            'indikator' => 'Persentase konektivitas antar kecamatan',
+            'target' => '90',
+            'satuan' => '%',
+        ]);
+        $createRes2->assertStatus(201);
+        $ti2Id = (string) $createRes2->json('data.id');
+
+        // Verify parent Tujuan endpoint includes indikator_tujuans
+        $listRes = $this->actingAs($bapperida)->getJson('/api/perencanaan/tujuan?all=true');
+        $listRes->assertStatus(200)
+            ->assertJsonPath('data.0.indikator_tujuan_count', 2)
+            ->assertJsonPath('data.0.indikator_tujuans.0.indikator', 'Indeks Infrastruktur Daerah');
+
+        // Update first item
+        $updateRes = $this->actingAs($bapperida)->putJson("/api/perencanaan/tujuan/{$tujuan->id}/indikators/{$ti1Id}", [
+            'indikator' => 'Indeks Kemantapan Infrastruktur Daerah',
+            'target' => '88',
+            'satuan' => 'Poin',
+        ]);
+        $updateRes->assertStatus(200)
+            ->assertJsonPath('data.target', '88')
+            ->assertJsonPath('data.satuan', 'Poin');
+
+        // Reorder items (swap ti2 first, ti1 second)
+        $reorderRes = $this->actingAs($bapperida)->postJson("/api/perencanaan/tujuan/{$tujuan->id}/indikators/reorder", [
+            'ids' => [$ti2Id, $ti1Id],
+        ]);
+        $reorderRes->assertStatus(200);
+        $this->assertEquals(1, TujuanIndikator::find($ti2Id)?->urutan);
+        $this->assertEquals(2, TujuanIndikator::find($ti1Id)?->urutan);
+
+        // Cross-OPD guard: other OPD staff gets 403
+        $otherOpd = Opd::create([
+            'nama' => 'Dinas Kesehatan',
+            'kode' => 'Dinkes',
+            'kategori' => 'Dinas',
+            'urutan' => 4,
+            'is_active' => true,
+        ]);
+        $otherOpdUser = User::factory()->create([
+            'email' => 'dinkes_ti@pemda.go.id',
+            'opd_id' => $otherOpd->id,
+            'status' => 'active',
+        ]);
+        $otherOpdUser->assignRole('OPD');
+
+        $this->actingAs($otherOpdUser)
+            ->postJson("/api/perencanaan/tujuan/{$tujuan->id}/indikators", [
+                'indikator' => 'Indikator Ilegal',
+            ])
+            ->assertStatus(403);
+
+        // Copy from previous period preserves indikatorTujuans
+        $this->activePeriode->update(['status' => 'selesai']);
+        $nextPeriode = PeriodePenilaian::create([
+            'nama_periode' => 'RPJMD 2031 - 2035',
+            'tahun_mulai' => 2031,
+            'tahun_akhir' => 2035,
+            'tahun_penilaian' => 2031,
+            'tanggal_mulai' => '2031-01-02',
+            'tanggal_akhir' => '2031-12-30',
+            'status' => 'aktif',
+        ]);
+
+        $copyRes = $this->actingAs($bapperida)->postJson('/api/perencanaan/tujuan/copy', [
+            'source_periode_id' => $this->activePeriode->id,
+            'opd_id' => $this->puprOpd->id,
+        ]);
+        $copyRes->assertStatus(200)->assertJsonPath('copied_count', 1);
+
+        $copiedTujuan = TujuanPenilaian::where('periode_penilaian_id', $nextPeriode->id)
+            ->where('opd_id', $this->puprOpd->id)
+            ->firstOrFail();
+        $this->assertEquals(2, $copiedTujuan->indikatorTujuans()->count());
+        $this->assertEquals('88', $copiedTujuan->indikatorTujuans()->where('indikator', 'Indeks Kemantapan Infrastruktur Daerah')->first()?->target);
+
+        // Restore active period and test bottom-up delete guard against Form 2B usage
+        $nextPeriode->update(['status' => 'selesai']);
+        $this->activePeriode->update(['status' => 'aktif']);
+
+        $konteks = KonteksPenilaian::create([
+            'periode_penilaian_id' => $this->activePeriode->id,
+            'opd_id' => $this->puprOpd->id,
+            'tujuan_penilaian_id' => $tujuan->id,
+            'nama_pemda' => 'Pemerintah Kabupaten Cianjur',
+            'status' => 'final',
+            'created_by' => $bapperida->id,
+        ]);
+        $konteks->tujuanIndikators()->sync([$ti1Id => ['urutan' => 1]]);
+
+        $this->actingAs($bapperida)
+            ->deleteJson("/api/perencanaan/tujuan/{$tujuan->id}/indikators/{$ti1Id}")
+            ->assertStatus(422);
+
+        // Detach ti1 and delete both
+        $konteks->tujuanIndikators()->detach($ti1Id);
+        $this->actingAs($bapperida)
+            ->deleteJson("/api/perencanaan/tujuan/{$tujuan->id}/indikators/{$ti1Id}")
+            ->assertStatus(200);
+        $this->actingAs($bapperida)
+            ->deleteJson("/api/perencanaan/tujuan/{$tujuan->id}/indikators/{$ti2Id}")
+            ->assertStatus(200);
     }
 }

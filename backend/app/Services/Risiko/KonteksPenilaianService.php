@@ -72,7 +72,7 @@ class KonteksPenilaianService
         $filters['periode_penilaian_id'] = $periodeId;
 
         $query = KonteksPenilaian::query()
-            ->with(['opd', 'periode', 'sumberData', 'tujuan', 'sasarans', 'indikators', 'creator'])
+            ->with(['opd', 'periode', 'sumberData', 'tujuan', 'tujuanIndikators', 'sasarans', 'indikators.sasaran', 'creator'])
             ->filter($filters);
 
         if (isset($filters['opd_ids']) && is_array($filters['opd_ids'])) {
@@ -94,7 +94,7 @@ class KonteksPenilaianService
             return null;
         }
 
-        return KonteksPenilaian::with(['opd', 'periode', 'sumberData', 'tujuan', 'sasarans', 'indikators', 'creator'])
+        return KonteksPenilaian::with(['opd', 'periode', 'sumberData', 'tujuan', 'tujuanIndikators', 'sasarans', 'indikators.sasaran', 'creator'])
             ->where('periode_penilaian_id', $resolvedPeriodeId)
             ->where('opd_id', $opdId)
             ->first();
@@ -105,7 +105,7 @@ class KonteksPenilaianService
      */
     public function getKonteksById(string $id): KonteksPenilaian
     {
-        return KonteksPenilaian::with(['opd', 'periode', 'sumberData', 'tujuan', 'sasarans', 'indikators', 'creator', 'updater'])
+        return KonteksPenilaian::with(['opd', 'periode', 'sumberData', 'tujuan', 'tujuanIndikators', 'sasarans', 'indikators.sasaran', 'creator', 'updater'])
             ->findOrFail($id);
     }
 
@@ -203,6 +203,16 @@ class KonteksPenilaianService
                 $konteks = KonteksPenilaian::create(array_merge($attributes, $values));
             }
 
+            // Sync Tujuan Indikators
+            if (array_key_exists('tujuan_indikator_ids', $data)) {
+                $tiSync = [];
+                $urutan = 1;
+                foreach ($data['tujuan_indikator_ids'] ?? [] as $tiId) {
+                    $tiSync[$tiId] = ['urutan' => $urutan++];
+                }
+                $konteks->tujuanIndikators()->sync($tiSync);
+            }
+
             // Sync Sasarans
             if (! empty($data['sasaran_ids'])) {
                 $sasaranSync = [];
@@ -260,7 +270,7 @@ class KonteksPenilaianService
                 ]));
             }
 
-            return $konteks->load(['opd', 'periode', 'sumberData', 'tujuan', 'sasarans', 'indikators', 'creator']);
+            return $konteks->load(['opd', 'periode', 'sumberData', 'tujuan', 'tujuanIndikators', 'sasarans', 'indikators.sasaran', 'creator']);
         });
     }
 
@@ -296,7 +306,7 @@ class KonteksPenilaianService
      */
     public function exportExcel(KonteksPenilaian $konteks): StreamedResponse
     {
-        $konteks->loadMissing(['opd', 'periode', 'sumberData', 'tujuan', 'sasarans', 'indikators']);
+        $konteks->loadMissing(['opd', 'periode', 'sumberData', 'tujuan', 'tujuanIndikators', 'sasarans', 'indikators.sasaran']);
 
         $opdNama = $konteks->opd?->nama ?? 'OPD';
         $tahun = $konteks->periode?->tahun_penilaian ?? date('Y');
@@ -324,70 +334,71 @@ class KonteksPenilaianService
 
             // Header attributes
             $writer->addRow(Row::fromValues(['Nama Pemda', ':', $konteks->nama_pemda]));
-            $writer->addRow(Row::fromValues(['Tahun Penilaian', ':', $konteks->periode?->tahun_penilaian ?? '-']));
-            $writer->addRow(Row::fromValues(['Periode yang Dinilai', ':', $konteks->periode?->rentang_tahun ?? '-']));
-            $writer->addRow(Row::fromValues(['OPD yang Dinilai', ':', $konteks->opd?->nama ?? '-']));
-            $writer->addRow(Row::fromValues(['Sumber Data', ':', $konteks->sumberData?->nama ?? 'Renstra SKPD']));
+            $writer->addRow(Row::fromValues(['Tahun Penilaian*', ':', $konteks->periode?->tahun_penilaian ?? '-']));
+            $writer->addRow(Row::fromValues(['Periode yang Dinilai*', ':', $konteks->periode?->rentang_tahun ?? '-']));
+            $writer->addRow(Row::fromValues(['OPD yang Dinilai*', ':', $konteks->opd?->nama ?? '-']));
             $writer->addRow(Row::fromValues(['']));
 
-            // Tujuan Strategis
-            $writer->addRow(Row::fromValues(['Tujuan Strategis', ':', $konteks->tujuan?->tujuan ?? '-'], $boldStyle));
-            $writer->addRow(Row::fromValues(['']));
+            // Sumber Data & Tujuan Strategis
+            $writer->addRow(Row::fromValues(['Sumber Data', $konteks->sumberData?->nama ?? 'Renstra SKPD'], $boldStyle));
+            $writer->addRow(Row::fromValues(['Tujuan Strategis', $konteks->tujuan?->tujuan ?? '-'], $boldStyle));
 
-            // Sasaran Strategis Section
-            $writer->addRow(Row::fromValues(['Sasaran Strategis yang Dinilai:'], $headerSectionStyle));
-            $no = 1;
-            foreach ($konteks->sasarans as $sasaran) {
-                $writer->addRow(Row::fromValues(["{$no}. {$sasaran->sasaran}"]));
-                $no++;
-            }
-            $writer->addRow(Row::fromValues(['']));
-
-            // IKU Renstra Section (Basis Risiko Strategis)
-            $writer->addRow(Row::fromValues(['Indikator Kinerja Utama (IKU) Renstra OPD (Basis Risiko Strategis):'], $headerSectionStyle));
-
-            $ikuIndikators = $konteks->indikators->filter(function ($ind) {
-                return ! empty($ind->jenis) && strtoupper((string) $ind->jenis) === 'IKU';
-            });
-            $nonIkuIndikators = $konteks->indikators->filter(function ($ind) {
-                return empty($ind->jenis) || strtoupper((string) $ind->jenis) !== 'IKU';
-            });
-
-            // Target IKU items
-            $targetIku = $ikuIndikators->isNotEmpty() ? $ikuIndikators : $konteks->indikators;
-
-            $no = 1;
-            foreach ($targetIku as $ind) {
-                $writer->addRow(Row::fromValues(["{$no}. [IKU] {$ind->indikator}"]));
-                $no++;
-            }
-
-            if ($ikuIndikators->isNotEmpty() && $nonIkuIndikators->isNotEmpty()) {
-                $writer->addRow(Row::fromValues(['']));
-                $writer->addRow(Row::fromValues(['Indikator Kinerja Penunjang (Non-IKU):'], $boldStyle));
-                $subNo = 1;
-                foreach ($nonIkuIndikators as $ind) {
-                    $jenis = $ind->jenis ? "[{$ind->jenis}] " : '';
-                    $writer->addRow(Row::fromValues(["{$subNo}. {$jenis}{$ind->indikator}"]));
-                    $subNo++;
+            // Indikator Tujuan Section
+            $writer->addRow(Row::fromValues(['Indikator Tujuan', 'NO', 'IK', 'Target', 'Satuan'], $headerSectionStyle));
+            if ($konteks->tujuanIndikators->isEmpty()) {
+                $writer->addRow(Row::fromValues(['', '-', '-', '-', '-']));
+            } else {
+                $no = 1;
+                foreach ($konteks->tujuanIndikators as $ti) {
+                    $writer->addRow(Row::fromValues([
+                        '',
+                        $no++,
+                        $ti->indikator,
+                        $ti->target ?? '-',
+                        $ti->satuan ?? '-',
+                    ]));
                 }
             }
-            $writer->addRow(Row::fromValues(['']));
+
+            // IKU Renstra OPD Section
+            $writer->addRow(Row::fromValues(['IKU Renstra OPD yang akan dilakukan penilaian', 'NO', 'Sasaran', 'IK', 'Target / Satuan'], $headerSectionStyle));
+            $sasaranMap = $konteks->sasarans->pluck('sasaran', 'id');
+
+            if ($konteks->indikators->isEmpty()) {
+                $writer->addRow(Row::fromValues(['', '-', '-', '-', '-']));
+            } else {
+                $no = 1;
+                foreach ($konteks->indikators as $ind) {
+                    $sasaranText = $ind->sasaran?->sasaran ?? ($sasaranMap[$ind->sasaran_penilaian_id] ?? '-');
+                    $targetSatuan = trim(implode(' / ', array_filter([
+                        $ind->target ? trim((string) $ind->target) : null,
+                        $ind->satuan ? trim((string) $ind->satuan) : null,
+                    ])));
+
+                    $writer->addRow(Row::fromValues([
+                        '',
+                        $no++,
+                        $sasaranText,
+                        $ind->indikator,
+                        $targetSatuan !== '' ? $targetSatuan : '-',
+                    ]));
+                }
+            }
 
             // Informasi Lain
-            $writer->addRow(Row::fromValues(['Informasi Lain / Isu Strategis:', ':', $konteks->informasi_lain ?? '-']));
+            $writer->addRow(Row::fromValues(['Informasi lain', $konteks->informasi_lain ?? '-']));
             $writer->addRow(Row::fromValues(['']));
             $writer->addRow(Row::fromValues(['']));
 
             // Tanda Tangan
             $tgl = $konteks->tanggal_penetapan ? $konteks->tanggal_penetapan->locale('id')->isoFormat('D MMMM Y') : date('d F Y');
-            $writer->addRow(Row::fromValues(['', '', "Cianjur, {$tgl}"]));
-            $writer->addRow(Row::fromValues(['', '', $konteks->jabatan_kepala ?? "Kepala {$konteks->opd?->nama}"]));
-            $writer->addRow(Row::fromValues(['', '', 'Kabupaten Cianjur']));
+            $writer->addRow(Row::fromValues(['', '', '', "Cianjur, {$tgl}"]));
+            $writer->addRow(Row::fromValues(['', '', '', $konteks->jabatan_kepala ?? "Kepala {$konteks->opd?->nama}"]));
+            $writer->addRow(Row::fromValues(['', '', '', 'Kabupaten Cianjur']));
             $writer->addRow(Row::fromValues(['']));
             $writer->addRow(Row::fromValues(['']));
-            $writer->addRow(Row::fromValues(['', '', $konteks->nama_kepala ?? '(................................................)'], $boldStyle));
-            $writer->addRow(Row::fromValues(['', '', $konteks->nip_kepala ? "NIP. {$konteks->nip_kepala}" : 'NIP. -']));
+            $writer->addRow(Row::fromValues(['', '', '', $konteks->nama_kepala ?? '(................................................)'], $boldStyle));
+            $writer->addRow(Row::fromValues(['', '', '', $konteks->nip_kepala ? "NIP. {$konteks->nip_kepala}" : 'NIP. -']));
 
             $writer->close();
         }, $fileName, [
