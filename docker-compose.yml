@@ -3,7 +3,10 @@ services:
     image: postgres:16-alpine
     container_name: pemda_postgres
     restart: always
+    env_file:
+      - .env.docker
     environment:
+      TZ: Asia/Jakarta
       POSTGRES_DB: ${DB_DATABASE:-pemda}
       POSTGRES_USER: ${DB_USERNAME:-pemda_user}
       POSTGRES_PASSWORD: ${DB_PASSWORD:-SecurePemdaPassword2026!}
@@ -14,6 +17,11 @@ services:
       interval: 5s
       timeout: 5s
       retries: 5
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
     networks:
       - pemda_net
 
@@ -24,6 +32,8 @@ services:
     container_name: pemda_backend
     restart: always
     working_dir: /var/www/html
+    environment:
+      TZ: Asia/Jakarta
     volumes:
       - ./backend:/var/www/html
       - storage_public:/var/www/html/storage/app/public
@@ -33,6 +43,11 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
     networks:
       - pemda_net
 
@@ -42,7 +57,10 @@ services:
       dockerfile: docker/backend/Dockerfile
     container_name: pemda_queue
     restart: always
+    user: www-data
     working_dir: /var/www/html
+    environment:
+      TZ: Asia/Jakarta
     volumes:
       - ./backend:/var/www/html
       - storage_public:/var/www/html/storage/app/public
@@ -55,6 +73,11 @@ services:
         condition: service_started
       postgres:
         condition: service_healthy
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
     networks:
       - pemda_net
 
@@ -64,7 +87,10 @@ services:
       dockerfile: docker/backend/Dockerfile
     container_name: pemda_cron
     restart: always
+    user: www-data
     working_dir: /var/www/html
+    environment:
+      TZ: Asia/Jakarta
     volumes:
       - ./backend:/var/www/html
       - storage_public:/var/www/html/storage/app/public
@@ -77,6 +103,11 @@ services:
         condition: service_started
       postgres:
         condition: service_healthy
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
     networks:
       - pemda_net
 
@@ -89,12 +120,19 @@ services:
         VITE_TURNSTILE_SITE_KEY: "${VITE_TURNSTILE_SITE_KEY:-}"
     container_name: pemda_webserver
     restart: always
+    environment:
+      TZ: Asia/Jakarta
     ports:
       - "80:80"
     volumes:
       - storage_public:/var/www/html/storage/app/public:ro
     depends_on:
       - backend
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
     networks:
       - pemda_net
 
