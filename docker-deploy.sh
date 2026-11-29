@@ -58,7 +58,13 @@ fi
 
 sudo docker compose exec -T backend php artisan storage:link || true
 sudo docker compose exec -T backend php artisan migrate --force
-sudo docker compose exec -T backend php artisan db:seed --force
+
+# Run seeders only if explicitly requested (e.g., ./docker-deploy.sh --seed)
+if [ "${1:-}" = "--seed" ]; then
+    echo "Running database seeders as requested..."
+    sudo docker compose exec -T backend php artisan db:seed --force
+fi
+
 sudo docker compose exec -T backend php artisan optimize
 
 # Fix directory ownership
