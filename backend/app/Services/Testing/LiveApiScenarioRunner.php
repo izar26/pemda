@@ -729,11 +729,15 @@ class LiveApiScenarioRunner
         $opdBId = (string) $this->sandbox['opd_b']->id;
         $tahun = (int) $this->sandbox['periode']->tahun_penilaian;
 
-        // 1. Operator A GET Triwulan 1 -> only Form 2B IKU rows + both 3B & 3C risk options with prefill defaults
+        // 1. Operator A GET Triwulan 1 -> auto-linked Form 3B + Form 10 quarter incident + prefill defaults
         $init = $this->call('operator_a', 'GET', "/api/risiko/laporan-iku?tahun={$tahun}&triwulan=1");
         $this->assertTrue($init->json('data.permissions.can_edit') === true, 'S6: Operator A has edit access');
         $this->assertTrue(count($init->json('data.items', [])) === 1, 'S6: Only IKU (not Biasa) appears in Laporan IKU');
         $this->assertTrue(count($init->json('data.risk_options', [])) === 2, 'S6: Both 3B and 3C risks appear in risk_options dropdown');
+        $this->assertTrue($init->json('data.items.0.is_auto_linked_risk') === true, 'S6: Form 3B risk auto-linked to matching IKU');
+        $this->assertTrue($init->json('data.items.0.keterjadian_risiko') === 'ya', 'S6: Form 10 Q1 event auto-populates keterjadian = ya');
+        $this->assertTrue($init->json('data.items.0.source_locks.keterjadian') === true, 'S6: Form 10 Q1 event locks keterjadian source');
+        $this->assertTrue($init->json('data.items.0.source_locks.dampak_iku') === true, 'S6: Sourced dampak field is marked read-only locked');
 
         $risk3bOpt = collect($init->json('data.risk_options', []))->firstWhere('source_type', '3b');
         $this->assertTrue(! empty($risk3bOpt['default_dampak']), 'S6: Risk dropdown exposes prefill default_dampak');
@@ -754,12 +758,11 @@ class LiveApiScenarioRunner
             ],
         ], [422]);
 
-        // 3. Operator A saves Triwulan 1 monitoring record
+        // 3. Operator A saves only Triwulan 1 core inputs (realisasi & hambatan) -> backend syncs Pengelolaan Risiko fields
         $saveRes = $this->call('operator_a', 'PUT', '/api/risiko/laporan-iku', [
             'opd_id' => $opdAId,
             'tahun' => $tahun,
             'triwulan' => 1,
-            'penanggung_jawab' => 'Dr. QA Kepala OPD A',
             'items' => [
                 [
                     'indikator_penilaian_id' => $this->state['iku_a_id'],
@@ -767,23 +770,20 @@ class LiveApiScenarioRunner
                     'hambatan' => 'Jadwal koordinasi padat',
                     'risk_source_type' => '3b',
                     'risk_item_id' => $this->state['item_3b_id'],
-                    'keterjadian_risiko' => 'ya',
-                    'uraian_keterjadian' => 'Satu bidang terlambat unggah bukti',
-                    'dampak_iku' => $risk3bOpt['default_dampak'],
-                    'pengendalian_dilaksanakan' => $risk3bOpt['default_pengendalian'],
-                    'rencana_tindak_lanjut' => $risk3bOpt['default_rencana_tindak_lanjut'],
-                    'pic_batas_waktu' => $risk3bOpt['default_pic_batas_waktu'],
                 ],
             ],
         ]);
         $this->assertTrue((float) $saveRes->json('data.items.0.capaian_persen') === 110.0, 'S6: Capaian auto-computed (88/80 = 110%)');
         $this->assertTrue($saveRes->json('data.items.0.status_capaian') === 'Tercapai', 'S6: Status auto-computed Tercapai');
+        $this->assertTrue($saveRes->json('data.items.0.dampak_iku') === $risk3bOpt['default_dampak'], 'S6: Synced dampak_iku matches Pengelolaan Risiko');
+        $this->assertTrue($saveRes->json('data.items.0.keterjadian_risiko') === 'ya', 'S6: Synced keterjadian from Form 10 preserved on save');
         $this->assertTrue((int) $saveRes->json('data.summary.iku_tercapai') === 1, 'S6: KPI summary updated');
         $this->assertTrue((int) $saveRes->json('data.summary.risiko_terjadi') === 1, 'S6: Risk occurrence KPI updated');
 
-        // 4. Triwulan 2 isolation check
+        // 4. Triwulan 2 isolation check (no Form 10 event in TW2)
         $tw2 = $this->call('operator_a', 'GET', "/api/risiko/laporan-iku?tahun={$tahun}&triwulan=2");
         $this->assertTrue($tw2->json('data.items.0.realisasi') === null, 'S6: Triwulan 2 remains separate');
+        $this->assertTrue($tw2->json('data.items.0.source_locks.keterjadian') === false, 'S6: Triwulan 2 has no Form 10 quarter event');
 
         // 5. Excel export streaming validation
         $this->verifyXlsxExport(

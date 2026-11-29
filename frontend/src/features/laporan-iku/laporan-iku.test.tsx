@@ -129,9 +129,9 @@ const sampleResponse = (canEdit: boolean): LaporanIkuData => ({
       pernyataan_risiko: 'Kekosongan alat medis puskesmas',
       label: '[RO-01] Kekosongan alat medis puskesmas',
       default_dampak: 'Pelayanan terhambat',
-      default_pengendalian: 'Monitoring stok alat mingguan',
-      default_rencana_tindak_lanjut: 'Pengadaan darurat sarpras',
-      default_pic_batas_waktu: 'Kasubag Farmasi (TW I)',
+      default_pengendalian: null,
+      default_rencana_tindak_lanjut: null,
+      default_pic_batas_waktu: 'Kasubag Farmasi',
     },
   ],
 })
@@ -187,22 +187,31 @@ describe('LaporanIkuFeature', () => {
 
     await renderFeature()
 
+    const compactView = page.getByTestId('laporan-iku-compact-view')
+    await expect.element(compactView).toBeVisible()
     await expect
-      .element(page.getByText('Cakupan puskesmas terakreditasi paripurna'))
+      .element(compactView.getByText('Cakupan puskesmas terakreditasi paripurna'))
       .toBeVisible()
 
-    // Enter realization >= target -> auto computes 110% & Tercapai
-    const realisasiInput = page.getByLabelText(
+    // Enter realization >= target -> auto computes 110% & Tercapai + Sticky Save Bar appears
+    const realisasiInput = compactView.getByLabelText(
       'Realisasi Cakupan puskesmas terakreditasi paripurna'
     )
     await userEvent.fill(realisasiInput, '88')
 
-    await expect.element(page.getByText('110%')).toBeVisible()
-    await expect.element(page.getByText('Tercapai', { exact: true })).toBeVisible()
+    await expect.element(compactView.getByText('110%')).toBeVisible()
+    await expect
+      .element(compactView.getByText('Tercapai', { exact: true }))
+      .toBeVisible()
+    await expect
+      .element(page.getByRole('button', { name: 'Simpan Perubahan' }))
+      .toBeVisible()
 
-    // Open risk dropdown and choose 3b risk -> prefill Dampak & RTL
+    // Select 3b risk inline -> open Detail Sheet -> verify read-only Form 3B/3C fields
     await userEvent.click(
-      page.getByRole('combobox').filter({ hasText: 'Pilih risiko teridentifikasi...' })
+      compactView
+        .getByRole('combobox')
+        .filter({ hasText: 'Pilih risiko teridentifikasi...' })
     )
     await expect
       .element(page.getByText('[RO-01] Kekosongan alat medis puskesmas'))
@@ -211,11 +220,43 @@ describe('LaporanIkuFeature', () => {
       page.getByText('[RS-01] Keterlambatan pemenuhan standar akreditasi')
     )
 
-    await expect
-      .element(page.getByPlaceholder('Dampak terhadap IKU...'))
-      .toHaveValue('Target akreditasi puskesmas tertunda')
+    await userEvent.click(
+      compactView.getByRole('button', {
+        name: 'Detail Cakupan puskesmas terakreditasi paripurna',
+      })
+    )
 
-    await userEvent.click(page.getByRole('button', { name: 'Simpan Laporan' }))
+    const detailSheet = page.getByRole('dialog')
+    await expect.element(detailSheet).toBeVisible()
+    await expect
+      .element(detailSheet.getByText('Target akreditasi puskesmas tertunda'))
+      .toBeVisible()
+    await expect.element(detailSheet.getByText('Dari Form 3B/3C')).toBeVisible()
+    expect(detailSheet.getByPlaceholder('Dampak terhadap IKU...').query()).toBeNull()
+
+    // Close Sheet, toggle Tabel 16 Kolom, switch to 3c risk & fill fallback RTL textarea
+    await userEvent.click(detailSheet.getByRole('button', { name: 'Tutup' }))
+    await userEvent.click(
+      page.getByRole('button', { name: 'Tabel 16 Kolom' })
+    )
+
+    const fullView = page.getByTestId('laporan-iku-full-view')
+    await expect.element(fullView).toBeVisible()
+    await userEvent.click(
+      fullView
+        .getByRole('combobox')
+        .filter({ hasText: '[RS-01] Keterlambatan pemenuhan standar akreditasi' })
+    )
+    await userEvent.click(
+      page.getByText('[RO-01] Kekosongan alat medis puskesmas')
+    )
+
+    const rtlInput = fullView.getByPlaceholder('Rencana tindak lanjut...')
+    await userEvent.fill(rtlInput, 'Tindak lanjut darurat pengadaan')
+
+    await userEvent.click(
+      page.getByRole('button', { name: 'Simpan Perubahan' })
+    )
 
     expect(mockSaveLaporanIku).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -227,12 +268,71 @@ describe('LaporanIkuFeature', () => {
             realisasi: '88',
             capaian_persen: 110,
             status_capaian: 'Tercapai',
-            risk_source_type: '3b',
-            risk_item_id: 'risk-1',
-            dampak_iku: 'Target akreditasi puskesmas tertunda',
+            risk_source_type: '3c',
+            risk_item_id: 'risk-2',
+            dampak_iku: 'Pelayanan terhambat',
+            rencana_tindak_lanjut: 'Tindak lanjut darurat pengadaan',
           }),
         ]),
       })
+    )
+  })
+
+  it('guards unsaved changes when switching quarter and filters rows via toolbar', async () => {
+    useAuthStore.setState((state) => ({
+      ...state,
+      auth: {
+        ...state.auth,
+        user: {
+          id: 'u-1',
+          name: 'Operator Dinkes',
+          email: 'op@dinkes.test',
+          role: 'Operator OPD',
+          roles: ['Operator OPD'],
+          permissions: ['laporan_iku.view', 'laporan_iku.edit', 'laporan_iku.export'],
+          opd_id: 'opd-1',
+          opd: { id: 'opd-1', nama: 'Dinas Kesehatan', kode: 'DINKES' },
+        },
+      },
+    }))
+
+    mockGetLaporanIku.mockResolvedValue(sampleResponse(true))
+
+    await renderFeature()
+
+    const compactView = page.getByTestId('laporan-iku-compact-view')
+    await expect
+      .element(compactView.getByText('Cakupan puskesmas terakreditasi paripurna'))
+      .toBeVisible()
+
+    // Search filter hides unmatched rows and offers Reset Filter
+    const searchInput = page.getByLabelText('Cari IKU')
+    await userEvent.fill(searchInput, 'TidakAdaYangCocok')
+    await expect
+      .element(page.getByText('Tidak Ada IKU yang Cocok dengan Filter / Pencarian'))
+      .toBeVisible()
+    await userEvent.click(page.getByRole('button', { name: 'Reset Filter' }))
+    await expect
+      .element(compactView.getByText('Cakupan puskesmas terakreditasi paripurna'))
+      .toBeVisible()
+
+    // Dirty form + switch Triwulan triggers confirmation dialog
+    await userEvent.fill(
+      compactView.getByLabelText(
+        'Realisasi Cakupan puskesmas terakreditasi paripurna'
+      ),
+      '90'
+    )
+    await userEvent.click(page.getByRole('combobox').filter({ hasText: 'Triwulan I' }))
+    await userEvent.click(page.getByRole('option', { name: 'Triwulan II', exact: true }))
+
+    await expect
+      .element(page.getByRole('alertdialog'))
+      .toBeVisible()
+    await userEvent.click(page.getByRole('button', { name: 'Abaikan & Pindah' }))
+
+    expect(mockGetLaporanIku).toHaveBeenCalledWith(
+      expect.objectContaining({ triwulan: 2 })
     )
   })
 
@@ -257,10 +357,13 @@ describe('LaporanIkuFeature', () => {
 
     await renderFeature()
 
+    const compactView = page.getByTestId('laporan-iku-compact-view')
     await expect.element(page.getByText('Mode Lihat (Read-Only)')).toBeVisible()
     await expect.element(page.getByText('OPD Binaan Anda (1)')).toBeVisible()
-    await expect.element(page.getByText('110%')).toBeVisible()
-    await expect.element(page.getByText('[RS-01] Keterlambatan survei')).toBeVisible()
+    await expect.element(compactView.getByText('110%')).toBeVisible()
+    await expect
+      .element(compactView.getByText('[RS-01] Keterlambatan survei'))
+      .toBeVisible()
     expect(
       page.getByRole('button', { name: 'Simpan Laporan' }).query()
     ).toBeNull()

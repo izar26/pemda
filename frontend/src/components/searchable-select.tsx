@@ -94,7 +94,7 @@ export function SearchableSelect({
           aria-expanded={open}
           disabled={disabled}
           className={cn(
-            'h-9 w-full justify-between px-3 text-xs font-normal border-input bg-transparent hover:bg-muted/30 focus-visible:ring-1 focus-visible:ring-ring shadow-2xs',
+            'h-9 w-full min-w-0 justify-between px-3 text-xs font-normal border-input bg-transparent hover:bg-muted/30 focus-visible:ring-1 focus-visible:ring-ring shadow-2xs',
             !selectedOption && 'text-muted-foreground',
             className
           )}

@@ -12,6 +12,16 @@ import type {
   LaporanIkuItemRow,
   LaporanIkuSummary,
 } from '@/types/laporan-iku'
+import type {
+  LaporanIkuFilterCounts,
+  LaporanIkuStatusFilter,
+  LaporanIkuViewMode,
+} from '../components/laporan-iku-toolbar'
+
+type PendingContextSwitch =
+  | { type: 'opd'; value: string }
+  | { type: 'triwulan'; value: number }
+  | null
 
 const LEADERSHIP_TITLES = [
   'Bupati',
@@ -200,12 +210,20 @@ export function useLaporanIku() {
   const [draftPenanggungJawab, setDraftPenanggungJawab] = useState('')
   const [draftRows, setDraftRows] = useState<LaporanIkuItemRow[]>([])
   const [isDirty, setIsDirty] = useState(false)
+  const [viewMode, setViewMode] = useState<LaporanIkuViewMode>('compact')
+  const [searchQuery, setSearchQuery] = useState('')
+  const [statusFilter, setStatusFilter] =
+    useState<LaporanIkuStatusFilter>('all')
+  const [activeDetailId, setActiveDetailId] = useState<string | null>(null)
+  const [pendingSwitch, setPendingSwitch] =
+    useState<PendingContextSwitch>(null)
 
   useEffect(() => {
     if (!serverData) {
       setDraftPenanggungJawab('')
       setDraftRows([])
       setIsDirty(false)
+      setActiveDetailId(null)
       return
     }
     setDraftPenanggungJawab(serverData.penanggung_jawab || '')
@@ -215,6 +233,177 @@ export function useLaporanIku() {
 
   const canEdit = Boolean(serverData?.permissions?.can_edit)
   const canExport = Boolean(serverData?.permissions?.can_export ?? true)
+
+  useEffect(() => {
+    if (!canEdit || !isDirty) return
+    const onBeforeUnload = (event: BeforeUnloadEvent) => {
+      event.preventDefault()
+      event.returnValue = ''
+    }
+    window.addEventListener('beforeunload', onBeforeUnload)
+    return () => window.removeEventListener('beforeunload', onBeforeUnload)
+  }, [canEdit, isDirty])
+
+  const filterCounts: LaporanIkuFilterCounts = useMemo(() => {
+    let filled = 0
+    let unfilled = 0
+    let unachieved = 0
+    let riskOccurred = 0
+
+    for (const row of draftRows) {
+      const hasRealisasi = Boolean(row.realisasi && row.realisasi.trim() !== '')
+      if (hasRealisasi) {
+        filled++
+      } else {
+        unfilled++
+      }
+      if (hasRealisasi && row.status_capaian === 'Belum Tercapai') {
+        unachieved++
+      }
+      if (row.keterjadian_risiko === 'ya') {
+        riskOccurred++
+      }
+    }
+
+    return {
+      all: draftRows.length,
+      unfilled,
+      unachieved,
+      risk_occurred: riskOccurred,
+      filled,
+    }
+  }, [draftRows])
+
+  const filteredRows = useMemo(() => {
+    const query = searchQuery.trim().toLowerCase()
+
+    return draftRows.filter((row) => {
+      if (statusFilter === 'unfilled') {
+        if (row.realisasi && row.realisasi.trim() !== '') return false
+      } else if (statusFilter === 'unachieved') {
+        if (
+          !(
+            row.realisasi &&
+            row.realisasi.trim() !== '' &&
+            row.status_capaian === 'Belum Tercapai'
+          )
+        ) {
+          return false
+        }
+      } else if (statusFilter === 'risk_occurred') {
+        if (row.keterjadian_risiko !== 'ya') return false
+      }
+
+      if (!query) return true
+      return [
+        row.indikator,
+        row.kode_indikator || '',
+        row.sasaran,
+        row.risiko_teridentifikasi || '',
+      ].some((field) => field.toLowerCase().includes(query))
+    })
+  }, [draftRows, searchQuery, statusFilter])
+
+  const detailScopeRows = useMemo(() => {
+    if (
+      activeDetailId &&
+      filteredRows.some((r) => r.indikator_penilaian_id === activeDetailId)
+    ) {
+      return filteredRows
+    }
+    return draftRows
+  }, [activeDetailId, filteredRows, draftRows])
+
+  const activeDetailIndex = useMemo(() => {
+    if (!activeDetailId) return -1
+    return detailScopeRows.findIndex(
+      (r) => r.indikator_penilaian_id === activeDetailId
+    )
+  }, [activeDetailId, detailScopeRows])
+
+  const activeDetailRow =
+    activeDetailIndex >= 0 ? detailScopeRows[activeDetailIndex] : null
+
+  function openDetail(indikatorId: string) {
+    setActiveDetailId(indikatorId)
+  }
+
+  function closeDetail() {
+    setActiveDetailId(null)
+  }
+
+  function goPrevDetail() {
+    if (activeDetailIndex > 0) {
+      setActiveDetailId(
+        detailScopeRows[activeDetailIndex - 1].indikator_penilaian_id
+      )
+    }
+  }
+
+  function goNextDetail() {
+    if (
+      activeDetailIndex >= 0 &&
+      activeDetailIndex < detailScopeRows.length - 1
+    ) {
+      setActiveDetailId(
+        detailScopeRows[activeDetailIndex + 1].indikator_penilaian_id
+      )
+    }
+  }
+
+  function resetFilters() {
+    setSearchQuery('')
+    setStatusFilter('all')
+  }
+
+  function handleResetChanges() {
+    if (!serverData) return
+    setDraftPenanggungJawab(serverData.penanggung_jawab || '')
+    setDraftRows(serverData.items || [])
+    setIsDirty(false)
+    toast.info('Perubahan dikembalikan ke data tersimpan terakhir.')
+  }
+
+  function applyContextSwitch(next: NonNullable<PendingContextSwitch>) {
+    setActiveDetailId(null)
+    if (next.type === 'opd') {
+      setSelectedOpdId(next.value)
+    } else {
+      setTriwulan(next.value)
+    }
+  }
+
+  function requestSelectOpdId(nextOpdId: string) {
+    if (nextOpdId === effectiveOpdId) return
+    if (canEdit && isDirty) {
+      setPendingSwitch({ type: 'opd', value: nextOpdId })
+      return
+    }
+    setActiveDetailId(null)
+    setSelectedOpdId(nextOpdId)
+  }
+
+  function requestSelectTriwulan(nextTriwulan: number) {
+    if (nextTriwulan === triwulan) return
+    if (canEdit && isDirty) {
+      setPendingSwitch({ type: 'triwulan', value: nextTriwulan })
+      return
+    }
+    setActiveDetailId(null)
+    setTriwulan(nextTriwulan)
+  }
+
+  function cancelPendingSwitch() {
+    setPendingSwitch(null)
+  }
+
+  function confirmSwitchDiscard() {
+    if (!pendingSwitch) return
+    const target = pendingSwitch
+    setPendingSwitch(null)
+    setIsDirty(false)
+    applyContextSwitch(target)
+  }
 
   const liveSummary: LaporanIkuSummary = useMemo(() => {
     const total = draftRows.length
@@ -235,11 +424,6 @@ export function useLaporanIku() {
       risiko_tidak_terjadi: tidakTerjadi,
     }
   }, [draftRows])
-
-  function handleChangePenanggungJawab(val: string) {
-    setDraftPenanggungJawab(val)
-    setIsDirty(true)
-  }
 
   function updateRowField<K extends keyof LaporanIkuItemRow>(
     indikatorId: string,
@@ -264,6 +448,10 @@ export function useLaporanIku() {
           updated.status_capaian = calc.status_capaian
         }
 
+        if (field === 'keterjadian_risiko') {
+          updated.keterjadian_source = null
+        }
+
         return updated
       })
     )
@@ -278,26 +466,88 @@ export function useLaporanIku() {
       prev.map((row) => {
         if (row.indikator_penilaian_id !== indikatorId) return row
 
+        const clearSynced = <T extends 'dampak_iku' | 'pengendalian_dilaksanakan' | 'rencana_tindak_lanjut' | 'pic_batas_waktu'>(
+          field: T
+        ) => (row.source_locks?.[field] ? null : row[field])
+
         if (!matched) {
           return {
             ...row,
             risk_source_type: null,
             risk_item_id: null,
+            is_auto_linked_risk: false,
             risiko_teridentifikasi: null,
+            keterjadian_risiko: row.source_locks?.keterjadian
+              ? null
+              : row.keterjadian_risiko,
+            keterjadian_source: row.source_locks?.keterjadian
+              ? null
+              : row.keterjadian_source,
+            uraian_keterjadian: row.source_locks?.keterjadian
+              ? null
+              : row.uraian_keterjadian,
+            dampak_iku: clearSynced('dampak_iku'),
+            pengendalian_dilaksanakan: clearSynced('pengendalian_dilaksanakan'),
+            rencana_tindak_lanjut: clearSynced('rencana_tindak_lanjut'),
+            pic_batas_waktu: clearSynced('pic_batas_waktu'),
+            source_locks: {
+              keterjadian: false,
+              dampak_iku: false,
+              pengendalian_dilaksanakan: false,
+              rencana_tindak_lanjut: false,
+              pic_batas_waktu: false,
+            },
           }
         }
+
+        const hasForm10Event = Boolean(matched.has_form10_quarter_event)
+        const nextKeterjadian = hasForm10Event
+          ? 'ya'
+          : matched.default_keterjadian === 'tidak' && !row.keterjadian_risiko
+            ? 'tidak'
+            : row.source_locks?.keterjadian
+              ? null
+              : row.keterjadian_risiko
+
+        const nextKeterjadianSource = hasForm10Event
+          ? ('form_10' as const)
+          : matched.default_keterjadian === 'tidak' && !row.keterjadian_risiko
+            ? ('form_10_nihil' as const)
+            : row.source_locks?.keterjadian
+              ? null
+              : row.keterjadian_source
+
+        const nextUraianKeterjadian = hasForm10Event
+          ? matched.default_uraian_keterjadian ?? null
+          : row.source_locks?.keterjadian
+            ? null
+            : row.uraian_keterjadian
 
         return {
           ...row,
           risk_source_type: matched.source_type,
           risk_item_id: matched.risk_item_id,
+          is_auto_linked_risk: false,
           risiko_teridentifikasi: matched.label,
-          dampak_iku: matched.default_dampak ?? row.dampak_iku,
+          keterjadian_risiko: nextKeterjadian,
+          keterjadian_source: nextKeterjadianSource,
+          uraian_keterjadian: nextUraianKeterjadian,
+          dampak_iku: matched.default_dampak ?? clearSynced('dampak_iku'),
           pengendalian_dilaksanakan:
-            matched.default_pengendalian ?? row.pengendalian_dilaksanakan,
+            matched.default_pengendalian ??
+            clearSynced('pengendalian_dilaksanakan'),
           rencana_tindak_lanjut:
-            matched.default_rencana_tindak_lanjut ?? row.rencana_tindak_lanjut,
-          pic_batas_waktu: matched.default_pic_batas_waktu ?? row.pic_batas_waktu,
+            matched.default_rencana_tindak_lanjut ??
+            clearSynced('rencana_tindak_lanjut'),
+          pic_batas_waktu:
+            matched.default_pic_batas_waktu ?? clearSynced('pic_batas_waktu'),
+          source_locks: {
+            keterjadian: hasForm10Event,
+            dampak_iku: Boolean(matched.default_dampak),
+            pengendalian_dilaksanakan: Boolean(matched.default_pengendalian),
+            rencana_tindak_lanjut: Boolean(matched.default_rencana_tindak_lanjut),
+            pic_batas_waktu: Boolean(matched.default_pic_batas_waktu),
+          },
         }
       })
     )
@@ -315,8 +565,8 @@ export function useLaporanIku() {
     )
   }
 
-  async function handleSave() {
-    if (!effectiveOpdId || !canEdit) return
+  async function handleSave(): Promise<boolean> {
+    if (!effectiveOpdId || !canEdit) return false
     setIsSaving(true)
     try {
       const response = await laporanIkuService.saveLaporan({
@@ -351,15 +601,26 @@ export function useLaporanIku() {
       await queryClient.invalidateQueries({ queryKey: ['laporan-iku'] })
       setIsDirty(false)
       toast.success(response.message || 'Laporan IKU berhasil disimpan.')
+      return true
     } catch (error: unknown) {
       if (isAxiosError(error) && error.response?.data?.message) {
         toast.error(error.response.data.message)
       } else {
         toast.error('Gagal menyimpan data Laporan IKU.')
       }
+      return false
     } finally {
       setIsSaving(false)
     }
+  }
+
+  async function confirmSwitchSaveAndContinue() {
+    if (!pendingSwitch) return
+    const target = pendingSwitch
+    const saved = await handleSave()
+    if (!saved) return
+    setPendingSwitch(null)
+    applyContextSwitch(target)
   }
 
   function handleRefresh() {
@@ -398,12 +659,12 @@ export function useLaporanIku() {
     isOpdLocked,
     isScopedAuditor,
     effectiveOpdId,
-    setSelectedOpdId,
+    setSelectedOpdId: requestSelectOpdId,
     selectedOpdName,
     opdOptions,
     isLoadingOpds,
     triwulan,
-    setTriwulan,
+    setTriwulan: requestSelectTriwulan,
     resolvedTahun,
     serverData,
     isLoadingData,
@@ -411,11 +672,32 @@ export function useLaporanIku() {
     canExport,
     draftPenanggungJawab,
     draftRows,
+    filteredRows,
+    filterCounts,
+    viewMode,
+    setViewMode,
+    searchQuery,
+    setSearchQuery,
+    statusFilter,
+    setStatusFilter,
+    resetFilters,
+    activeDetailId,
+    activeDetailRow,
+    activeDetailIndex,
+    detailTotalRows: detailScopeRows.length,
+    openDetail,
+    closeDetail,
+    goPrevDetail,
+    goNextDetail,
+    pendingSwitch,
+    confirmSwitchDiscard,
+    confirmSwitchSaveAndContinue,
+    cancelPendingSwitch,
+    handleResetChanges,
     liveSummary,
     isDirty,
     isSaving,
     isExporting,
-    handleChangePenanggungJawab,
     updateRowField,
     handleSelectRisk,
     handleChangeKeterjadian,

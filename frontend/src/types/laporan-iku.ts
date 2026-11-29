@@ -12,6 +12,17 @@ export interface LaporanIkuRiskOption {
   default_pengendalian: string | null
   default_rencana_tindak_lanjut: string | null
   default_pic_batas_waktu: string | null
+  has_form10_quarter_event?: boolean
+  default_keterjadian?: KeterjadianRisikoValue | null
+  default_uraian_keterjadian?: string | null
+}
+
+export interface LaporanIkuSourceLocks {
+  keterjadian: boolean
+  dampak_iku: boolean
+  pengendalian_dilaksanakan: boolean
+  rencana_tindak_lanjut: boolean
+  pic_batas_waktu: boolean
 }
 
 export interface LaporanIkuItemRow {
@@ -30,13 +41,16 @@ export interface LaporanIkuItemRow {
   hambatan: string | null
   risk_source_type: '3b' | '3c' | null
   risk_item_id: string | null
+  is_auto_linked_risk?: boolean
   risiko_teridentifikasi: string | null
   keterjadian_risiko: KeterjadianRisikoValue | null
+  keterjadian_source?: 'form_10' | 'form_10_nihil' | null
   uraian_keterjadian: string | null
   dampak_iku: string | null
   pengendalian_dilaksanakan: string | null
   rencana_tindak_lanjut: string | null
   pic_batas_waktu: string | null
+  source_locks?: LaporanIkuSourceLocks
 }
 
 export interface LaporanIkuSummary {

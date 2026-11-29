@@ -1,5 +1,4 @@
 import { Card, CardContent } from '@/components/ui/card'
-import { Input } from '@/components/ui/input'
 import {
   Select,
   SelectContent,
@@ -25,11 +24,7 @@ interface LaporanIkuFilterBarProps {
   isScopedAuditor: boolean
   triwulan: number
   onSelectTriwulan: (val: number) => void
-  periodeNama?: string
-  tahunAktif?: string | number
   penanggungJawab: string
-  onChangePenanggungJawab: (val: string) => void
-  canEdit: boolean
 }
 
 export function LaporanIkuFilterBar({
@@ -41,23 +36,19 @@ export function LaporanIkuFilterBar({
   isScopedAuditor,
   triwulan,
   onSelectTriwulan,
-  periodeNama,
-  tahunAktif,
   penanggungJawab,
-  onChangePenanggungJawab,
-  canEdit,
 }: LaporanIkuFilterBarProps) {
   return (
     <Card className='print:hidden border-border/80 shadow-xs'>
       <CardContent className='p-4'>
         <div
           className={`grid grid-cols-1 sm:grid-cols-2 ${
-            isOpdLocked ? 'lg:grid-cols-3' : 'lg:grid-cols-4'
+            isOpdLocked ? 'lg:grid-cols-2' : 'lg:grid-cols-3'
           } gap-4 items-end`}
         >
           {!isOpdLocked && (
-            <div className='space-y-1.5'>
-              <label className='text-xs font-semibold text-foreground flex items-center justify-between'>
+            <div className='space-y-1.5 min-w-0'>
+              <label className='text-xs font-semibold text-foreground flex items-center justify-between gap-2'>
                 <span>Perangkat Daerah (OPD)</span>
                 {isScopedAuditor && (
                   <span className='text-[10px] text-blue-600 dark:text-blue-400 font-medium'>
@@ -82,18 +73,7 @@ export function LaporanIkuFilterBar({
             </div>
           )}
 
-          <div className='space-y-1.5'>
-            <label className='text-xs font-semibold text-foreground block'>
-              Periode Pelaporan
-            </label>
-            <div className='h-9 px-3 flex items-center rounded-md border bg-muted/40 text-xs font-semibold text-foreground'>
-              {periodeNama
-                ? `${periodeNama} (Tahun ${tahunAktif || '-'})`
-                : `Tahun Penilaian ${tahunAktif || '-'}`}
-            </div>
-          </div>
-
-          <div className='space-y-1.5'>
+          <div className='space-y-1.5 min-w-0'>
             <label className='text-xs font-semibold text-foreground block'>
               Triwulan
             </label>
@@ -101,7 +81,7 @@ export function LaporanIkuFilterBar({
               value={String(triwulan)}
               onValueChange={(val) => onSelectTriwulan(Number(val))}
             >
-              <SelectTrigger className='h-9 text-xs font-medium'>
+              <SelectTrigger className='h-9 text-xs font-medium w-full'>
                 <SelectValue placeholder='Pilih Triwulan...' />
               </SelectTrigger>
               <SelectContent>
@@ -114,22 +94,16 @@ export function LaporanIkuFilterBar({
             </Select>
           </div>
 
-          <div className='space-y-1.5'>
-            <label className='text-xs font-semibold text-foreground block'>
-              Penanggung Jawab
+          <div className='space-y-1.5 min-w-0'>
+            <label className='text-xs font-semibold text-foreground flex items-center justify-between gap-2'>
+              <span>Penanggung Jawab</span>
+              <span className='text-[10px] font-normal text-muted-foreground shrink-0'>
+                Otomatis Kepala OPD
+              </span>
             </label>
-            {canEdit ? (
-              <Input
-                value={penanggungJawab}
-                onChange={(e) => onChangePenanggungJawab(e.target.value)}
-                placeholder='Nama Kepala OPD / Penanggung Jawab...'
-                className='h-9 text-xs'
-              />
-            ) : (
-              <div className='h-9 px-3 flex items-center rounded-md border bg-muted/40 text-xs font-medium text-foreground truncate'>
-                {penanggungJawab || '-'}
-              </div>
-            )}
+            <div className='h-9 px-3 flex items-center rounded-md border bg-muted/40 text-xs font-medium text-foreground truncate'>
+              {penanggungJawab || '-'}
+            </div>
           </div>
         </div>
       </CardContent>

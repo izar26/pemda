@@ -29,7 +29,10 @@ export function LaporanIkuHeader({
   onExportExcel,
 }: LaporanIkuHeaderProps) {
   return (
-    <PageHeader className='flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 print:hidden'>
+    <PageHeader
+      sticky={false}
+      className='flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3 pb-1 border-b border-border/60 print:hidden'
+    >
       <div className='space-y-1 min-w-0 flex-1'>
         <div className='flex items-center gap-2 flex-wrap'>
           <h2 className='text-2xl font-bold tracking-tight text-foreground'>

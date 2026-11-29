@@ -10,6 +10,7 @@ use App\Models\Perencanaan\PeriodePenilaian;
 use App\Models\Risiko\KonteksPenilaian;
 use App\Models\Risiko\LaporanIkuItem;
 use App\Models\Risiko\LaporanIkuMonitor;
+use App\Models\Risiko\StatusKejadianRisikoOpd;
 use App\Models\User;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\DB;
@@ -68,8 +69,17 @@ class LaporanIkuService
                 ->values()
             : collect();
 
-        $riskOptions = $this->getRiskOptions((string) $opd->id, (string) $periode->id);
+        $riskOptions = $this->getRiskOptions(
+            (string) $opd->id,
+            (string) $periode->id,
+            (int) $periode->tahun_penilaian,
+            $resolvedTriwulan
+        );
         $riskByKey = collect($riskOptions)->keyBy('key');
+        $autoRiskByIndikator = collect($riskOptions)
+            ->filter(fn (array $opt) => $opt['source_type'] === '3b' && ! empty($opt['indikator_penilaian_id']))
+            ->groupBy('indikator_penilaian_id')
+            ->map(fn ($group) => $group->first());
 
         $rows = [];
         $ikuTercapai = 0;
@@ -93,22 +103,56 @@ class LaporanIkuService
                 $ikuTercapai++;
             }
 
-            $keterjadian = $saved?->keterjadian_risiko;
-            if ($keterjadian === 'ya') {
-                $risikoTerjadi++;
-            } elseif ($keterjadian === 'tidak') {
-                $risikoTidakTerjadi++;
-            }
-
             $riskSourceType = $saved?->risk_source_type;
             $riskItemId = $riskSourceType === '3b'
                 ? ($saved?->risiko_opd_item_id ? (string) $saved->risiko_opd_item_id : null)
                 : ($riskSourceType === '3c'
                     ? ($saved?->risiko_operasional_item_id ? (string) $saved->risiko_operasional_item_id : null)
                     : null);
+
+            $isAutoLinkedRisk = false;
+            if ($saved === null) {
+                $autoRisk = $autoRiskByIndikator->get((string) $ind->id);
+                if (is_array($autoRisk)) {
+                    $riskSourceType = $autoRisk['source_type'];
+                    $riskItemId = $autoRisk['risk_item_id'];
+                    $isAutoLinkedRisk = true;
+                }
+            }
+
             $riskOption = ($riskSourceType && $riskItemId)
                 ? $riskByKey->get("{$riskSourceType}:{$riskItemId}")
                 : null;
+
+            $hasForm10QuarterEvent = (bool) ($riskOption['has_form10_quarter_event'] ?? false);
+            $keterjadianSource = null;
+
+            if ($hasForm10QuarterEvent) {
+                $keterjadian = 'ya';
+                $uraianKeterjadian = $riskOption['default_uraian_keterjadian'] ?? $saved?->uraian_keterjadian;
+                $keterjadianSource = 'form_10';
+            } elseif ($saved?->keterjadian_risiko !== null) {
+                $keterjadian = $saved->keterjadian_risiko;
+                $uraianKeterjadian = $saved->uraian_keterjadian;
+            } elseif (($riskOption['default_keterjadian'] ?? null) === 'tidak') {
+                $keterjadian = 'tidak';
+                $uraianKeterjadian = $saved?->uraian_keterjadian;
+                $keterjadianSource = 'form_10_nihil';
+            } else {
+                $keterjadian = null;
+                $uraianKeterjadian = $saved?->uraian_keterjadian;
+            }
+
+            if ($keterjadian === 'ya') {
+                $risikoTerjadi++;
+            } elseif ($keterjadian === 'tidak') {
+                $risikoTidakTerjadi++;
+            }
+
+            $dampakIku = $riskOption['default_dampak'] ?? $saved?->dampak_iku;
+            $pengendalianDilaksanakan = $riskOption['default_pengendalian'] ?? $saved?->pengendalian_dilaksanakan;
+            $rencanaTindakLanjut = $riskOption['default_rencana_tindak_lanjut'] ?? $saved?->rencana_tindak_lanjut;
+            $picBatasWaktu = $riskOption['default_pic_batas_waktu'] ?? $saved?->pic_batas_waktu;
 
             $rows[] = [
                 'no' => $idx + 1,
@@ -126,13 +170,22 @@ class LaporanIkuService
                 'hambatan' => $saved?->hambatan,
                 'risk_source_type' => $riskSourceType,
                 'risk_item_id' => $riskItemId,
-                'risiko_teridentifikasi' => $saved?->risiko_teridentifikasi ?? ($riskOption['label'] ?? null),
+                'is_auto_linked_risk' => $isAutoLinkedRisk,
+                'risiko_teridentifikasi' => $riskOption['label'] ?? $saved?->risiko_teridentifikasi,
                 'keterjadian_risiko' => $keterjadian,
-                'uraian_keterjadian' => $saved?->uraian_keterjadian,
-                'dampak_iku' => $saved?->dampak_iku,
-                'pengendalian_dilaksanakan' => $saved?->pengendalian_dilaksanakan,
-                'rencana_tindak_lanjut' => $saved?->rencana_tindak_lanjut,
-                'pic_batas_waktu' => $saved?->pic_batas_waktu,
+                'keterjadian_source' => $keterjadianSource,
+                'uraian_keterjadian' => $uraianKeterjadian,
+                'dampak_iku' => $dampakIku,
+                'pengendalian_dilaksanakan' => $pengendalianDilaksanakan,
+                'rencana_tindak_lanjut' => $rencanaTindakLanjut,
+                'pic_batas_waktu' => $picBatasWaktu,
+                'source_locks' => [
+                    'keterjadian' => $hasForm10QuarterEvent,
+                    'dampak_iku' => ($riskOption['default_dampak'] ?? null) !== null,
+                    'pengendalian_dilaksanakan' => ($riskOption['default_pengendalian'] ?? null) !== null,
+                    'rencana_tindak_lanjut' => ($riskOption['default_rencana_tindak_lanjut'] ?? null) !== null,
+                    'pic_batas_waktu' => ($riskOption['default_pic_batas_waktu'] ?? null) !== null,
+                ],
             ];
         }
 
@@ -202,8 +255,12 @@ class LaporanIkuService
                 ->keyBy(fn (IndikatorPenilaian $ind) => (string) $ind->id)
             : collect();
 
-        $riskOptionsByKey = collect($this->getRiskOptions((string) $opd->id, (string) $periode->id))
-            ->keyBy('key');
+        $riskOptionsByKey = collect($this->getRiskOptions(
+            (string) $opd->id,
+            (string) $periode->id,
+            (int) $periode->tahun_penilaian,
+            $triwulan
+        ))->keyBy('key');
 
         foreach ($data['items'] as $index => $item) {
             $indikatorId = (string) $item['indikator_penilaian_id'];
@@ -232,7 +289,14 @@ class LaporanIkuService
             if (! $monitor->exists) {
                 $monitor->created_by = $user->id;
             }
-            $monitor->penanggung_jawab = $this->cleanText($data['penanggung_jawab'] ?? null);
+            $resolvedPenanggungJawab = $this->cleanText($data['penanggung_jawab'] ?? null);
+            if ($resolvedPenanggungJawab === null) {
+                $kepalaUser = User::where('opd_id', $opd->id)
+                    ->where('jabatan', 'Kepala OPD')
+                    ->first();
+                $resolvedPenanggungJawab = $this->cleanText($kepalaUser?->name ?? $opd->kepala);
+            }
+            $monitor->penanggung_jawab = $resolvedPenanggungJawab;
             $monitor->updated_by = $user->id;
             $monitor->save();
 
@@ -262,8 +326,26 @@ class LaporanIkuService
                     ? $riskOptionsByKey->get("{$riskSourceType}:{$riskItemId}")
                     : null;
 
-                $risikoText = $this->cleanText($itemData['risiko_teridentifikasi'] ?? null)
-                    ?? ($selectedRisk['label'] ?? null);
+                $risikoText = ($selectedRisk['label'] ?? null)
+                    ?? $this->cleanText($itemData['risiko_teridentifikasi'] ?? null);
+
+                // Hybrid rule: authoritative Pengelolaan Risiko fields always sync; manual input is kept only when source is empty.
+                $hasForm10Event = (bool) ($selectedRisk['has_form10_quarter_event'] ?? false);
+                $keterjadian = $hasForm10Event
+                    ? 'ya'
+                    : $this->cleanText($itemData['keterjadian_risiko'] ?? null);
+                $uraianKeterjadian = $hasForm10Event
+                    ? ($selectedRisk['default_uraian_keterjadian'] ?? $this->cleanText($itemData['uraian_keterjadian'] ?? null))
+                    : $this->cleanText($itemData['uraian_keterjadian'] ?? null);
+
+                $dampakIku = ($selectedRisk['default_dampak'] ?? null)
+                    ?? $this->cleanText($itemData['dampak_iku'] ?? null);
+                $pengendalianDilaksanakan = ($selectedRisk['default_pengendalian'] ?? null)
+                    ?? $this->cleanText($itemData['pengendalian_dilaksanakan'] ?? null);
+                $rencanaTindakLanjut = ($selectedRisk['default_rencana_tindak_lanjut'] ?? null)
+                    ?? $this->cleanText($itemData['rencana_tindak_lanjut'] ?? null);
+                $picBatasWaktu = ($selectedRisk['default_pic_batas_waktu'] ?? null)
+                    ?? $this->cleanText($itemData['pic_batas_waktu'] ?? null);
 
                 LaporanIkuItem::updateOrCreate(
                     [
@@ -280,12 +362,12 @@ class LaporanIkuService
                         'risiko_opd_item_id' => $riskSourceType === '3b' ? $riskItemId : null,
                         'risiko_operasional_item_id' => $riskSourceType === '3c' ? $riskItemId : null,
                         'risiko_teridentifikasi' => $risikoText,
-                        'keterjadian_risiko' => $this->cleanText($itemData['keterjadian_risiko'] ?? null),
-                        'uraian_keterjadian' => $this->cleanText($itemData['uraian_keterjadian'] ?? null),
-                        'dampak_iku' => $this->cleanText($itemData['dampak_iku'] ?? null),
-                        'pengendalian_dilaksanakan' => $this->cleanText($itemData['pengendalian_dilaksanakan'] ?? null),
-                        'rencana_tindak_lanjut' => $this->cleanText($itemData['rencana_tindak_lanjut'] ?? null),
-                        'pic_batas_waktu' => $this->cleanText($itemData['pic_batas_waktu'] ?? null),
+                        'keterjadian_risiko' => $keterjadian,
+                        'uraian_keterjadian' => $uraianKeterjadian,
+                        'dampak_iku' => $dampakIku,
+                        'pengendalian_dilaksanakan' => $pengendalianDilaksanakan,
+                        'rencana_tindak_lanjut' => $rencanaTindakLanjut,
+                        'pic_batas_waktu' => $picBatasWaktu,
                     ]
                 );
             }
@@ -458,81 +540,104 @@ class LaporanIkuService
     }
 
     /**
-     * Collect all identified risks (Form 3B & 3C) for OPD & Period with prefill metadata.
+     * Collect all identified risks (Form 3B & 3C) for OPD & Period with prefill metadata and Form 10 quarter events.
      *
      * @return array<int, array<string, mixed>>
      */
-    protected function getRiskOptions(string $opdId, string $periodeId): array
+    protected function getRiskOptions(string $opdId, string $periodeId, int $tahun, int $triwulan): array
     {
-        $opdRisks = DB::table('identifikasi_risiko_opd_items as i')
-            ->join('identifikasi_risiko_opds as d', 'd.id', '=', 'i.identifikasi_risiko_opd_id')
-            ->leftJoin('root_cause_analyses as r', 'r.identifikasi_risiko_opd_item_id', '=', 'i.id')
-            ->leftJoin('analisis_risikos as a', 'a.risiko_opd_item_id', '=', 'i.id')
-            ->leftJoin('tindak_pengendalian_risikos as t', 't.analisis_risiko_id', '=', 'a.id')
-            ->leftJoin('pemantauan_pengendalian_risikos as p', 'p.analisis_risiko_id', '=', 'a.id')
-            ->where('d.opd_id', $opdId)
-            ->where('d.periode_penilaian_id', $periodeId)
-            ->select(
-                'i.id',
-                'i.kode_risiko',
-                'i.pernyataan_risiko',
-                'i.uraian_dampak',
-                'i.pemilik_risiko',
-                'i.urutan',
-                'i.indikator_penilaian_id',
-                'r.kegiatan_pengendalian as rca_pengendalian',
-                'a.pengendalian_uraian',
-                'a.rencana_tindak',
-                't.celah_pengendalian',
-                't.penanggung_jawab as tindak_pic',
-                't.target_waktu',
-                'p.bentuk_pemantauan',
-                'p.penanggung_jawab_pemantauan',
-                'p.rencana_waktu_pemantauan'
-            )
-            ->orderBy('i.urutan')
-            ->get()
-            ->map(fn (object $row) => $this->formatRiskOption($row, '3b'));
+        [$kejadianByRiskKey, $isForm10Nihil] = $this->getForm10QuarterContext($opdId, $periodeId, $tahun, $triwulan);
 
-        $operasionalRisks = DB::table('identifikasi_risiko_opd_operasional_items as i')
-            ->join('identifikasi_risiko_opd_operasionals as d', 'd.id', '=', 'i.identifikasi_risiko_opd_operasional_id')
-            ->leftJoin('root_cause_analyses as r', 'r.identifikasi_risiko_opd_operasional_item_id', '=', 'i.id')
-            ->leftJoin('analisis_risikos as a', 'a.risiko_operasional_item_id', '=', 'i.id')
-            ->leftJoin('tindak_pengendalian_risikos as t', 't.analisis_risiko_id', '=', 'a.id')
-            ->leftJoin('pemantauan_pengendalian_risikos as p', 'p.analisis_risiko_id', '=', 'a.id')
-            ->where('d.opd_id', $opdId)
-            ->where('d.periode_penilaian_id', $periodeId)
-            ->select(
-                'i.id',
-                'i.kode_risiko',
-                'i.pernyataan_risiko',
-                'i.uraian_dampak',
-                'i.pemilik_risiko',
-                'i.urutan',
-                DB::raw('NULL as indikator_penilaian_id'),
-                'r.kegiatan_pengendalian as rca_pengendalian',
-                'a.pengendalian_uraian',
-                'a.rencana_tindak',
-                't.celah_pengendalian',
-                't.penanggung_jawab as tindak_pic',
-                't.target_waktu',
-                'p.bentuk_pemantauan',
-                'p.penanggung_jawab_pemantauan',
-                'p.rencana_waktu_pemantauan'
-            )
-            ->orderBy('i.urutan')
-            ->get()
-            ->map(fn (object $row) => $this->formatRiskOption($row, '3c'));
+        $sources = [
+            ['3b', 'identifikasi_risiko_opd_items', 'identifikasi_risiko_opds', 'identifikasi_risiko_opd_id', 'identifikasi_risiko_opd_item_id', 'risiko_opd_item_id', 'i.indikator_penilaian_id'],
+            ['3c', 'identifikasi_risiko_opd_operasional_items', 'identifikasi_risiko_opd_operasionals', 'identifikasi_risiko_opd_operasional_id', 'identifikasi_risiko_opd_operasional_item_id', 'risiko_operasional_item_id', DB::raw('NULL as indikator_penilaian_id')],
+        ];
 
-        return $opdRisks->concat($operasionalRisks)->values()->all();
+        $collected = collect();
+        foreach ($sources as [$sourceType, $itemTable, $docTable, $docKey, $rcaKey, $analysisKey, $indikatorSelect]) {
+            $rows = DB::table("{$itemTable} as i")
+                ->join("{$docTable} as d", 'd.id', '=', "i.{$docKey}")
+                ->leftJoin('root_cause_analyses as r', "r.{$rcaKey}", '=', 'i.id')
+                ->leftJoin('analisis_risikos as a', "a.{$analysisKey}", '=', 'i.id')
+                ->leftJoin('tindak_pengendalian_risikos as t', 't.analisis_risiko_id', '=', 'a.id')
+                ->leftJoin('pemantauan_pengendalian_risikos as p', 'p.analisis_risiko_id', '=', 'a.id')
+                ->where('d.opd_id', $opdId)
+                ->where('d.periode_penilaian_id', $periodeId)
+                ->select(
+                    'i.id',
+                    'i.kode_risiko',
+                    'i.pernyataan_risiko',
+                    'i.uraian_dampak',
+                    'i.pemilik_risiko',
+                    'i.urutan',
+                    $indikatorSelect,
+                    'r.kegiatan_pengendalian as rca_pengendalian',
+                    'a.pengendalian_uraian',
+                    'a.rencana_tindak',
+                    't.celah_pengendalian',
+                    't.penanggung_jawab as tindak_pic',
+                    't.target_waktu',
+                    'p.bentuk_pemantauan',
+                    'p.penanggung_jawab_pemantauan',
+                    'p.rencana_waktu_pemantauan'
+                )
+                ->orderBy('i.urutan')
+                ->get()
+                ->map(fn (object $row) => $this->formatRiskOption($row, $sourceType, $kejadianByRiskKey, $isForm10Nihil));
+
+            $collected = $collected->concat($rows);
+        }
+
+        return $collected->values()->all();
     }
 
     /**
+     * Load Form 10 incidents falling inside the active quarter plus Form 10 Nihil confirmation.
+     *
+     * @return array{0: array<string, array<int, object>>, 1: bool}
+     */
+    private function getForm10QuarterContext(string $opdId, string $periodeId, int $tahun, int $triwulan): array
+    {
+        $startMonth = (($triwulan - 1) * 3) + 1;
+        $endMonth = $startMonth + 2;
+        $startDate = sprintf('%04d-%02d-01', $tahun, $startMonth);
+        $endDate = date('Y-m-t', strtotime(sprintf('%04d-%02d-01', $tahun, $endMonth)));
+
+        $events = DB::table('pencatatan_kejadian_risikos')
+            ->where('opd_id', $opdId)
+            ->where('periode_penilaian_id', $periodeId)
+            ->whereIn('source_type', ['3b', '3c'])
+            ->whereBetween('tanggal_kejadian', [$startDate, $endDate])
+            ->orderBy('tanggal_kejadian')
+            ->orderBy('created_at')
+            ->get();
+
+        $grouped = [];
+        foreach ($events as $event) {
+            $itemId = $event->source_type === '3b'
+                ? $event->identifikasi_risiko_opd_item_id
+                : $event->identifikasi_risiko_opd_operasional_item_id;
+            if (! $itemId) {
+                continue;
+            }
+            $grouped["{$event->source_type}:{$itemId}"][] = $event;
+        }
+
+        $isNihil = (bool) (StatusKejadianRisikoOpd::where('opd_id', $opdId)
+            ->where('periode_penilaian_id', $periodeId)
+            ->value('is_nihil') ?? false);
+
+        return [$grouped, $isNihil];
+    }
+
+    /**
+     * @param  array<string, array<int, object>>  $kejadianByRiskKey
      * @return array<string, mixed>
      */
-    private function formatRiskOption(object $row, string $sourceType): array
+    private function formatRiskOption(object $row, string $sourceType, array $kejadianByRiskKey, bool $isForm10Nihil): array
     {
         $id = (string) $row->id;
+        $key = "{$sourceType}:{$id}";
         $kode = trim((string) ($row->kode_risiko ?? ''));
         $pernyataan = trim((string) ($row->pernyataan_risiko ?? ''));
         $label = $kode !== '' ? "[{$kode}] {$pernyataan}" : $pernyataan;
@@ -565,8 +670,15 @@ class LaporanIkuService
             default => null,
         };
 
+        $quarterEvents = $kejadianByRiskKey[$key] ?? [];
+        $hasQuarterEvents = $quarterEvents !== [];
+        $defaultKeterjadian = $hasQuarterEvents ? 'ya' : ($isForm10Nihil ? 'tidak' : null);
+        $defaultUraianKeterjadian = $hasQuarterEvents
+            ? $this->formatForm10Summaries($quarterEvents)
+            : null;
+
         return [
-            'key' => "{$sourceType}:{$id}",
+            'key' => $key,
             'source_type' => $sourceType,
             'risk_item_id' => $id,
             'indikator_penilaian_id' => $row->indikator_penilaian_id ? (string) $row->indikator_penilaian_id : null,
@@ -577,7 +689,38 @@ class LaporanIkuService
             'default_pengendalian' => $pengendalian,
             'default_rencana_tindak_lanjut' => $rtl,
             'default_pic_batas_waktu' => $picWaktu,
+            'has_form10_quarter_event' => $hasQuarterEvents,
+            'default_keterjadian' => $defaultKeterjadian,
+            'default_uraian_keterjadian' => $defaultUraianKeterjadian,
         ];
+    }
+
+    /**
+     * @param  array<int, object>  $events
+     */
+    private function formatForm10Summaries(array $events): ?string
+    {
+        $lines = [];
+        foreach ($events as $event) {
+            $parts = [];
+            if (! empty($event->tanggal_kejadian)) {
+                $parts[] = "[{$event->tanggal_kejadian}]";
+            }
+            if ($sebab = $this->cleanText($event->sebab ?? null)) {
+                $parts[] = "Sebab: {$sebab}";
+            }
+            if ($dampak = $this->cleanText($event->dampak ?? null)) {
+                $parts[] = "Dampak: {$dampak}";
+            }
+            if ($ket = $this->cleanText($event->keterangan ?? null)) {
+                $parts[] = $ket;
+            }
+            if ($parts !== []) {
+                $lines[] = implode(' — ', $parts);
+            }
+        }
+
+        return $lines === [] ? null : implode("\n", $lines);
     }
 
     /**

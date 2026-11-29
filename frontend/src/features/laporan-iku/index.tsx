@@ -1,4 +1,4 @@
-import { RefreshCw } from 'lucide-react'
+import { AlertTriangle, Loader2, RefreshCw, RotateCcw, Save } from 'lucide-react'
 import { ConfigDrawer } from '@/components/config-drawer'
 import { Header } from '@/components/layout/header'
 import { Main } from '@/components/layout/main'
@@ -6,10 +6,23 @@ import { NavbarStatus } from '@/components/layout/navbar-status'
 import { ProfileDropdown } from '@/components/profile-dropdown'
 import { Search } from '@/components/search'
 import { ThemeSwitch } from '@/components/theme-switch'
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog'
+import { Button } from '@/components/ui/button'
+import { LaporanIkuDetailSheet } from './components/laporan-iku-detail-sheet'
 import { LaporanIkuFilterBar } from './components/laporan-iku-filter-bar'
 import { LaporanIkuHeader } from './components/laporan-iku-header'
 import { LaporanIkuKpiCards } from './components/laporan-iku-kpi-cards'
 import { LaporanIkuTable } from './components/laporan-iku-table'
+import { LaporanIkuToolbar } from './components/laporan-iku-toolbar'
 import { useLaporanIku } from './hooks/use-laporan-iku'
 
 export function LaporanIkuFeature() {
@@ -30,11 +43,32 @@ export function LaporanIkuFeature() {
     canExport,
     draftPenanggungJawab,
     draftRows,
+    filteredRows,
+    filterCounts,
+    viewMode,
+    setViewMode,
+    searchQuery,
+    setSearchQuery,
+    statusFilter,
+    setStatusFilter,
+    resetFilters,
+    activeDetailId,
+    activeDetailRow,
+    activeDetailIndex,
+    detailTotalRows,
+    openDetail,
+    closeDetail,
+    goPrevDetail,
+    goNextDetail,
+    pendingSwitch,
+    confirmSwitchDiscard,
+    confirmSwitchSaveAndContinue,
+    cancelPendingSwitch,
+    handleResetChanges,
     liveSummary,
     isDirty,
     isSaving,
     isExporting,
-    handleChangePenanggungJawab,
     updateRowField,
     handleSelectRisk,
     handleChangeKeterjadian,
@@ -63,7 +97,7 @@ export function LaporanIkuFeature() {
           isSaving={isSaving}
           isExporting={isExporting}
           onRefresh={handleRefresh}
-          onSave={handleSave}
+          onSave={() => void handleSave()}
           onPrint={handlePrint}
           onExportExcel={handleExportExcel}
         />
@@ -77,11 +111,7 @@ export function LaporanIkuFeature() {
           isScopedAuditor={isScopedAuditor}
           triwulan={triwulan}
           onSelectTriwulan={setTriwulan}
-          periodeNama={serverData?.periode?.nama}
-          tahunAktif={serverData?.periode?.tahun ?? resolvedTahun}
           penanggungJawab={draftPenanggungJawab}
-          onChangePenanggungJawab={handleChangePenanggungJawab}
-          canEdit={canEdit}
         />
 
         {isLoadingData ? (
@@ -102,8 +132,20 @@ export function LaporanIkuFeature() {
             </p>
           </div>
         ) : (
-          <div className='space-y-4 pb-12 print:pb-0'>
+          <div className='space-y-4 pb-16 print:pb-0'>
             <LaporanIkuKpiCards summary={liveSummary} />
+
+            {draftRows.length > 0 && (
+              <LaporanIkuToolbar
+                searchQuery={searchQuery}
+                onSearchChange={setSearchQuery}
+                statusFilter={statusFilter}
+                onStatusFilterChange={setStatusFilter}
+                viewMode={viewMode}
+                onViewModeChange={setViewMode}
+                counts={filterCounts}
+              />
+            )}
 
             <LaporanIkuTable
               opdNama={serverData?.opd?.nama || selectedOpdName}
@@ -118,15 +160,126 @@ export function LaporanIkuFeature() {
               penanggungJawab={draftPenanggungJawab}
               hasForm2B={Boolean(serverData?.has_form_2b)}
               canEdit={canEdit}
-              rows={draftRows}
+              viewMode={viewMode}
+              rows={filteredRows}
+              allRows={draftRows}
+              activeDetailId={activeDetailId}
               riskOptions={serverData?.risk_options || []}
+              onOpenDetail={openDetail}
+              onResetFilters={resetFilters}
               onUpdateField={updateRowField}
               onSelectRisk={handleSelectRisk}
               onChangeKeterjadian={handleChangeKeterjadian}
             />
           </div>
         )}
+
+        {/* Sticky Floating Save Bar when dirty */}
+        {canEdit && isDirty && (
+          <div className='sticky bottom-4 z-30 print:hidden mx-auto w-full max-w-2xl rounded-xl border border-amber-500/40 bg-background/95 px-4 py-3 shadow-lg backdrop-blur-md flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3'>
+            <div className='flex items-center gap-2.5 text-xs'>
+              <AlertTriangle className='h-4 w-4 text-amber-500 shrink-0' />
+              <div>
+                <p className='font-semibold text-foreground'>
+                  Perubahan Belum Disimpan
+                </p>
+                <p className='text-[11px] text-muted-foreground'>
+                  Simpan perubahan agar data triwulan {triwulan} tercatat.
+                </p>
+              </div>
+            </div>
+            <div className='flex items-center gap-2 shrink-0 justify-end'>
+              <Button
+                type='button'
+                variant='outline'
+                size='sm'
+                className='h-8 text-xs gap-1.5'
+                disabled={isSaving}
+                onClick={handleResetChanges}
+              >
+                <RotateCcw className='h-3.5 w-3.5' />
+                Batalkan
+              </Button>
+              <Button
+                type='button'
+                size='sm'
+                className='h-8 text-xs gap-1.5 font-semibold'
+                disabled={isSaving}
+                onClick={() => void handleSave()}
+              >
+                {isSaving ? (
+                  <Loader2 className='h-3.5 w-3.5 animate-spin' />
+                ) : (
+                  <Save className='h-3.5 w-3.5' />
+                )}
+                Simpan Perubahan
+              </Button>
+            </div>
+          </div>
+        )}
       </Main>
+
+      <LaporanIkuDetailSheet
+        open={Boolean(activeDetailRow)}
+        row={activeDetailRow}
+        rowPosition={activeDetailIndex >= 0 ? activeDetailIndex + 1 : 0}
+        totalRows={detailTotalRows}
+        hasPrev={activeDetailIndex > 0}
+        hasNext={
+          activeDetailIndex >= 0 && activeDetailIndex < detailTotalRows - 1
+        }
+        canEdit={canEdit}
+        isDirty={isDirty}
+        isSaving={isSaving}
+        riskOptions={serverData?.risk_options || []}
+        onClose={closeDetail}
+        onPrev={goPrevDetail}
+        onNext={goNextDetail}
+        onSave={() => void handleSave()}
+        onUpdateField={updateRowField}
+        onSelectRisk={handleSelectRisk}
+        onChangeKeterjadian={handleChangeKeterjadian}
+      />
+
+      <AlertDialog
+        open={Boolean(pendingSwitch)}
+        onOpenChange={(open) => !open && cancelPendingSwitch()}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Perubahan Belum Disimpan</AlertDialogTitle>
+            <AlertDialogDescription>
+              Anda memiliki pengisian yang belum disimpan pada{' '}
+              {pendingSwitch?.type === 'triwulan'
+                ? `Triwulan ${triwulan}`
+                : selectedOpdName}
+              . Simpan perubahan terlebih dahulu sebelum berpindah?
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter className='gap-2 sm:gap-2'>
+            <AlertDialogCancel onClick={cancelPendingSwitch} disabled={isSaving}>
+              Batal
+            </AlertDialogCancel>
+            <Button
+              type='button'
+              variant='destructive'
+              disabled={isSaving}
+              onClick={confirmSwitchDiscard}
+            >
+              Abaikan &amp; Pindah
+            </Button>
+            <AlertDialogAction
+              disabled={isSaving}
+              onClick={(e) => {
+                e.preventDefault()
+                void confirmSwitchSaveAndContinue()
+              }}
+            >
+              {isSaving ? 'Menyimpan...' : 'Simpan & Pindah'}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </>
   )
 }

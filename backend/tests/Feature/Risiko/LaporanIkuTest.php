@@ -20,6 +20,7 @@ use App\Models\Risiko\KonteksOperasional;
 use App\Models\Risiko\KonteksOperasionalItem;
 use App\Models\Risiko\KonteksPenilaian;
 use App\Models\Risiko\PemantauanPengendalianRisiko;
+use App\Models\Risiko\PencatatanKejadianRisiko;
 use App\Models\Risiko\RootCauseAnalysis;
 use App\Models\Risiko\TindakPengendalianRisiko;
 use App\Models\User;
@@ -496,5 +497,70 @@ class LaporanIkuTest extends TestCase
         $this->assertStringContainsString('Sasaran Perangkat Daerah', $combinedXml);
         $this->assertStringContainsString('Cakupan puskesmas terakreditasi paripurna', $combinedXml);
         $this->assertStringContainsString('Triwulan I', $combinedXml);
+    }
+
+    public function test_hybrid_sync_auto_links_form_3b_and_form_10_quarter_events_and_allows_empty_fallback_input(): void
+    {
+        PencatatanKejadianRisiko::create([
+            'opd_id' => $this->opdA->id,
+            'periode_penilaian_id' => $this->periode->id,
+            'source_type' => '3b',
+            'identifikasi_risiko_opd_item_id' => $this->risk3bA->id,
+            'tanggal_kejadian' => '2026-03-15',
+            'sebab' => 'Tim mutu kekurangan jadwal visitasi',
+            'dampak' => 'Visitasi akreditasi tertunda 2 minggu',
+            'keterangan' => 'Tercatat di Form 10 TW1',
+        ]);
+
+        // TW1 fresh load: auto-links Form 3B + syncs Form 10 incident + locks sourced fields
+        $tw1 = $this->actingAs($this->operatorA, 'sanctum')
+            ->getJson('/api/risiko/laporan-iku?triwulan=1');
+        $tw1->assertOk()
+            ->assertJsonPath('data.items.0.is_auto_linked_risk', true)
+            ->assertJsonPath('data.items.0.risk_source_type', '3b')
+            ->assertJsonPath('data.items.0.risk_item_id', $this->risk3bA->id)
+            ->assertJsonPath('data.items.0.keterjadian_risiko', 'ya')
+            ->assertJsonPath('data.items.0.keterjadian_source', 'form_10')
+            ->assertJsonPath('data.items.0.source_locks.keterjadian', true)
+            ->assertJsonPath('data.items.0.source_locks.dampak_iku', true)
+            ->assertJsonPath('data.items.0.source_locks.rencana_tindak_lanjut', true)
+            ->assertJsonPath('data.items.0.dampak_iku', 'Target akreditasi puskesmas tidak tercapai')
+            ->assertJsonPath('data.summary.risiko_terjadi', 1);
+        $this->assertStringContainsString(
+            'Tim mutu kekurangan jadwal visitasi',
+            (string) $tw1->json('data.items.0.uraian_keterjadian')
+        );
+
+        // TW2 fresh load: Form 10 event is outside TW2, so keterjadian stays open/editable
+        $tw2 = $this->actingAs($this->operatorA, 'sanctum')
+            ->getJson('/api/risiko/laporan-iku?triwulan=2');
+        $tw2->assertOk()
+            ->assertJsonPath('data.items.0.is_auto_linked_risk', true)
+            ->assertJsonPath('data.items.0.keterjadian_risiko', null)
+            ->assertJsonPath('data.items.0.source_locks.keterjadian', false);
+
+        // Selecting Form 3C operational risk (which has no Form 4/7/9 RTL) allows manual RTL fallback
+        $save3c = $this->actingAs($this->operatorA, 'sanctum')
+            ->putJson('/api/risiko/laporan-iku', [
+                'triwulan' => 2,
+                'items' => [
+                    [
+                        'indikator_penilaian_id' => $this->ikuA->id,
+                        'realisasi' => '75',
+                        'hambatan' => 'Keterlambatan pengiriman alat medis',
+                        'risk_source_type' => '3c',
+                        'risk_item_id' => $this->risk3cA->id,
+                        'keterjadian_risiko' => 'ya',
+                        'uraian_keterjadian' => 'Stok alat medis menipis di TW2',
+                        'rencana_tindak_lanjut' => 'Tindak lanjut darurat pengadaan TW2',
+                    ],
+                ],
+            ]);
+        $save3c->assertOk()
+            ->assertJsonPath('data.items.0.risk_source_type', '3c')
+            ->assertJsonPath('data.items.0.source_locks.dampak_iku', true)
+            ->assertJsonPath('data.items.0.dampak_iku', 'Penurunan kualitas pelayanan kesehatan dasar')
+            ->assertJsonPath('data.items.0.source_locks.rencana_tindak_lanjut', false)
+            ->assertJsonPath('data.items.0.rencana_tindak_lanjut', 'Tindak lanjut darurat pengadaan TW2');
     }
 }
