@@ -74,7 +74,6 @@ interface HybridRiskFieldProps {
   value: string | null | undefined
   canEdit: boolean
   isLocked: boolean
-  sourceLabel: string
   placeholder: string
   rows?: number
   onChange: (value: string) => void
@@ -84,27 +83,17 @@ export function HybridRiskField({
   value,
   canEdit,
   isLocked,
-  sourceLabel,
   placeholder,
   rows = 2,
   onChange,
 }: HybridRiskFieldProps) {
   if (!canEdit || isLocked) {
-    return (
-      <div className='space-y-1'>
-        <ReadOnlyText value={value} />
-        {canEdit && isLocked && (
-          <span className='inline-block text-[10px] font-medium text-emerald-700 dark:text-emerald-400 bg-emerald-500/10 border border-emerald-500/20 rounded px-1.5 py-0.5 print:hidden'>
-            {sourceLabel}
-          </span>
-        )}
-      </div>
-    )
+    return <ReadOnlyText value={value} />
   }
 
   return (
-    <div className='space-y-1'>
-      <div className='print:hidden space-y-1'>
+    <>
+      <div className='print:hidden'>
         <Textarea
           rows={rows}
           value={value ?? ''}
@@ -112,14 +101,11 @@ export function HybridRiskField({
           placeholder={placeholder}
           className='text-xs min-h-[58px] resize-y'
         />
-        <span className='block text-[10px] text-muted-foreground'>
-          Kosong di form risiko — isi opsional
-        </span>
       </div>
       <div className='hidden print:block'>
         <ReadOnlyText value={value} />
       </div>
-    </div>
+    </>
   )
 }
 
@@ -137,31 +123,20 @@ export function KeterjadianControl({
   onChange,
 }: KeterjadianControlProps) {
   if (!canEdit || isLocked) {
-    return (
-      <div className='space-y-1'>
-        {row.keterjadian_risiko ? (
-          <Badge
-            variant={
-              row.keterjadian_risiko === 'ya' ? 'destructive' : 'secondary'
-            }
-            className='text-[10px]'
-          >
-            {row.keterjadian_risiko === 'ya' ? 'Ya' : 'Tidak'}
-          </Badge>
-        ) : (
-          <span className='text-muted-foreground text-xs'>-</span>
-        )}
-        {canEdit && isLocked && (
-          <span className='block text-[10px] font-medium text-emerald-700 dark:text-emerald-400 bg-emerald-500/10 border border-emerald-500/20 rounded px-1.5 py-0.5 w-fit print:hidden'>
-            Dari Form 10
-          </span>
-        )}
-      </div>
+    return row.keterjadian_risiko ? (
+      <Badge
+        variant={row.keterjadian_risiko === 'ya' ? 'destructive' : 'secondary'}
+        className='text-[10px]'
+      >
+        {row.keterjadian_risiko === 'ya' ? 'Ya' : 'Tidak'}
+      </Badge>
+    ) : (
+      <span className='text-muted-foreground text-xs'>-</span>
     )
   }
 
   return (
-    <div className='space-y-1'>
+    <>
       <div className='print:hidden'>
         <Select
           value={row.keterjadian_risiko ?? 'none'}
@@ -188,11 +163,6 @@ export function KeterjadianControl({
           </SelectContent>
         </Select>
       </div>
-      {row.keterjadian_source === 'form_10_nihil' && (
-        <span className='block text-[10px] text-muted-foreground print:hidden'>
-          Default Nihil (Form 10)
-        </span>
-      )}
       <div className='hidden print:block'>
         <ReadOnlyText
           value={
@@ -204,6 +174,6 @@ export function KeterjadianControl({
           }
         />
       </div>
-    </div>
+    </>
   )
 }

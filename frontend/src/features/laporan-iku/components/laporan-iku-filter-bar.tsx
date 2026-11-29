@@ -95,11 +95,8 @@ export function LaporanIkuFilterBar({
           </div>
 
           <div className='space-y-1.5 min-w-0'>
-            <label className='text-xs font-semibold text-foreground flex items-center justify-between gap-2'>
-              <span>Penanggung Jawab</span>
-              <span className='text-[10px] font-normal text-muted-foreground shrink-0'>
-                Otomatis Kepala OPD
-              </span>
+            <label className='text-xs font-semibold text-foreground block'>
+              Penanggung Jawab
             </label>
             <div className='h-9 px-3 flex items-center rounded-md border bg-muted/40 text-xs font-medium text-foreground truncate'>
               {penanggungJawab || '-'}

@@ -231,7 +231,6 @@ describe('LaporanIkuFeature', () => {
     await expect
       .element(detailSheet.getByText('Target akreditasi puskesmas tertunda'))
       .toBeVisible()
-    await expect.element(detailSheet.getByText('Dari Form 3B/3C')).toBeVisible()
     expect(detailSheet.getByPlaceholder('Dampak terhadap IKU...').query()).toBeNull()
 
     // Close Sheet, toggle Tabel 16 Kolom, switch to 3c risk & fill fallback RTL textarea

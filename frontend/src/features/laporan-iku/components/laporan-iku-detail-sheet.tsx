@@ -212,16 +212,9 @@ export function LaporanIkuDetailSheet({
             </h4>
 
             <div className='space-y-1.5'>
-              <div className='flex items-center justify-between gap-2'>
-                <label className='text-xs font-semibold text-foreground'>
-                  Risiko Teridentifikasi (Form 3B / 3C)
-                </label>
-                {row.is_auto_linked_risk && selectedRiskKey && (
-                  <span className='text-[10px] font-medium text-emerald-700 dark:text-emerald-400 bg-emerald-500/10 border border-emerald-500/20 rounded px-1.5 py-0.5'>
-                    Otomatis dari Form 3B
-                  </span>
-                )}
-              </div>
+              <label className='text-xs font-semibold text-foreground block'>
+                Risiko Teridentifikasi
+              </label>
               {canEdit ? (
                 <SearchableSelect
                   value={selectedRiskKey}
@@ -264,7 +257,6 @@ export function LaporanIkuDetailSheet({
                   value={row.uraian_keterjadian}
                   canEdit={canEdit}
                   isLocked={locks.keterjadian}
-                  sourceLabel='Dari Form 10'
                   placeholder='Jelaskan kondisi aktual kejadian risiko di triwulan ini...'
                   rows={3}
                   onChange={(val) =>
@@ -284,7 +276,7 @@ export function LaporanIkuDetailSheet({
           {/* Section 3: Data Pengelolaan Risiko (Hybrid) */}
           <section className='space-y-3'>
             <h4 className='text-xs font-bold uppercase tracking-wider text-muted-foreground'>
-              3. Pengendalian &amp; Tindak Lanjut (Sumber Pengelolaan Risiko)
+              3. Pengendalian &amp; Tindak Lanjut
             </h4>
             <div className='grid grid-cols-1 sm:grid-cols-2 gap-4'>
               <div className='rounded-lg border bg-muted/15 p-3 space-y-1.5'>
@@ -295,7 +287,6 @@ export function LaporanIkuDetailSheet({
                   value={row.dampak_iku}
                   canEdit={canEdit}
                   isLocked={locks.dampak_iku}
-                  sourceLabel='Dari Form 3B/3C'
                   placeholder='Dampak terhadap IKU...'
                   rows={3}
                   onChange={(val) =>
@@ -312,7 +303,6 @@ export function LaporanIkuDetailSheet({
                   value={row.pengendalian_dilaksanakan}
                   canEdit={canEdit}
                   isLocked={locks.pengendalian_dilaksanakan}
-                  sourceLabel='Dari Form 4/RCA/9'
                   placeholder='Pengendalian / mitigasi...'
                   rows={3}
                   onChange={(val) =>
@@ -333,7 +323,6 @@ export function LaporanIkuDetailSheet({
                   value={row.rencana_tindak_lanjut}
                   canEdit={canEdit}
                   isLocked={locks.rencana_tindak_lanjut}
-                  sourceLabel='Dari Form 4/7'
                   placeholder='Rencana tindak lanjut...'
                   rows={3}
                   onChange={(val) =>
@@ -354,7 +343,6 @@ export function LaporanIkuDetailSheet({
                   value={row.pic_batas_waktu}
                   canEdit={canEdit}
                   isLocked={locks.pic_batas_waktu}
-                  sourceLabel='Dari Form 3B/7/9'
                   placeholder='PIC dan batas waktu...'
                   rows={3}
                   onChange={(val) =>

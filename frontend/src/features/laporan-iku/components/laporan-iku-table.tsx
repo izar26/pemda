@@ -225,7 +225,6 @@ export function LaporanIkuTable({
                       value={row.hambatan}
                       canEdit={canEdit}
                       isLocked={false}
-                      sourceLabel=''
                       placeholder='Hambatan / kendala...'
                       onChange={(val) =>
                         onUpdateField(row.indikator_penilaian_id, 'hambatan', val)
@@ -239,7 +238,7 @@ export function LaporanIkuTable({
                 {/* 10. Risiko Teridentifikasi */}
                 <td className='px-2.5 py-2 border-r'>
                   {canEdit && !forPrintOnly ? (
-                    <div className='space-y-1'>
+                    <>
                       <div className='print:hidden'>
                         <SearchableSelect
                           value={selectedRiskKey}
@@ -253,15 +252,10 @@ export function LaporanIkuTable({
                           className='h-8 text-xs'
                         />
                       </div>
-                      {row.is_auto_linked_risk && selectedRiskKey && (
-                        <span className='inline-block text-[10px] font-medium text-emerald-700 dark:text-emerald-400 bg-emerald-500/10 border border-emerald-500/20 rounded px-1.5 py-0.5 print:hidden'>
-                          Otomatis dari Form 3B
-                        </span>
-                      )}
                       <div className='hidden print:block'>
                         <ReadOnlyText value={row.risiko_teridentifikasi} />
                       </div>
-                    </div>
+                    </>
                   ) : (
                     <ReadOnlyText value={row.risiko_teridentifikasi} />
                   )}
@@ -285,7 +279,6 @@ export function LaporanIkuTable({
                     value={row.uraian_keterjadian}
                     canEdit={canEdit && !forPrintOnly}
                     isLocked={locks.keterjadian}
-                    sourceLabel='Dari Form 10'
                     placeholder='Kondisi aktual...'
                     onChange={(val) =>
                       onUpdateField(
@@ -303,7 +296,6 @@ export function LaporanIkuTable({
                     value={row.dampak_iku}
                     canEdit={canEdit && !forPrintOnly}
                     isLocked={locks.dampak_iku}
-                    sourceLabel='Dari Form 3B/3C'
                     placeholder='Dampak terhadap IKU...'
                     onChange={(val) =>
                       onUpdateField(
@@ -321,7 +313,6 @@ export function LaporanIkuTable({
                     value={row.pengendalian_dilaksanakan}
                     canEdit={canEdit && !forPrintOnly}
                     isLocked={locks.pengendalian_dilaksanakan}
-                    sourceLabel='Dari Form 4/RCA/9'
                     placeholder='Pengendalian / mitigasi...'
                     onChange={(val) =>
                       onUpdateField(
@@ -339,7 +330,6 @@ export function LaporanIkuTable({
                     value={row.rencana_tindak_lanjut}
                     canEdit={canEdit && !forPrintOnly}
                     isLocked={locks.rencana_tindak_lanjut}
-                    sourceLabel='Dari Form 4/7'
                     placeholder='Rencana tindak lanjut...'
                     onChange={(val) =>
                       onUpdateField(
@@ -357,7 +347,6 @@ export function LaporanIkuTable({
                     value={row.pic_batas_waktu}
                     canEdit={canEdit && !forPrintOnly}
                     isLocked={locks.pic_batas_waktu}
-                    sourceLabel='Dari Form 3B/7/9'
                     placeholder='PIC dan batas waktu...'
                     onChange={(val) =>
                       onUpdateField(
@@ -474,9 +463,6 @@ export function LaporanIkuTable({
                   activeDetailId === row.indikator_penilaian_id
                 const hasHambatan = Boolean(
                   row.hambatan && row.hambatan.trim() !== ''
-                )
-                const hasSumberRisiko = Boolean(
-                  row.dampak_iku || row.pengendalian_dilaksanakan
                 )
 
                 return (
@@ -601,12 +587,6 @@ export function LaporanIkuTable({
                             {hasHambatan && <Check className='h-2.5 w-2.5' />}
                             Hambatan
                           </span>
-                          {hasSumberRisiko && (
-                            <span className='inline-flex items-center gap-0.5 rounded px-1.5 py-0.5 text-[10px] bg-blue-500/10 text-blue-700 border border-blue-500/20 dark:text-blue-400 whitespace-nowrap'>
-                              <Check className='h-2.5 w-2.5' />
-                              Form 3B-9
-                            </span>
-                          )}
                         </div>
                       </div>
                     </div>
@@ -618,25 +598,18 @@ export function LaporanIkuTable({
                           Risiko Teridentifikasi:
                         </span>
                         {canEdit ? (
-                          <div className='min-w-0 flex-1 flex items-center gap-2'>
-                            <div className='min-w-0 flex-1'>
-                              <SearchableSelect
-                                value={selectedRiskKey}
-                                onValueChange={(val) =>
-                                  onSelectRisk(row.indikator_penilaian_id, val)
-                                }
-                                options={rowRiskOptions}
-                                placeholder='Pilih risiko teridentifikasi...'
-                                searchPlaceholder='Cari kode atau pernyataan risiko...'
-                                emptyMessage='Belum ada risiko teridentifikasi pada OPD ini.'
-                                className='h-8 text-xs bg-background'
-                              />
-                            </div>
-                            {row.is_auto_linked_risk && selectedRiskKey && (
-                              <span className='hidden xl:inline-block shrink-0 text-[10px] font-medium text-emerald-700 dark:text-emerald-400 bg-emerald-500/10 border border-emerald-500/20 rounded px-1.5 py-0.5'>
-                                Otomatis Form 3B
-                              </span>
-                            )}
+                          <div className='min-w-0 flex-1'>
+                            <SearchableSelect
+                              value={selectedRiskKey}
+                              onValueChange={(val) =>
+                                onSelectRisk(row.indikator_penilaian_id, val)
+                              }
+                              options={rowRiskOptions}
+                              placeholder='Pilih risiko teridentifikasi...'
+                              searchPlaceholder='Cari kode atau pernyataan risiko...'
+                              emptyMessage='Belum ada risiko teridentifikasi pada OPD ini.'
+                              className='h-8 text-xs bg-background'
+                            />
                           </div>
                         ) : (
                           <div className='min-w-0 flex-1'>
