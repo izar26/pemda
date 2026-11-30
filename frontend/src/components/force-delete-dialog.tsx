@@ -198,19 +198,20 @@ function ForceDeleteDialogContent({ target, onClose }: ForceDeleteDialogContentP
                     id='force-delete-ack'
                     checked={acknowledged}
                     onCheckedChange={(checked) => setAcknowledged(checked === true)}
+                    className='mt-0.5 shrink-0'
                   />
                   <Label
                     htmlFor='force-delete-ack'
-                    className='text-xs font-normal leading-relaxed cursor-pointer'
+                    className='block flex-1 min-w-0 text-xs font-normal leading-relaxed cursor-pointer'
                   >
                     Saya memahami bahwa seluruh data di atas akan dihapus{' '}
-                    <strong className='text-destructive'>permanen tanpa sisa</strong> dan tidak
-                    dapat dibatalkan (tidak ada undo).
+                    <strong className='text-destructive font-semibold'>permanen tanpa sisa</strong>{' '}
+                    dan tidak dapat dibatalkan (tidak ada undo).
                   </Label>
                 </div>
 
                 <div className='space-y-1.5'>
-                  <Label htmlFor='force-delete-phrase' className='text-xs'>
+                  <Label htmlFor='force-delete-phrase' className='block text-xs'>
                     Ketik <code className='font-mono font-bold text-destructive'>{phrase}</code>{' '}
                     untuk mengonfirmasi:
                   </Label>
