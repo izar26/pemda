@@ -77,13 +77,16 @@ class PengajuanRisikoService
 
     /**
      * Explicit forward from Kepala OPD to Evaluator once 100% of forms are approved.
+     *
+     * @param  array<string, mixed>  $signatureData
      */
     public function forwardToAuditor(
         string $submissionId,
         ?string $catatan,
-        User $kepalaOpdUser
+        User $kepalaOpdUser,
+        array $signatureData = []
     ): PengajuanPenilaianRisiko {
-        return $this->workflowService->forwardToAuditor($submissionId, $catatan, $kepalaOpdUser);
+        return $this->workflowService->forwardToAuditor($submissionId, $catatan, $kepalaOpdUser, $signatureData);
     }
 
     /**

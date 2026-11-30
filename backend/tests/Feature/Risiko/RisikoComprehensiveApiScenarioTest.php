@@ -385,13 +385,13 @@ class RisikoComprehensiveApiScenarioTest extends TestCase
         ]);
         $analisis3c->update(['rencana_tindak' => 'Revisi klausul kontrak penalti vendor logistik']);
 
-        // Form 8: Pengkomunikasian Pengendalian yang Dibangun (3B & 3C)
+        // Form 8: Pengkomunikasian Pengendalian yang Dibangun (khusus 3C; 3B dikecualikan)
         $this->putJson("/api/risiko/komunikasi-pengendalian/3b/{$item3b->id}", [
             'media_komunikasi' => 'Rapat Koordinasi Sarpras',
             'penyedia_informasi' => 'Bidang Sarpras Disdik',
             'penerima_informasi' => 'Kepala Dinas & Tim Teknis',
             'rencana_waktu' => 'Triwulan II 2026',
-        ])->assertOk();
+        ])->assertUnprocessable();
 
         $this->putJson("/api/risiko/komunikasi-pengendalian/3c/{$item3c->id}", [
             'media_komunikasi' => 'Rapat Koordinasi Pengadaan',
@@ -476,6 +476,9 @@ class RisikoComprehensiveApiScenarioTest extends TestCase
         }
         $this->postJson("/api/risiko/pengajuan/{$submissionId}/forward-auditor", [
             'catatan' => 'Disetujui untuk diperiksa Auditor Inspektorat.',
+            'ttd_data' => 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==',
+            'ttd_nama' => $this->kepalaOpdUser->name,
+            'ttd_jabatan' => 'Kepala OPD',
         ])->assertOk();
 
         $this->assertDatabaseHas('pengajuan_penilaian_risikos', [

@@ -12,6 +12,7 @@ import {
 import { useAuthStore } from '@/stores/auth-store'
 import { useActiveReviewForm } from './use-review-form-data'
 import { ReviewForwardBanner } from './wizard/review-forward-banner'
+import { ForwardAuditorSignatureDialog } from './wizard/forward-auditor-signature-dialog'
 import { ReviewHistoryDialog } from './wizard/review-history-dialog'
 import { ReviewRejectionDialog } from './wizard/review-rejection-dialog'
 import { ReviewResubmitDialog } from './wizard/review-resubmit-dialog'
@@ -435,24 +436,49 @@ export function ReviewRisikoWizard({
         histories={submission?.histories}
       />
 
-      <ConfirmDialog
-        open={isForwardConfirmOpen}
-        onOpenChange={setIsForwardConfirmOpen}
-        title={forwardConfirmTitle}
-        desc={forwardConfirmDesc}
-        confirmText={
-          forwardTierMutation.isPending ? (
-            <>
-              <Loader2 className='mr-1.5 h-3.5 w-3.5 animate-spin' />
-              Memproses...
-            </>
-          ) : (
-            `Ya, ${forwardActionLabel}`
-          )
-        }
-        handleConfirm={() => forwardTierMutation.mutate()}
-        isLoading={forwardTierMutation.isPending}
-      />
+      {isKepalaViewer ? (
+        <ForwardAuditorSignatureDialog
+          open={isForwardConfirmOpen}
+          onOpenChange={setIsForwardConfirmOpen}
+          defaultNama={
+            submission.kepala_opd_ttd_nama ||
+            submission.opd?.kepala ||
+            authUser?.name ||
+            ''
+          }
+          defaultNip={
+            submission.kepala_opd_ttd_nip || authUser?.nip || ''
+          }
+          defaultJabatan={
+            submission.kepala_opd_ttd_jabatan ||
+            (submission.opd?.nama ? `Kepala ${submission.opd.nama}` : 'Kepala SKPD')
+          }
+          defaultTempat={submission.kepala_opd_ttd_tempat || 'Cianjur'}
+          defaultTanggal={submission.kepala_opd_ttd_tanggal || undefined}
+          requiredStepsCount={requiredSteps.length}
+          isPending={forwardTierMutation.isPending}
+          onConfirm={(payload) => forwardTierMutation.mutate(payload)}
+        />
+      ) : (
+        <ConfirmDialog
+          open={isForwardConfirmOpen}
+          onOpenChange={setIsForwardConfirmOpen}
+          title={forwardConfirmTitle}
+          desc={forwardConfirmDesc}
+          confirmText={
+            forwardTierMutation.isPending ? (
+              <>
+                <Loader2 className='mr-1.5 h-3.5 w-3.5 animate-spin' />
+                Memproses...
+              </>
+            ) : (
+              `Ya, ${forwardActionLabel}`
+            )
+          }
+          handleConfirm={() => forwardTierMutation.mutate(undefined)}
+          isLoading={forwardTierMutation.isPending}
+        />
+      )}
     </div>
   )
 }

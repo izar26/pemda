@@ -267,6 +267,7 @@ export function TindakPengendalianPage({ form = '6' }: { form?: '5' | '6' }) {
       {selected && (
         <TindakDialog
           row={selected}
+          pemilikRisikoOptions={result.data?.meta?.pemilik_risiko_options}
           canEdit={canEdit(selected)}
           saving={save.isPending}
           onClose={() => setSelected(null)}

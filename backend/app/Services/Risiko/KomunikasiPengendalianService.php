@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace App\Services\Risiko;
 
 use App\Models\Perencanaan\PeriodePenilaian;
-use App\Models\Risiko\IdentifikasiRisikoOpdItem;
 use App\Models\Risiko\IdentifikasiRisikoOpdOperasionalItem;
 use App\Models\Risiko\KomunikasiPengendalianRisiko;
 use App\Models\Risiko\PengajuanPenilaianRisiko;
@@ -25,44 +24,39 @@ class KomunikasiPengendalianService
 
     public function query(string $opdId, string $periodeId): Builder
     {
-        $queries = [];
-        foreach ([
-            ['3b', 'identifikasi_risiko_opd_items', 'identifikasi_risiko_opds', 'identifikasi_risiko_opd_id', 'risiko_opd_item_id'],
-            ['3c', 'identifikasi_risiko_opd_operasional_items', 'identifikasi_risiko_opd_operasionals', 'identifikasi_risiko_opd_operasional_id', 'risiko_operasional_item_id'],
-        ] as [$source, $items, $documents, $documentKey, $analysisKey]) {
-            $queries[] = DB::table($items.' as i')
-                ->join($documents.' as d', 'd.id', '=', 'i.'.$documentKey)
-                ->join('analisis_risikos as a', 'a.'.$analysisKey, '=', 'i.id')
-                ->leftJoin('tindak_pengendalian_risikos as t', 't.analisis_risiko_id', '=', 'a.id')
-                ->leftJoin('komunikasi_pengendalian_risikos as k', 'k.analisis_risiko_id', '=', 'a.id')
-                ->where('d.opd_id', $opdId)->where('d.periode_penilaian_id', $periodeId)
-                ->whereRaw(AnalisisRisikoService::COMPLETE_SQL)
-                ->select(
-                    'i.id',
-                    'i.kode_risiko',
-                    'i.pernyataan_risiko',
-                    'i.kategori_risiko',
-                    'i.pemilik_risiko',
-                    'i.uraian_dampak',
-                    'i.urutan',
-                    'a.id as analysis_id',
-                    'a.is_prioritas_manual',
-                    'a.rencana_tindak',
-                    't.target_waktu',
-                    'k.id as komunikasi_id',
-                    'k.media_komunikasi',
-                    'k.penyedia_informasi',
-                    'k.penerima_informasi',
-                    DB::raw('COALESCE(k.rencana_waktu, t.target_waktu) as rencana_waktu'),
-                    'k.realisasi_waktu',
-                    'k.keterangan'
-                )
-                ->selectRaw('? as source', [$source])
-                ->selectRaw($this->skala->sql('a.residual_kemungkinan', 'a.residual_dampak').' as skala_residual')
-                ->selectRaw($this->skala->sql('t.treated_kemungkinan', 't.treated_dampak').' as skala_treated');
-        }
+        // Form 8 hanya memuat risiko prioritas dari Form 3C (operasional); 4 risiko strategis (3B) dikecualikan.
+        $operasionalQuery = DB::table('identifikasi_risiko_opd_operasional_items as i')
+            ->join('identifikasi_risiko_opd_operasionals as d', 'd.id', '=', 'i.identifikasi_risiko_opd_operasional_id')
+            ->join('analisis_risikos as a', 'a.risiko_operasional_item_id', '=', 'i.id')
+            ->leftJoin('tindak_pengendalian_risikos as t', 't.analisis_risiko_id', '=', 'a.id')
+            ->leftJoin('komunikasi_pengendalian_risikos as k', 'k.analisis_risiko_id', '=', 'a.id')
+            ->where('d.opd_id', $opdId)->where('d.periode_penilaian_id', $periodeId)
+            ->whereRaw(AnalisisRisikoService::COMPLETE_SQL)
+            ->select(
+                'i.id',
+                'i.kode_risiko',
+                'i.pernyataan_risiko',
+                'i.kategori_risiko',
+                'i.pemilik_risiko',
+                'i.uraian_dampak',
+                'i.urutan',
+                'a.id as analysis_id',
+                'a.is_prioritas_manual',
+                'a.rencana_tindak',
+                't.target_waktu',
+                'k.id as komunikasi_id',
+                'k.media_komunikasi',
+                'k.penyedia_informasi',
+                'k.penerima_informasi',
+                DB::raw('COALESCE(k.rencana_waktu, t.target_waktu) as rencana_waktu'),
+                'k.realisasi_waktu',
+                'k.keterangan'
+            )
+            ->selectRaw('? as source', ['3c'])
+            ->selectRaw($this->skala->sql('a.residual_kemungkinan', 'a.residual_dampak').' as skala_residual')
+            ->selectRaw($this->skala->sql('t.treated_kemungkinan', 't.treated_dampak').' as skala_treated');
 
-        return DB::query()->fromSub($queries[0]->unionAll($queries[1]), 'risiko_prioritas')
+        return DB::query()->fromSub($operasionalQuery, 'risiko_prioritas')
             ->where(fn (Builder $q) => $q->where('skala_residual', '>', 9)->orWhere('is_prioritas_manual', true));
     }
 
@@ -108,8 +102,11 @@ class KomunikasiPengendalianService
 
     public function save(string $source, string $itemId, array $data, User $user): object
     {
-        $model = $source === '3b' ? IdentifikasiRisikoOpdItem::class : IdentifikasiRisikoOpdOperasionalItem::class;
-        $item = $model::with('dokumen')->findOrFail($itemId);
+        if ($source !== '3c') {
+            throw ValidationException::withMessages(['risiko' => 'Form 8 hanya berlaku untuk risiko prioritas operasional (Form 3C).']);
+        }
+
+        $item = IdentifikasiRisikoOpdOperasionalItem::with('dokumen')->findOrFail($itemId);
         $opdId = (string) $item->dokumen->opd_id;
         $periodeId = (string) $item->dokumen->periode_penilaian_id;
         abort_unless($this->policy->edit($user, $opdId, $source), 403);

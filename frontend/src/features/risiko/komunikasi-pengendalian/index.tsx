@@ -34,7 +34,6 @@ export function KomunikasiPengendalianPage() {
   const { hasPermission } = usePermissions()
   const queryClient = useQueryClient()
   const [selected, setSelected] = useState<KomunikasiRow | null>(null)
-  const [source, setSource] = useState('')
   const [status, setStatus] = useState('')
   const [search, setSearch] = useState('')
   const [pageState, setPageState] = useState({ context: '', page: 1 })
@@ -52,11 +51,10 @@ export function KomunikasiPengendalianPage() {
       periodeId,
       page,
       search,
-      source,
       status,
     ],
     queryFn: () =>
-      komunikasiApi.list(opdId, periodeId!, page, search, source, status),
+      komunikasiApi.list(opdId, periodeId!, page, search, '3c', status),
     enabled: Boolean(opdId && periodeId && wizard.readiness?.is_6_complete),
   })
 
@@ -144,7 +142,8 @@ export function KomunikasiPengendalianPage() {
 
         <p className='text-sm text-muted-foreground'>
           Tentukan media komunikasi, penyedia dan penerima informasi, serta
-          jadwal pengkomunikasian untuk setiap risiko prioritas.
+          jadwal pengkomunikasian untuk setiap risiko prioritas operasional
+          (Form 3C).
         </p>
 
         {!wizard.readiness?.is_6_complete ? (
@@ -164,22 +163,6 @@ export function KomunikasiPengendalianPage() {
                   setPage(1)
                 }}
               />
-              <Select
-                value={source || 'all'}
-                onValueChange={(val) => {
-                  setSource(val === 'all' ? '' : val)
-                  setPage(1)
-                }}
-              >
-                <SelectTrigger className='w-full sm:w-[180px]'>
-                  <SelectValue placeholder='Semua sumber' />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value='all'>Semua sumber</SelectItem>
-                  <SelectItem value='3b'>Strategis OPD</SelectItem>
-                  <SelectItem value='3c'>Operasional OPD</SelectItem>
-                </SelectContent>
-              </Select>
 
               <Select
                 value={status || 'all'}

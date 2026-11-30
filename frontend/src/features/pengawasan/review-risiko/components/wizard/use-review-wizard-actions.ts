@@ -4,6 +4,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import {
   pengajuanRisikoService,
+  type ForwardToAuditorPayload,
   type PengajuanPenilaianRisiko,
 } from '@/services/pengajuan-risiko-service'
 import type { ViewerTier } from './review-step-status'
@@ -145,9 +146,15 @@ export function useReviewWizardActions({
   })
 
   const forwardTierMutation = useMutation({
-    mutationFn: async () => {
+    mutationFn: async (kepalaSignaturePayload?: ForwardToAuditorPayload) => {
       if (isKepalaViewer) {
-        return pengajuanRisikoService.forwardToAuditor(submissionId)
+        if (!kepalaSignaturePayload) {
+          throw new Error('Tanda tangan Kepala SKPD wajib disertakan.')
+        }
+        return pengajuanRisikoService.forwardToAuditor(
+          submissionId,
+          kepalaSignaturePayload
+        )
       }
       if (isAuditorViewer) {
         return pengajuanRisikoService.forwardToPengawas(submissionId)
@@ -163,9 +170,13 @@ export function useReviewWizardActions({
     onError: (
       err: AxiosError<{ message?: string; errors?: Record<string, string[]> }>
     ) => {
+      const errors = err.response?.data?.errors
+      const firstError = errors
+        ? Object.values(errors).flat().find(Boolean)
+        : undefined
       toast.error(
-        err.response?.data?.message ||
-          err.response?.data?.errors?.status?.[0] ||
+        firstError ||
+          err.response?.data?.message ||
           'Gagal meneruskan berkas.'
       )
     },

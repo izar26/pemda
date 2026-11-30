@@ -1,5 +1,6 @@
 import apiClient from '@/lib/api-client'
 import type {
+  ForwardToAuditorPayload,
   PendingCountsResponse,
   PengajuanPenilaianRisiko,
   ReadinessResponse,
@@ -66,14 +67,12 @@ export const opdSubmissionService = {
 
   async forwardToAuditor(
     submissionId: string,
-    payload?: {
-      catatan?: string
-    }
+    payload: ForwardToAuditorPayload
   ): Promise<{ message: string; data: PengajuanPenilaianRisiko }> {
     const response = await apiClient.post<{
       message: string
       data: PengajuanPenilaianRisiko
-    }>(`/risiko/pengajuan/${submissionId}/forward-auditor`, payload || {})
+    }>(`/risiko/pengajuan/${submissionId}/forward-auditor`, payload)
     return response.data
   },
 

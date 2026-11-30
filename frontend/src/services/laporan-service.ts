@@ -27,7 +27,9 @@ export interface LaporanPenandatangan {
   nama: string
   nip: string
   jabatan: string
+  tempat?: string | null
   tanggal: string
+  ttd_data?: string | null
 }
 
 export interface LaporanData<TContent = unknown> {

@@ -39,10 +39,21 @@ export interface PrioritasCandidateRow {
   is_prioritas_manual: boolean
 }
 
+export interface PemilikRisikoOption {
+  id: string
+  nama: string
+}
+
 export type TindakInput = Pick<TindakRow, 'celah_pengendalian' | 'rencana_tindak' | 'penanggung_jawab' | 'target_waktu' | 'treated_kemungkinan' | 'treated_dampak'>
 export interface TindakResponse {
   data: TindakRow[]
-  meta: { current_page: number; last_page: number; per_page: number; total: number }
+  meta: {
+    current_page: number
+    last_page: number
+    per_page: number
+    total: number
+    pemilik_risiko_options?: PemilikRisikoOption[]
+  }
 }
 
 export const tindakApi = {

@@ -351,8 +351,11 @@ class PerFormApprovalAndRevisionFlowTest extends TestCase
         $this->assertEquals('approved', $items['3b']->status_kepala_opd);
 
         // 4. Cannot forward to Evaluator yet (not 100% approved & 2 forms in yellow revision)
-        $this->postJson("/api/risiko/pengajuan/{$submission->id}/forward-auditor")
-            ->assertStatus(422);
+        $this->postJson("/api/risiko/pengajuan/{$submission->id}/forward-auditor", [
+            'ttd_data' => 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==',
+            'ttd_nama' => $this->kepalaOpd->name,
+            'ttd_jabatan' => 'Kepala OPD',
+        ])->assertStatus(422);
     }
 
     public function test_operator_can_only_edit_rejected_forms_and_resubmit_single_or_all(): void
@@ -428,8 +431,11 @@ class PerFormApprovalAndRevisionFlowTest extends TestCase
             'status' => 'approved',
         ])->assertStatus(200);
 
-        $this->postJson("/api/risiko/pengajuan/{$submission->id}/forward-auditor")
-            ->assertStatus(200);
+        $this->postJson("/api/risiko/pengajuan/{$submission->id}/forward-auditor", [
+            'ttd_data' => 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==',
+            'ttd_nama' => $this->kepalaOpd->name,
+            'ttd_jabatan' => 'Kepala OPD',
+        ])->assertStatus(200);
 
         $submission->refresh();
         $this->assertEquals(PengajuanPenilaianRisiko::TIER_AUDITOR, $submission->current_tier);
@@ -449,7 +455,11 @@ class PerFormApprovalAndRevisionFlowTest extends TestCase
                 'status' => 'approved',
             ])->assertStatus(200);
         }
-        $this->postJson("/api/risiko/pengajuan/{$submission->id}/forward-auditor")->assertStatus(200);
+        $this->postJson("/api/risiko/pengajuan/{$submission->id}/forward-auditor", [
+            'ttd_data' => 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==',
+            'ttd_nama' => $this->kepalaOpd->name,
+            'ttd_jabatan' => 'Kepala OPD',
+        ])->assertStatus(200);
 
         Sanctum::actingAs($this->evaluator);
         foreach ($codes as $code) {
@@ -566,7 +576,11 @@ class PerFormApprovalAndRevisionFlowTest extends TestCase
                 'status' => 'approved',
             ])->assertStatus(200);
         }
-        $this->postJson("/api/risiko/pengajuan/{$submission->id}/forward-auditor")->assertStatus(200);
+        $this->postJson("/api/risiko/pengajuan/{$submission->id}/forward-auditor", [
+            'ttd_data' => 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==',
+            'ttd_nama' => $this->kepalaOpd->name,
+            'ttd_jabatan' => 'Kepala OPD',
+        ])->assertStatus(200);
 
         Sanctum::actingAs($this->evaluator);
         foreach ($codes as $code) {

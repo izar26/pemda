@@ -48,12 +48,16 @@ class PengajuanWorkflowService
         return $this->kepalaOpdStage->reviewByKepalaOpd($submissionId, $status, $catatan, $kepalaOpdUser, $formCode);
     }
 
+    /**
+     * @param  array<string, mixed>  $signatureData
+     */
     public function forwardToAuditor(
         string $submissionId,
         ?string $catatan,
         User $kepalaOpdUser,
+        array $signatureData = [],
     ): PengajuanPenilaianRisiko {
-        return $this->kepalaOpdStage->forwardToAuditor($submissionId, $catatan, $kepalaOpdUser);
+        return $this->kepalaOpdStage->forwardToAuditor($submissionId, $catatan, $kepalaOpdUser, $signatureData);
     }
 
     public function delegateRevisionToOperator(

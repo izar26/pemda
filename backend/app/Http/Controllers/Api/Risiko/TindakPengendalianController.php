@@ -21,7 +21,12 @@ class TindakPengendalianController extends Controller
         $data = $request->validated();
         $result = $this->service->list($data['opd_id'], $data['periode_penilaian_id'], $request->user(), $data);
 
-        return response()->json(['data' => TindakPengendalianResource::collection($result['items']), 'meta' => $result['pagination']]);
+        return response()->json([
+            'data' => TindakPengendalianResource::collection($result['items']),
+            'meta' => array_merge($result['pagination'], [
+                'pemilik_risiko_options' => $this->service->pemilikRisikoOptions(),
+            ]),
+        ]);
     }
 
     public function candidates(CurrentAnalisisRisikoRequest $request): JsonResponse

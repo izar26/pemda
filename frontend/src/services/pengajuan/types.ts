@@ -23,6 +23,16 @@ export type SubmissionStatus =
 
 export type ItemStatus = 'draft' | 'submitted' | 'approved' | 'rejected'
 
+export interface ForwardToAuditorPayload {
+  catatan?: string
+  ttd_data: string
+  ttd_nama: string
+  ttd_nip?: string
+  ttd_jabatan: string
+  ttd_tempat?: string
+  ttd_tanggal?: string
+}
+
 export interface SubmissionItem {
   id: string
   pengajuan_id: string
@@ -67,6 +77,12 @@ export interface PengajuanPenilaianRisiko {
   current_tier: SubmissionTier
   submitted_at: string | null
   kepala_opd_approved_at?: string | null
+  kepala_opd_ttd_data?: string | null
+  kepala_opd_ttd_nama?: string | null
+  kepala_opd_ttd_nip?: string | null
+  kepala_opd_ttd_jabatan?: string | null
+  kepala_opd_ttd_tempat?: string | null
+  kepala_opd_ttd_tanggal?: string | null
   approved_by_kepala_opd_at?: string | null
   auditor_reviewed_at?: string | null
   approved_by_auditor_at?: string | null
@@ -79,6 +95,7 @@ export interface PengajuanPenilaianRisiko {
     kode: string
     nama: string
     kategori: string | null
+    kepala?: string | null
   }
   periode_penilaian?: {
     id: string

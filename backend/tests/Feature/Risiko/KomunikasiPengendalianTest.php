@@ -10,6 +10,8 @@ use App\Models\Perencanaan\PeriodePenilaian;
 use App\Models\Risiko\AnalisisRisiko;
 use App\Models\Risiko\IdentifikasiRisikoOpd;
 use App\Models\Risiko\IdentifikasiRisikoOpdItem;
+use App\Models\Risiko\IdentifikasiRisikoOpdOperasional;
+use App\Models\Risiko\IdentifikasiRisikoOpdOperasionalItem;
 use App\Models\Risiko\KomunikasiPengendalianRisiko;
 use App\Models\Risiko\PengajuanPenilaianRisiko;
 use App\Models\Risiko\PengajuanPenilaianRisikoItem;
@@ -39,7 +41,9 @@ class KomunikasiPengendalianTest extends TestCase
 
     protected User $auditorUser;
 
-    protected IdentifikasiRisikoOpdItem $priorityItem;
+    protected IdentifikasiRisikoOpdOperasionalItem $priorityItem;
+
+    protected IdentifikasiRisikoOpdItem $strategicPriorityItem;
 
     protected AnalisisRisiko $priorityAnalysis;
 
@@ -88,14 +92,51 @@ class KomunikasiPengendalianTest extends TestCase
             'is_active' => true,
         ]);
 
-        $doc = IdentifikasiRisikoOpd::create([
+        $docStrategis = IdentifikasiRisikoOpd::create([
             'opd_id' => $this->opd->id,
             'periode_penilaian_id' => $this->periode->id,
         ]);
 
-        // Priority risk: residual (3, 4) -> score 18 (> 9)
-        $this->priorityItem = IdentifikasiRisikoOpdItem::create([
-            'identifikasi_risiko_opd_id' => $doc->id,
+        // Strategic priority risk (3b): residual (3, 4) -> must be excluded from Form 8
+        $this->strategicPriorityItem = IdentifikasiRisikoOpdItem::create([
+            'identifikasi_risiko_opd_id' => $docStrategis->id,
+            'kode_risiko' => 'RSO.STRAT.001',
+            'pernyataan_risiko' => 'Risiko Strategis OPD',
+            'kategori_risiko' => 'Strategis',
+            'pemilik_risiko' => 'Kepala SKPD',
+        ]);
+
+        $strategicAnalysis = AnalisisRisiko::create([
+            'risiko_opd_item_id' => $this->strategicPriorityItem->id,
+            'kriteria_kemungkinan' => 'Frekuensi',
+            'inheren_kemungkinan' => 4,
+            'kriteria_dampak' => 'Keuangan',
+            'inheren_dampak' => 4,
+            'residual_kriteria_kemungkinan' => 'Frekuensi',
+            'residual_kemungkinan' => 3,
+            'residual_kriteria_dampak' => 'Keuangan',
+            'residual_dampak' => 4,
+            'pengendalian_ada' => false,
+            'rencana_tindak' => 'Tindak strategis',
+        ]);
+
+        TindakPengendalianRisiko::create([
+            'analisis_risiko_id' => $strategicAnalysis->id,
+            'celah_pengendalian' => 'Celah strategis',
+            'penanggung_jawab' => 'Kepala SKPD',
+            'target_waktu' => 'Triwulan II 2026',
+            'treated_kemungkinan' => 2,
+            'treated_dampak' => 2,
+        ]);
+
+        $docOperasional = IdentifikasiRisikoOpdOperasional::create([
+            'opd_id' => $this->opd->id,
+            'periode_penilaian_id' => $this->periode->id,
+        ]);
+
+        // Operational priority risk (3c): residual (3, 4) -> included in Form 8
+        $this->priorityItem = IdentifikasiRisikoOpdOperasionalItem::create([
+            'identifikasi_risiko_opd_operasional_id' => $docOperasional->id,
             'kode_risiko' => 'RSO.001',
             'pernyataan_risiko' => 'Kerusakan Jalan Utama',
             'kategori_risiko' => 'Operasional',
@@ -103,7 +144,7 @@ class KomunikasiPengendalianTest extends TestCase
         ]);
 
         $this->priorityAnalysis = AnalisisRisiko::create([
-            'risiko_opd_item_id' => $this->priorityItem->id,
+            'risiko_operasional_item_id' => $this->priorityItem->id,
             'kriteria_kemungkinan' => 'Frekuensi',
             'inheren_kemungkinan' => 4,
             'kriteria_dampak' => 'Keuangan',
@@ -126,8 +167,8 @@ class KomunikasiPengendalianTest extends TestCase
         ]);
 
         // Low risk: residual (1, 2) -> score 2 (<= 9)
-        $lowItem = IdentifikasiRisikoOpdItem::create([
-            'identifikasi_risiko_opd_id' => $doc->id,
+        $lowItem = IdentifikasiRisikoOpdOperasionalItem::create([
+            'identifikasi_risiko_opd_operasional_id' => $docOperasional->id,
             'kode_risiko' => 'RSO.002',
             'pernyataan_risiko' => 'Keterlambatan Surat',
             'kategori_risiko' => 'Administrasi',
@@ -135,7 +176,7 @@ class KomunikasiPengendalianTest extends TestCase
         ]);
 
         AnalisisRisiko::create([
-            'risiko_opd_item_id' => $lowItem->id,
+            'risiko_operasional_item_id' => $lowItem->id,
             'kriteria_kemungkinan' => 'Frekuensi',
             'inheren_kemungkinan' => 2,
             'kriteria_dampak' => 'Operasional',
@@ -178,12 +219,15 @@ class KomunikasiPengendalianTest extends TestCase
             'keterangan' => 'Dilakukan evaluasi mingguan',
         ];
 
-        $response = $this->putJson("/api/risiko/komunikasi-pengendalian/3b/{$this->priorityItem->id}", $payload);
+        $response = $this->putJson("/api/risiko/komunikasi-pengendalian/3c/{$this->priorityItem->id}", $payload);
 
         $response->assertOk()
             ->assertJsonPath('message', 'Pengkomunikasian pengendalian tersimpan.')
             ->assertJsonPath('data.media_komunikasi', 'Rapat Koordinasi Lapangan')
             ->assertJsonPath('data.complete', true);
+
+        $this->putJson("/api/risiko/komunikasi-pengendalian/3b/{$this->strategicPriorityItem->id}", $payload)
+            ->assertUnprocessable();
 
         $this->assertDatabaseHas('komunikasi_pengendalian_risikos', [
             'analisis_risiko_id' => $this->priorityAnalysis->id,
@@ -198,7 +242,7 @@ class KomunikasiPengendalianTest extends TestCase
     {
         Sanctum::actingAs($this->otherOpdUser);
 
-        $this->putJson("/api/risiko/komunikasi-pengendalian/3b/{$this->priorityItem->id}", [
+        $this->putJson("/api/risiko/komunikasi-pengendalian/3c/{$this->priorityItem->id}", [
             'media_komunikasi' => 'Hacked Media',
             'penyedia_informasi' => 'Bad Actor',
             'penerima_informasi' => 'Target',

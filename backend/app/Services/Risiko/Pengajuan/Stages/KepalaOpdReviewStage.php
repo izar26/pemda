@@ -167,10 +167,14 @@ class KepalaOpdReviewStage
         });
     }
 
+    /**
+     * @param  array<string, mixed>  $signatureData
+     */
     public function forwardToAuditor(
         string $submissionId,
         ?string $catatan,
         User $kepalaOpdUser,
+        array $signatureData = [],
     ): PengajuanPenilaianRisiko {
         $submission = PengajuanPenilaianRisiko::with('items')->findOrFail($submissionId);
         $this->authGuard->assertKepalaOpdAuthorized(
@@ -185,8 +189,8 @@ class KepalaOpdReviewStage
             ]);
         }
 
-        return DB::transaction(function () use ($submission, $catatan, $kepalaOpdUser) {
-            $lockedSubmission = PengajuanPenilaianRisiko::lockForUpdate()->find($submission->id);
+        return DB::transaction(function () use ($submission, $catatan, $kepalaOpdUser, $signatureData) {
+            $lockedSubmission = PengajuanPenilaianRisiko::with('opd')->lockForUpdate()->find($submission->id);
             if (! $lockedSubmission || $lockedSubmission->current_tier !== PengajuanPenilaianRisiko::TIER_KEPALA_OPD) {
                 throw ValidationException::withMessages(['status' => ['Pengajuan tidak berada pada tahap persetujuan Kepala OPD.']]);
             }
@@ -198,11 +202,30 @@ class KepalaOpdReviewStage
                 'Seluruh formulir wajib disetujui (100% hijau dan tidak ada yang sedang direvisi) sebelum dapat dikirim ke Evaluator.'
             );
 
+            $ttdNama = isset($signatureData['ttd_nama']) && trim((string) $signatureData['ttd_nama']) !== ''
+                ? trim((string) $signatureData['ttd_nama'])
+                : ($lockedSubmission->kepala_opd_ttd_nama ?? $kepalaOpdUser->name);
+            $ttdNip = isset($signatureData['ttd_nip']) && trim((string) $signatureData['ttd_nip']) !== ''
+                ? trim((string) $signatureData['ttd_nip'])
+                : ($lockedSubmission->kepala_opd_ttd_nip ?? $kepalaOpdUser->nip);
+            $ttdJabatan = isset($signatureData['ttd_jabatan']) && trim((string) $signatureData['ttd_jabatan']) !== ''
+                ? trim((string) $signatureData['ttd_jabatan'])
+                : ($lockedSubmission->kepala_opd_ttd_jabatan ?? ($lockedSubmission->opd ? 'Kepala '.$lockedSubmission->opd->nama : null));
+            $ttdTempat = isset($signatureData['ttd_tempat']) && trim((string) $signatureData['ttd_tempat']) !== ''
+                ? trim((string) $signatureData['ttd_tempat'])
+                : ($lockedSubmission->kepala_opd_ttd_tempat ?? 'Cianjur');
+
             $lockedSubmission->update([
                 'status' => PengajuanPenilaianRisiko::STATUS_SUBMITTED_TO_AUDITOR,
                 'current_tier' => PengajuanPenilaianRisiko::TIER_AUDITOR,
                 'kepala_opd_id' => $kepalaOpdUser->id,
                 'kepala_opd_approved_at' => now(),
+                'kepala_opd_ttd_data' => $signatureData['ttd_data'] ?? $lockedSubmission->kepala_opd_ttd_data,
+                'kepala_opd_ttd_nama' => $ttdNama,
+                'kepala_opd_ttd_nip' => $ttdNip,
+                'kepala_opd_ttd_jabatan' => $ttdJabatan,
+                'kepala_opd_ttd_tempat' => $ttdTempat,
+                'kepala_opd_ttd_tanggal' => $signatureData['ttd_tanggal'] ?? ($lockedSubmission->kepala_opd_ttd_tanggal ?? now()->toDateString()),
             ]);
 
             foreach ($allItems as $item) {
@@ -229,6 +252,8 @@ class KepalaOpdReviewStage
                     'pengajuan_id' => $lockedSubmission->id,
                     'opd_id' => $lockedSubmission->opd_id,
                     'catatan' => $catatan,
+                    'has_signature' => filled($lockedSubmission->kepala_opd_ttd_data),
+                    'ttd_nama' => $ttdNama,
                 ],
                 auditableType: PengajuanPenilaianRisiko::class,
                 auditableId: $lockedSubmission->id,

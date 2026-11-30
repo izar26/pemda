@@ -34,7 +34,7 @@ class PemantauanPengendalianService
                 ->join($documents.' as d', 'd.id', '=', 'i.'.$documentKey)
                 ->join('analisis_risikos as a', 'a.'.$analysisKey, '=', 'i.id')
                 ->leftJoin('tindak_pengendalian_risikos as t', 't.analisis_risiko_id', '=', 'a.id')
-                ->join('komunikasi_pengendalian_risikos as k', 'k.analisis_risiko_id', '=', 'a.id')
+                ->leftJoin('komunikasi_pengendalian_risikos as k', 'k.analisis_risiko_id', '=', 'a.id')
                 ->leftJoin('pemantauan_pengendalian_risikos as p', 'p.analisis_risiko_id', '=', 'a.id')
                 ->where('d.opd_id', $opdId)->where('d.periode_penilaian_id', $periodeId)
                 ->whereRaw(AnalisisRisikoService::COMPLETE_SQL)

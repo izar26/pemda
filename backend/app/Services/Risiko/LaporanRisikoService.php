@@ -43,13 +43,21 @@ class LaporanRisikoService
 
         $isApproved = (bool) ($submission && $submission->status === PengajuanPenilaianRisiko::STATUS_APPROVED);
 
-        // 2. Tentukan pejabat penandatangan
-        $penandatanganNama = $submission?->kepalaOpd?->name ?? $opd->kepala ?? '........................';
-        $penandatanganNip = $submission?->kepalaOpd?->nip ?? '........................';
-        $penandatanganJabatan = 'Kepala '.$opd->nama;
-        $tanggalPengesahan = $submission?->approved_at
-            ? $submission->approved_at->translatedFormat('d F Y')
-            : now()->translatedFormat('d F Y');
+        // 2. Tentukan pejabat penandatangan (prioritaskan pengesahan Kepala SKPD tersimpan)
+        $penandatanganNama = $submission?->kepala_opd_ttd_nama
+            ?: ($submission?->kepalaOpd?->name ?? $opd->kepala ?? '........................');
+        $penandatanganNip = $submission?->kepala_opd_ttd_nip
+            ?: ($submission?->kepalaOpd?->nip ?? '........................');
+        $penandatanganJabatan = $submission?->kepala_opd_ttd_jabatan
+            ?: ('Kepala '.$opd->nama);
+        $penandatanganTempat = $submission?->kepala_opd_ttd_tempat ?: 'Cianjur';
+        $tanggalPengesahan = $submission?->kepala_opd_ttd_tanggal
+            ? $submission->kepala_opd_ttd_tanggal->translatedFormat('d F Y')
+            : ($submission?->kepala_opd_approved_at
+                ? $submission->kepala_opd_approved_at->translatedFormat('d F Y')
+                : ($submission?->approved_at
+                    ? $submission->approved_at->translatedFormat('d F Y')
+                    : now()->translatedFormat('d F Y')));
 
         // 3. Ambil data formulir dari handler
         $content = null;
@@ -89,7 +97,9 @@ class LaporanRisikoService
                 'nama' => $penandatanganNama,
                 'nip' => $penandatanganNip,
                 'jabatan' => $penandatanganJabatan,
+                'tempat' => $penandatanganTempat,
                 'tanggal' => $tanggalPengesahan,
+                'ttd_data' => $submission?->kepala_opd_ttd_data,
             ],
             'content' => $content,
         ];

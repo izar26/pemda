@@ -374,4 +374,32 @@ class LaporanRisikoUnifiedTest extends TestCase
         $response->assertOk()
             ->assertJsonPath('data.opd.id', $this->opd->id);
     }
+
+    public function test_get_laporan_prioritizes_saved_kepala_opd_manual_signature(): void
+    {
+        $fakePng = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
+
+        PengajuanPenilaianRisiko::create([
+            'opd_id' => $this->opd->id,
+            'periode_penilaian_id' => $this->periode->id,
+            'status' => PengajuanPenilaianRisiko::STATUS_SUBMITTED_TO_AUDITOR,
+            'current_tier' => PengajuanPenilaianRisiko::TIER_AUDITOR,
+            'kepala_opd_ttd_data' => $fakePng,
+            'kepala_opd_ttd_nama' => 'dr. Sinta Dewi, M.Kes',
+            'kepala_opd_ttd_nip' => '197704052003122004',
+            'kepala_opd_ttd_jabatan' => 'Kepala Dinas Kesehatan Kab. Cianjur',
+            'kepala_opd_ttd_tempat' => 'Cianjur',
+            'kepala_opd_ttd_tanggal' => '2026-12-01',
+        ]);
+
+        $response = $this->actingAs($this->superadmin, 'sanctum')
+            ->getJson("/api/risiko/laporan/2b?opd_id={$this->opd->id}&tahun=2026");
+
+        $response->assertOk()
+            ->assertJsonPath('data.penandatangan.nama', 'dr. Sinta Dewi, M.Kes')
+            ->assertJsonPath('data.penandatangan.nip', '197704052003122004')
+            ->assertJsonPath('data.penandatangan.jabatan', 'Kepala Dinas Kesehatan Kab. Cianjur')
+            ->assertJsonPath('data.penandatangan.tempat', 'Cianjur')
+            ->assertJsonPath('data.penandatangan.ttd_data', $fakePng);
+    }
 }

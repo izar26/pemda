@@ -531,24 +531,50 @@ class SuperiorRevisionWorkflowTest extends TestCase
         $this->assertStringContainsString('D. PETA TREATED RISK', $joinedHeaders);
         $this->assertStringContainsString('E. REKAPITULASI JUMLAH RISIKO PER ZONA', $joinedHeaders);
 
-        // Revision 8 & 9: Form 8 downstream -> Form 9 blocked/empty before Form 8, prefills realisasi_waktu_pemantauan
+        // Revision 8 & 9: Form 8 mengecualikan 3B (khusus 3C), sedangkan Form 9 tetap memuat 3B via LEFT JOIN & 3C dari Form 8
         $handler8 = app(KomunikasiPengendalian8Handler::class);
         $handler9 = app(PemantauanPengendalian9Handler::class);
         $this->assertSame(['9'], $handler8->getDownstreamFormCodes());
 
+        // 3B tidak muncul di Form 8 dan gagal disimpan ke Form 8 (khusus 3C)
+        $this->getJson("/api/risiko/komunikasi-pengendalian?opd_id={$this->opd->id}&periode_penilaian_id={$this->periode->id}")
+            ->assertOk()
+            ->assertJsonCount(0, 'data');
+        $this->putJson("/api/risiko/komunikasi-pengendalian/3b/{$item3b->id}", [
+            'media_komunikasi' => 'Ditolak 3B',
+            'penyedia_informasi' => 'Kabid Bina Marga',
+            'penerima_informasi' => 'Kepala DPUPR',
+            'rencana_waktu' => 'Mei 2027',
+        ])->assertUnprocessable();
+
+        // Promosikan 3C agar muncul di Form 8 & Form 9
+        $this->patchJson("/api/risiko/tindak-pengendalian/3c/{$item3c->id}/prioritas", [
+            'is_prioritas_manual' => true,
+        ])->assertOk();
+        $this->putJson("/api/risiko/tindak-pengendalian/3c/{$item3c->id}", [
+            'celah_pengendalian' => 'Celah operasional 3C',
+            'rencana_tindak' => 'Monitoring harian operator',
+            'penanggung_jawab' => 'Kasie Operasional',
+            'target_waktu' => 'Triwulan II 2027',
+            'treated_kemungkinan' => 1,
+            'treated_dampak' => 1,
+        ])->assertOk();
+
+        // Form 8 hanya menampilkan item 3C (bukan 3B)
         $this->getJson("/api/risiko/komunikasi-pengendalian?opd_id={$this->opd->id}&periode_penilaian_id={$this->periode->id}")
             ->assertOk()
             ->assertJsonCount(1, 'data')
-            ->assertJsonPath('data.0.id', $item3b->id);
+            ->assertJsonPath('data.0.id', $item3c->id)
+            ->assertJsonPath('data.0.source', '3c');
 
-        // Form 9 returns 0 items before Form 8 is saved
+        // Form 9 tetap menampilkan 3B & 3C via LEFT JOIN sebelum Form 8 terisi
         $this->getJson("/api/risiko/pemantauan-pengendalian?opd_id={$this->opd->id}&periode_penilaian_id={$this->periode->id}")
             ->assertOk()
-            ->assertJsonCount(0, 'data');
+            ->assertJsonCount(2, 'data');
         $this->assertFalse($handler9->isComplete($this->opd->id, $this->periode->id));
 
-        // Save Form 8 with realisasi_waktu
-        $this->putJson("/api/risiko/komunikasi-pengendalian/3b/{$item3b->id}", [
+        // Save Form 8 (3C) with realisasi_waktu
+        $this->putJson("/api/risiko/komunikasi-pengendalian/3c/{$item3c->id}", [
             'media_komunikasi' => 'Rapat Evaluasi Infrastruktur',
             'penyedia_informasi' => 'Kabid Bina Marga',
             'penerima_informasi' => 'Kepala DPUPR',
@@ -556,27 +582,36 @@ class SuperiorRevisionWorkflowTest extends TestCase
             'realisasi_waktu' => 'Juni 2027',
         ])->assertOk();
 
-        // Form 9 lists the item with prefilled realisasi_waktu_pemantauan from Form 8
-        $this->getJson("/api/risiko/pemantauan-pengendalian?opd_id={$this->opd->id}&periode_penilaian_id={$this->periode->id}")
+        // Form 9 menampilkan realisasi_waktu_pemantauan 3C ter-prefill dari Form 8 sekaligus tetap mengizinkan 3B tanpa Form 8
+        $this->getJson("/api/risiko/pemantauan-pengendalian?opd_id={$this->opd->id}&periode_penilaian_id={$this->periode->id}&source=3c")
             ->assertOk()
             ->assertJsonCount(1, 'data')
             ->assertJsonPath('data.0.media_komunikasi', 'Rapat Evaluasi Infrastruktur')
             ->assertJsonPath('data.0.komunikasi_realisasi_waktu', 'Juni 2027')
             ->assertJsonPath('data.0.realisasi_waktu_pemantauan', 'Juni 2027');
 
-        // Saving Form 9 omitting realisasi_waktu_pemantauan persists Form 8 realisasi_waktu
-        $this->putJson("/api/risiko/pemantauan-pengendalian/3b/{$item3b->id}", [
+        // Saving Form 9 (3C) omitting realisasi_waktu_pemantauan persists Form 8 realisasi_waktu; 3B juga bisa dilengkapi di Form 9
+        $this->putJson("/api/risiko/pemantauan-pengendalian/3c/{$item3c->id}", [
             'bentuk_pemantauan' => 'Audit Mutu Lapangan',
             'penanggung_jawab_pemantauan' => 'Irban Teknis',
             'rencana_waktu_pemantauan' => 'Triwulan III 2027',
         ])->assertOk()
             ->assertJsonPath('data.realisasi_waktu_pemantauan', 'Juni 2027')
             ->assertJsonPath('data.complete', true);
+        $this->putJson("/api/risiko/pemantauan-pengendalian/3b/{$item3b->id}", [
+            'bentuk_pemantauan' => 'Reviu Strategis Kepala OPD',
+            'penanggung_jawab_pemantauan' => 'Irban Khusus',
+            'rencana_waktu_pemantauan' => 'Triwulan IV 2027',
+        ])->assertOk()
+            ->assertJsonPath('data.complete', true);
         $this->assertTrue($handler9->isComplete($this->opd->id, $this->periode->id));
 
-        // Demoting manual priority cleanly removes it from priority list
+        // Demoting manual priorities cleanly removes them from priority list
         AnalisisRisiko::where('risiko_opd_item_id', $item3b->id)->firstOrFail();
         $this->patchJson("/api/risiko/tindak-pengendalian/3b/{$item3b->id}/prioritas", [
+            'is_prioritas_manual' => false,
+        ])->assertOk()->assertJsonPath('data.is_prioritas_manual', false);
+        $this->patchJson("/api/risiko/tindak-pengendalian/3c/{$item3c->id}/prioritas", [
             'is_prioritas_manual' => false,
         ])->assertOk()->assertJsonPath('data.is_prioritas_manual', false);
         $this->getJson("/api/risiko/tindak-pengendalian?opd_id={$this->opd->id}&periode_penilaian_id={$this->periode->id}")

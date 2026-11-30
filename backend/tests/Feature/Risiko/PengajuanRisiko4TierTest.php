@@ -336,6 +336,19 @@ class PengajuanRisiko4TierTest extends TestCase
         $this->postJson('/api/risiko/pengajuan/submit', $submissionPayload)->assertOk();
     }
 
+    protected function validKepalaSignaturePayload(?string $catatan = null): array
+    {
+        return array_filter([
+            'catatan' => $catatan,
+            'ttd_data' => 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==',
+            'ttd_nama' => $this->kepalaOpdUser->name,
+            'ttd_nip' => '197801012005011001',
+            'ttd_jabatan' => 'Kepala '.$this->opd->nama,
+            'ttd_tempat' => 'Cianjur',
+            'ttd_tanggal' => '2026-12-01',
+        ], fn ($v) => $v !== null);
+    }
+
     protected function approveAllKepalaAndForward(PengajuanPenilaianRisiko $submission, ?string $catatan = null): void
     {
         Sanctum::actingAs($this->kepalaOpdUser);
@@ -345,9 +358,10 @@ class PengajuanRisiko4TierTest extends TestCase
                 'status' => 'approved',
             ])->assertOk();
         }
-        $this->postJson("/api/risiko/pengajuan/{$submission->id}/forward-auditor", array_filter([
-            'catatan' => $catatan,
-        ]))->assertOk();
+        $this->postJson(
+            "/api/risiko/pengajuan/{$submission->id}/forward-auditor",
+            $this->validKepalaSignaturePayload($catatan)
+        )->assertOk();
     }
 
     public function test_revising_form4_invalidates_derived_approvals(): void
@@ -712,5 +726,43 @@ class PengajuanRisiko4TierTest extends TestCase
             'current_tier' => PengajuanPenilaianRisiko::TIER_KEPALA_OPD,
             'status_auditor' => 'rejected',
         ]);
+    }
+
+    public function test_forward_to_auditor_requires_valid_manual_signature_and_persists_metadata(): void
+    {
+        Sanctum::actingAs($this->operatorUser);
+        $this->postJson('/api/risiko/pengajuan/submit', [
+            'opd_id' => $this->opd->id,
+            'periode_penilaian_id' => $this->activePeriode->id,
+        ])->assertStatus(200);
+
+        $submission = PengajuanPenilaianRisiko::where('opd_id', $this->opd->id)->firstOrFail();
+
+        Sanctum::actingAs($this->kepalaOpdUser);
+        foreach ($submission->items()->pluck('form_code') as $code) {
+            $this->postJson("/api/risiko/pengajuan/{$submission->id}/review-kepala", [
+                'form_code' => $code,
+                'status' => 'approved',
+            ])->assertOk();
+        }
+
+        // Gagal 422 bila tanda tangan kosong atau format data URI invalid
+        $this->postJson("/api/risiko/pengajuan/{$submission->id}/forward-auditor", [])
+            ->assertStatus(422)
+            ->assertJsonValidationErrors(['ttd_data', 'ttd_nama', 'ttd_jabatan']);
+
+        $this->postJson("/api/risiko/pengajuan/{$submission->id}/forward-auditor", [
+            'ttd_data' => 'not-a-valid-data-uri',
+            'ttd_nama' => $this->kepalaOpdUser->name,
+            'ttd_jabatan' => 'Kepala OPD',
+        ])->assertStatus(422)
+            ->assertJsonValidationErrors(['ttd_data']);
+
+        // Berhasil bila payload tanda tangan valid dan tersimpan ke DB
+        $payload = $this->validKepalaSignaturePayload('Disahkan resmi');
+        $this->postJson("/api/risiko/pengajuan/{$submission->id}/forward-auditor", $payload)
+            ->assertOk()
+            ->assertJsonPath('data.kepala_opd_ttd_nama', $payload['ttd_nama'])
+            ->assertJsonPath('data.kepala_opd_ttd_data', $payload['ttd_data']);
     }
 }

@@ -20,10 +20,11 @@ import {
 } from '@/components/ui/select'
 import { Textarea } from '@/components/ui/textarea'
 import { RiskContextCard } from '../shared/modal/risk-context-card'
-import type { TindakInput, TindakRow } from './api'
+import type { PemilikRisikoOption, TindakInput, TindakRow } from './api'
 
 interface Props {
   row: TindakRow
+  pemilikRisikoOptions?: PemilikRisikoOption[]
   canEdit: boolean
   saving: boolean
   onClose: () => void
@@ -32,6 +33,7 @@ interface Props {
 
 export function TindakDialog({
   row,
+  pemilikRisikoOptions = [],
   canEdit,
   saving,
   onClose,
@@ -40,7 +42,7 @@ export function TindakDialog({
   const [data, setData] = useState<TindakInput>({
     celah_pengendalian: row.celah_pengendalian,
     rencana_tindak: row.rencana_tindak,
-    penanggung_jawab: row.pemilik_risiko || row.penanggung_jawab || null,
+    penanggung_jawab: row.penanggung_jawab || row.pemilik_risiko || null,
     target_waktu: row.target_waktu,
     treated_kemungkinan: row.treated_kemungkinan,
     treated_dampak: row.treated_dampak,
@@ -51,7 +53,7 @@ export function TindakDialog({
     if (canEdit && !saving) {
       onSave({
         ...data,
-        penanggung_jawab: row.pemilik_risiko || data.penanggung_jawab || null,
+        penanggung_jawab: data.penanggung_jawab?.trim() || row.pemilik_risiko || null,
       })
     }
   }
@@ -149,18 +151,58 @@ export function TindakDialog({
             <div className='grid gap-3 sm:grid-cols-2 min-w-0'>
               <div className='space-y-1.5 min-w-0'>
                 <Label htmlFor='penanggung_jawab' className='text-xs font-semibold'>
-                  Penanggung Jawab (Pemilik Risiko)
+                  Penanggung Jawab / Pemilik Risiko RTP
                 </Label>
+                {pemilikRisikoOptions.length > 0 && (
+                  <Select
+                    value={
+                      pemilikRisikoOptions.some(
+                        (opt) => opt.nama === (data.penanggung_jawab || '')
+                      )
+                        ? (data.penanggung_jawab ?? '')
+                        : ''
+                    }
+                    onValueChange={(val) =>
+                      setData((prev) => ({
+                        ...prev,
+                        penanggung_jawab: val || null,
+                      }))
+                    }
+                    disabled={disabled}
+                  >
+                    <SelectTrigger
+                      aria-label='Pilih master pemilik risiko'
+                      className='text-xs'
+                    >
+                      <SelectValue placeholder='Pilih dari daftar jabatan/peran...' />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {pemilikRisikoOptions.map((opt) => (
+                        <SelectItem key={opt.id} value={opt.nama} className='text-xs'>
+                          {opt.nama}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                )}
                 <Input
                   id='penanggung_jawab'
                   aria-label='Pemilik / penanggung jawab'
-                  value={row.pemilik_risiko || data.penanggung_jawab || '-'}
-                  disabled
-                  readOnly
-                  className='text-xs bg-muted/50 cursor-not-allowed font-medium'
+                  placeholder='Contoh: Kepala Bidang / Kepala Bagian'
+                  value={data.penanggung_jawab || ''}
+                  disabled={disabled}
+                  className='text-xs'
+                  onChange={(e) =>
+                    setData((prev) => ({
+                      ...prev,
+                      penanggung_jawab: e.target.value || null,
+                    }))
+                  }
                 />
                 <p className='text-[10px] text-muted-foreground'>
-                  Terkunci otomatis mengikuti Pemilik Risiko dari Form {row.source.toUpperCase()}.
+                  Pemilik risiko awal (Form {row.source.toUpperCase()}):{' '}
+                  <span className='font-medium'>{row.pemilik_risiko || '-'}</span>. Dapat
+                  disesuaikan sesuai pelaksana RTP.
                 </p>
               </div>
 

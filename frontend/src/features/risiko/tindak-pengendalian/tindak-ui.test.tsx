@@ -18,14 +18,27 @@ describe('Form 5 dan 6', () => {
     expect(open).toHaveBeenCalledWith(row)
   })
 
-  it('menyimpan draf dan membatasi skor pada pilihan yang tersedia', async () => {
+  it('menyimpan draf, mengubah penanggung jawab RTP, dan membatasi skor pada pilihan yang tersedia', async () => {
     const save = vi.fn()
-    const screen = await render(<TindakDialog row={row} canEdit saving={false} onClose={vi.fn()} onSave={save} />)
+    const screen = await render(
+      <TindakDialog
+        row={row}
+        pemilikRisikoOptions={[
+          { id: 'opt-1', nama: 'Kepala SKPD' },
+          { id: 'opt-2', nama: 'Kepala Bidang' },
+        ]}
+        canEdit
+        saving={false}
+        onClose={vi.fn()}
+        onSave={save}
+      />
+    )
     await userEvent.fill(screen.getByRole('textbox', { name: 'Rencana tindak pengendalian' }), 'Perbaiki prosedur')
+    await userEvent.fill(screen.getByRole('textbox', { name: 'Pemilik / penanggung jawab' }), 'Kepala Bidang')
     await userEvent.click(screen.getByRole('combobox', { name: 'Kemungkinan treated risk' }))
     await userEvent.click(screen.getByRole('option', { name: '3' }))
     await userEvent.click(screen.getByRole('button', { name: /Simpan/ }))
-    expect(save).toHaveBeenCalledWith(expect.objectContaining({ rencana_tindak: 'Perbaiki prosedur', treated_kemungkinan: 3, treated_dampak: null }))
+    expect(save).toHaveBeenCalledWith(expect.objectContaining({ rencana_tindak: 'Perbaiki prosedur', penanggung_jawab: 'Kepala Bidang', treated_kemungkinan: 3, treated_dampak: null }))
   })
 
   it('mencegah perubahan dalam mode baca dan muat pada layar sempit', async () => {

@@ -8,10 +8,10 @@ import { KomunikasiDialog } from './komunikasi-dialog'
 
 const row: KomunikasiRow = {
   id: '1',
-  source: '3b',
-  kode_risiko: 'RSO.001',
+  source: '3c',
+  kode_risiko: 'ROO.001',
   pernyataan_risiko: 'Jalan rusak',
-  kategori_risiko: 'Risiko Strategis',
+  kategori_risiko: 'Risiko Operasional',
   pemilik_risiko: 'Kepala Dinas',
   uraian_dampak: 'Layanan terganggu',
   skala_residual: 18,
@@ -37,7 +37,7 @@ describe('Form 8: Komunikasi Pengendalian', () => {
     await expect
       .element(screen.getByText('Perbaikan jalan berkala'))
       .toBeInTheDocument()
-    await expect.element(screen.getByText('RSO.001')).toBeInTheDocument()
+    await expect.element(screen.getByText('ROO.001')).toBeInTheDocument()
     await userEvent.click(
       screen.getByRole('button', { name: 'Isi / Ubah Komunikasi' })
     )

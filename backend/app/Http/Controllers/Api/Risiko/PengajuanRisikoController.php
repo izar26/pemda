@@ -147,7 +147,15 @@ class PengajuanRisikoController extends Controller
         $submission = $this->service->forwardToAuditor(
             $id,
             $validated['catatan'] ?? null,
-            $request->user()
+            $request->user(),
+            [
+                'ttd_data' => $validated['ttd_data'],
+                'ttd_nama' => $validated['ttd_nama'],
+                'ttd_nip' => $validated['ttd_nip'] ?? null,
+                'ttd_jabatan' => $validated['ttd_jabatan'],
+                'ttd_tempat' => $validated['ttd_tempat'] ?? null,
+                'ttd_tanggal' => $validated['ttd_tanggal'] ?? null,
+            ]
         );
 
         return response()->json([

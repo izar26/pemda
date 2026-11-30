@@ -524,7 +524,7 @@ class PengajuanDanReviewRisikoTest extends TestCase
         $this->putJson("/api/risiko/tindak-pengendalian/3b/{$item3b->id}", $tindak)->assertOk();
         $this->putJson("/api/risiko/tindak-pengendalian/3c/{$item3c->id}", $tindak)->assertOk();
         $komunikasi = ['media_komunikasi' => 'Rapat koordinasi', 'penyedia_informasi' => 'PPTK', 'penerima_informasi' => 'Kadis', 'rencana_waktu' => 'Akhir tahun'];
-        $this->putJson("/api/risiko/komunikasi-pengendalian/3b/{$item3b->id}", $komunikasi)->assertOk();
+        $this->putJson("/api/risiko/komunikasi-pengendalian/3b/{$item3b->id}", $komunikasi)->assertUnprocessable();
         $this->putJson("/api/risiko/komunikasi-pengendalian/3c/{$item3c->id}", $komunikasi)->assertOk();
         $pemantauan = ['bentuk_pemantauan' => 'Reviu Dokumen', 'penanggung_jawab_pemantauan' => 'Irban Khusus', 'rencana_waktu_pemantauan' => 'Triwulan IV'];
         $this->putJson("/api/risiko/pemantauan-pengendalian/3b/{$item3b->id}", $pemantauan)->assertOk();
@@ -698,8 +698,11 @@ class PengajuanDanReviewRisikoTest extends TestCase
                 'status' => 'approved',
             ])->assertStatus(200);
         }
-        $this->postJson("/api/risiko/pengajuan/{$submission->id}/forward-auditor")
-            ->assertStatus(200);
+        $this->postJson("/api/risiko/pengajuan/{$submission->id}/forward-auditor", [
+            'ttd_data' => 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==',
+            'ttd_nama' => $this->kepalaOpdUser->name,
+            'ttd_jabatan' => 'Kepala OPD',
+        ])->assertStatus(200);
     }
 
     public function test_auditor_can_reject_form_with_notes_and_opd_can_edit_again(): void

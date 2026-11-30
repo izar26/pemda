@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Services\Risiko;
 
+use App\Models\Master\MasterPemilikRisiko;
 use App\Models\Perencanaan\PeriodePenilaian;
 use App\Models\Risiko\AnalisisRisiko;
 use App\Models\Risiko\IdentifikasiRisikoOpdItem;
@@ -14,6 +15,7 @@ use App\Models\User;
 use App\Policies\Risiko\AnalisisRisikoPolicy;
 use App\Services\Risiko\Pengajuan\PengajuanReadinessService;
 use Illuminate\Database\Query\Builder;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -97,6 +99,11 @@ class TindakPengendalianService
         return ['items' => $rows, 'pagination' => [
             'current_page' => $page, 'per_page' => $perPage, 'total' => $total, 'last_page' => max(1, (int) ceil($total / $perPage)),
         ]];
+    }
+
+    public function pemilikRisikoOptions(): Collection
+    {
+        return MasterPemilikRisiko::where('is_active', true)->orderBy('urutan')->get(['id', 'nama']);
     }
 
     public static function isComplete(array $row): bool
@@ -219,8 +226,13 @@ class TindakPengendalianService
                 $analysis->update(['rencana_tindak' => $data['rencana_tindak']]);
             }
             unset($data['rencana_tindak']);
-            if (empty($data['penanggung_jawab']) && ! empty($risk->pemilik_risiko)) {
+            $penanggungJawab = isset($data['penanggung_jawab']) ? trim((string) $data['penanggung_jawab']) : '';
+            if ($penanggungJawab !== '') {
+                $data['penanggung_jawab'] = $penanggungJawab;
+            } elseif (! empty($risk->pemilik_risiko)) {
                 $data['penanggung_jawab'] = $risk->pemilik_risiko;
+            } else {
+                $data['penanggung_jawab'] = null;
             }
             TindakPengendalianRisiko::updateOrCreate(['analisis_risiko_id' => $analysis->id], $data);
         });
