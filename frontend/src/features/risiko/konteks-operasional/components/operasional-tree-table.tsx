@@ -5,6 +5,7 @@ import type {
 } from '@/types/risiko'
 import { Button } from '@/components/ui/button'
 import { ConfirmDialog } from '@/components/confirm-dialog'
+import { ForceDeleteDialog } from '@/components/force-delete-dialog'
 import {
   useOperasionalTreeState,
   getItemLabel,
@@ -49,6 +50,8 @@ export function OperasionalTreeTable({
     setDeleteTarget,
     isDeleting,
     handleDelete,
+    forceDeleteTarget,
+    closeForceDelete,
     handleMoveProgram,
     handleMoveKegiatan,
     handleMoveSubKegiatan,
@@ -146,6 +149,8 @@ export function OperasionalTreeTable({
         isLoading={isDeleting}
         handleConfirm={handleDelete}
       />
+
+      <ForceDeleteDialog target={forceDeleteTarget} onClose={closeForceDelete} />
     </div>
   )
 }

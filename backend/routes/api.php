@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Api\Admin\ForceDeleteController;
 use App\Http\Controllers\Api\AuditLogArchiveController;
 use App\Http\Controllers\Api\AuditLogController;
 use App\Http\Controllers\Api\AuthController;
@@ -129,6 +130,10 @@ Route::middleware(['auth:sanctum', 'two_factor.fully_authenticated'])->group(fun
     Route::post('/audit-logs/archive-purge', [AuditLogArchiveController::class, 'purge']);
     Route::delete('/audit-logs/destroy-all', [AuditLogController::class, 'destroyAll']);
     Route::get('/audit-logs', [AuditLogController::class, 'index']);
+
+    // Superadmin Force Delete (Cascading Impact & Execution)
+    Route::get('/force-delete/impact', [ForceDeleteController::class, 'impact']);
+    Route::post('/force-delete/execute', [ForceDeleteController::class, 'execute']);
 
     // System Settings & Assets
     Route::get('/system-settings', [SystemSettingController::class, 'index']);

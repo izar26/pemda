@@ -1,9 +1,16 @@
 import { useState } from 'react'
-import { isAxiosError } from 'axios'
 import { toast } from 'sonner'
 import { AlertTriangle, Trash2 } from 'lucide-react'
 import { perencanaanService } from '@/services/perencanaan-service'
+import { usePermissions } from '@/hooks/use-permissions'
 import { ConfirmDialog } from '@/components/confirm-dialog'
+import {
+  ForceDeleteDialog,
+  extractApiErrorMessage,
+  isValidationBlockerError,
+  useForceDeleteModal,
+} from '@/components/force-delete-dialog'
+import type { ForceDeleteEntityType } from '@/services/force-delete-service'
 import { useTujuan } from '../tujuan-provider'
 
 export interface TujuanDeleteDialogsProps {
@@ -24,88 +31,95 @@ export function TujuanDeleteDialogs({ onSuccess }: { onSuccess: () => void }) {
     setCurrentIndikator,
   } = useTujuan()
   const [isDeleting, setIsDeleting] = useState(false)
+  const { isSuperadmin } = usePermissions()
+  const { forceDeleteTarget, openForceDelete, closeForceDelete } = useForceDeleteModal()
 
-  async function handleDeleteTujuan() {
-    if (!currentRow) return
+  async function runDelete(options: {
+    type: ForceDeleteEntityType
+    id: string
+    fallbackError: string
+    action: () => Promise<{ message: string }>
+    onCloseNormal: () => void
+  }) {
     setIsDeleting(true)
     try {
-      const res = await perencanaanService.deleteTujuan(currentRow.id)
+      const res = await options.action()
       toast.success(res.message)
       onSuccess()
-      setOpen(null)
-      setCurrentRow(null)
+      options.onCloseNormal()
     } catch (error) {
-      if (isAxiosError(error) && error.response?.data?.message) {
-        toast.error(error.response.data.message)
-      } else {
-        toast.error('Gagal menghapus data tujuan.')
+      const msg = extractApiErrorMessage(error, options.fallbackError)
+      if (isSuperadmin && isValidationBlockerError(error)) {
+        options.onCloseNormal()
+        openForceDelete({
+          type: options.type,
+          id: options.id,
+          blockerMessage: msg,
+          onSuccess,
+        })
+        return
       }
+      toast.error(msg)
     } finally {
       setIsDeleting(false)
     }
+  }
+
+  async function handleDeleteTujuan() {
+    if (!currentRow) return
+    await runDelete({
+      type: 'tujuan',
+      id: currentRow.id,
+      fallbackError: 'Gagal menghapus data tujuan.',
+      action: () => perencanaanService.deleteTujuan(currentRow.id),
+      onCloseNormal: () => {
+        setOpen(null)
+        setCurrentRow(null)
+      },
+    })
   }
 
   async function handleDeleteSasaran() {
     if (!currentSasaran) return
-    setIsDeleting(true)
-    try {
-      const res = await perencanaanService.deleteSasaran(currentSasaran.id)
-      toast.success(res.message)
-      onSuccess()
-      setOpen(null)
-      setCurrentSasaran(null)
-    } catch (error) {
-      if (isAxiosError(error) && error.response?.data?.message) {
-        toast.error(error.response.data.message)
-      } else {
-        toast.error('Gagal menghapus data sasaran.')
-      }
-    } finally {
-      setIsDeleting(false)
-    }
+    await runDelete({
+      type: 'sasaran',
+      id: currentSasaran.id,
+      fallbackError: 'Gagal menghapus data sasaran.',
+      action: () => perencanaanService.deleteSasaran(currentSasaran.id),
+      onCloseNormal: () => {
+        setOpen(null)
+        setCurrentSasaran(null)
+      },
+    })
   }
 
   async function handleDeleteIndikator() {
     if (!currentIndikator) return
-    setIsDeleting(true)
-    try {
-      const res = await perencanaanService.deleteIndikator(currentIndikator.id)
-      toast.success(res.message)
-      onSuccess()
-      setOpen(null)
-      setCurrentIndikator(null)
-    } catch (error) {
-      if (isAxiosError(error) && error.response?.data?.message) {
-        toast.error(error.response.data.message)
-      } else {
-        toast.error('Gagal menghapus data indikator.')
-      }
-    } finally {
-      setIsDeleting(false)
-    }
+    await runDelete({
+      type: 'indikator',
+      id: currentIndikator.id,
+      fallbackError: 'Gagal menghapus data indikator.',
+      action: () => perencanaanService.deleteIndikator(currentIndikator.id),
+      onCloseNormal: () => {
+        setOpen(null)
+        setCurrentIndikator(null)
+      },
+    })
   }
 
   async function handleDeleteTujuanIndikator() {
     if (!currentRow || !currentTujuanIndikator) return
-    setIsDeleting(true)
-    try {
-      const res = await perencanaanService.deleteTujuanIndikator(
-        currentRow.id,
-        currentTujuanIndikator.id
-      )
-      toast.success(res.message)
-      onSuccess()
-      setOpen(null)
-      setCurrentTujuanIndikator(null)
-    } catch (error) {
-      if (isAxiosError(error) && error.response?.data?.message) {
-        toast.error(error.response.data.message)
-      } else {
-        toast.error('Gagal menghapus Indikator Tujuan.')
-      }
-    } finally {
-      setIsDeleting(false)
-    }
+    await runDelete({
+      type: 'tujuan-indikator',
+      id: currentTujuanIndikator.id,
+      fallbackError: 'Gagal menghapus Indikator Tujuan.',
+      action: () =>
+        perencanaanService.deleteTujuanIndikator(currentRow.id, currentTujuanIndikator.id),
+      onCloseNormal: () => {
+        setOpen(null)
+        setCurrentTujuanIndikator(null)
+      },
+    })
   }
 
   return (
@@ -271,6 +285,8 @@ export function TujuanDeleteDialogs({ onSuccess }: { onSuccess: () => void }) {
           destructive
         />
       )}
+
+      <ForceDeleteDialog target={forceDeleteTarget} onClose={closeForceDelete} />
     </>
   )
 }

@@ -1,13 +1,28 @@
 import { useState } from 'react'
 import { AlertTriangle, Trash2 } from 'lucide-react'
 import { toast } from 'sonner'
-import { isAxiosError } from 'axios'
 import { useQueryClient } from '@tanstack/react-query'
 import { masterDataService } from '@/services/master-data-service'
+import { usePermissions } from '@/hooks/use-permissions'
 import { ConfirmDialog } from '@/components/confirm-dialog'
+import {
+  ForceDeleteDialog,
+  extractApiErrorMessage,
+  isValidationBlockerError,
+  useForceDeleteModal,
+} from '@/components/force-delete-dialog'
+import type { ForceDeleteEntityType } from '@/services/force-delete-service'
 import { MasterActionDialog } from './master-action-dialog'
 import { useMasterData } from './master-data-provider'
 import type { MasterEntityKey } from '@/types/master-data'
+
+const MASTER_FORCE_DELETE_TYPES: Partial<Record<MasterEntityKey, ForceDeleteEntityType>> = {
+  opd: 'opd',
+  'unsur-spip': 'unsur-spip',
+  'sub-unsur-spip': 'sub-unsur-spip',
+  'sumber-data': 'sumber-data',
+  'jenis-fraud': 'jenis-fraud',
+}
 
 export function MasterDataDialogs() {
   const queryClient = useQueryClient()
@@ -24,11 +39,16 @@ export function MasterDataDialogs() {
   } = useMasterData()
 
   const [isDeleting, setIsDeleting] = useState(false)
+  const { isSuperadmin } = usePermissions()
+  const { forceDeleteTarget, openForceDelete, closeForceDelete } = useForceDeleteModal()
 
   const handleSuccess = () => {
     queryClient.invalidateQueries({ queryKey: ['master', selectedEntity.key] })
     if (selectedEntity.key === 'unsur-spip') {
       queryClient.invalidateQueries({ queryKey: ['master', 'sub-unsur-spip'] })
+    }
+    if (selectedEntity.key === 'opd') {
+      queryClient.invalidateQueries({ queryKey: ['opds'] })
     }
   }
 
@@ -46,10 +66,20 @@ export function MasterDataDialogs() {
       setDeleteTarget(null)
       setOpen(null)
     } catch (err) {
-      const msg =
-        isAxiosError(err) && err.response?.data?.message
-          ? err.response.data.message
-          : 'Gagal menghapus data master.'
+      const msg = extractApiErrorMessage(err, 'Gagal menghapus data master.')
+      const forceType = MASTER_FORCE_DELETE_TYPES[deleteTarget.entityKey as MasterEntityKey]
+      if (isSuperadmin && forceType && isValidationBlockerError(err)) {
+        const targetId = deleteTarget.id
+        setDeleteTarget(null)
+        setOpen(null)
+        openForceDelete({
+          type: forceType,
+          id: targetId,
+          blockerMessage: msg,
+          onSuccess: handleSuccess,
+        })
+        return
+      }
       toast.error(msg)
     } finally {
       setIsDeleting(false)
@@ -136,6 +166,8 @@ export function MasterDataDialogs() {
           cancelBtnText='Batal'
         />
       )}
+
+      <ForceDeleteDialog target={forceDeleteTarget} onClose={closeForceDelete} />
     </>
   )
 }

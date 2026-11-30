@@ -14,11 +14,20 @@ import {
   Trash2,
 } from 'lucide-react'
 import { toast } from 'sonner'
-import { isAxiosError } from 'axios'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { ConfirmDialog } from '@/components/confirm-dialog'
+import {
+  ForceDeleteDialog,
+  isValidationBlockerError,
+  useForceDeleteModal,
+} from '@/components/force-delete-dialog'
+import {
+  RiskItemDeleteDialog,
+  extractRiskApiErrorMessage,
+} from '@/features/risiko/shared/modal/risk-item-delete-dialog'
+import { usePermissions } from '@/hooks/use-permissions'
 import type {
   IdentifikasiRisikoOpdOperasionalItem,
   KonteksOperasionalItemJenis,
@@ -132,6 +141,8 @@ export function IdentifikasiOperasionalTreeTable({
   const [riskToDelete, setRiskToDelete] = useState<IdentifikasiRisikoOpdOperasionalItem | null>(null)
   const [nodeToDelete, setNodeToDelete] = useState<KonteksOperasionalItemNode | null>(null)
   const [isDeleting, setIsDeleting] = useState(false)
+  const { isSuperadmin } = usePermissions()
+  const { forceDeleteTarget, openForceDelete, closeForceDelete } = useForceDeleteModal()
 
   const risksByTarget = useMemo(() => {
     const map = new Map<string, IdentifikasiRisikoOpdOperasionalItem[]>()
@@ -200,7 +211,19 @@ export function IdentifikasiOperasionalTreeTable({
       setRiskToDelete(null)
       onRefresh()
     } catch (err: unknown) {
-      toast.error(err instanceof Error ? err.message : 'Gagal menghapus risiko.')
+      const msg = extractRiskApiErrorMessage(err, 'Gagal menghapus risiko.')
+      if (isSuperadmin && isValidationBlockerError(err)) {
+        const targetId = riskToDelete.id
+        setRiskToDelete(null)
+        openForceDelete({
+          type: 'identifikasi-operasional-item',
+          id: targetId,
+          blockerMessage: msg,
+          onSuccess: onRefresh,
+        })
+        return
+      }
+      toast.error(msg)
     } finally {
       setIsDeleting(false)
     }
@@ -215,11 +238,18 @@ export function IdentifikasiOperasionalTreeTable({
       setNodeToDelete(null)
       onRefresh()
     } catch (err: unknown) {
-      const msg = isAxiosError<{ message?: string }>(err)
-        ? err.response?.data?.message || 'Gagal menghapus rincian.'
-        : err instanceof Error
-          ? err.message
-          : 'Gagal menghapus rincian.'
+      const msg = extractRiskApiErrorMessage(err, 'Gagal menghapus rincian.')
+      if (isSuperadmin && isValidationBlockerError(err)) {
+        const targetId = nodeToDelete.id
+        setNodeToDelete(null)
+        openForceDelete({
+          type: 'konteks-operasional-item',
+          id: targetId,
+          blockerMessage: msg,
+          onSuccess: onRefresh,
+        })
+        return
+      }
       toast.error(msg)
     } finally {
       setIsDeleting(false)
@@ -531,24 +561,13 @@ export function IdentifikasiOperasionalTreeTable({
         </div>
       )}
 
-      <ConfirmDialog
-        open={Boolean(riskToDelete)}
-        onOpenChange={(open) => !open && setRiskToDelete(null)}
+      <RiskItemDeleteDialog
+        item={riskToDelete}
         title='Hapus Butir Risiko'
-        desc={
-          riskToDelete ? (
-            <span>
-              Apakah Anda yakin ingin menghapus risiko <strong>{riskToDelete.kode_risiko}</strong>? Data RCA dan analisis terkait juga akan ikut terhapus.
-            </span>
-          ) : (
-            ''
-          )
-        }
         confirmText='Ya, Hapus'
-        cancelBtnText='Batal'
-        destructive
         isLoading={isDeleting}
-        handleConfirm={handleConfirmDeleteRisk}
+        onClose={() => setRiskToDelete(null)}
+        onConfirm={handleConfirmDeleteRisk}
       />
 
       <ConfirmDialog
@@ -570,6 +589,8 @@ export function IdentifikasiOperasionalTreeTable({
         isLoading={isDeleting}
         handleConfirm={handleConfirmDeleteNode}
       />
+
+      <ForceDeleteDialog target={forceDeleteTarget} onClose={closeForceDelete} />
     </div>
   )
 }

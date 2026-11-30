@@ -23,6 +23,12 @@ import {
   RiskItemDeleteDialog,
   extractRiskApiErrorMessage,
 } from '@/features/risiko/shared/modal/risk-item-delete-dialog'
+import { usePermissions } from '@/hooks/use-permissions'
+import {
+  ForceDeleteDialog,
+  isValidationBlockerError,
+  useForceDeleteModal,
+} from '@/components/force-delete-dialog'
 import type { IdentifikasiRisikoOpdOperasionalItem } from '@/types/risiko'
 import { risikoService } from '@/services/risiko-service'
 
@@ -46,6 +52,8 @@ export function IdentifikasiOperasionalTable({
   const navigate = useNavigate()
   const [itemToDelete, setItemToDelete] = useState<IdentifikasiRisikoOpdOperasionalItem | null>(null)
   const [isDeleting, setIsDeleting] = useState(false)
+  const { isSuperadmin } = usePermissions()
+  const { forceDeleteTarget, openForceDelete, closeForceDelete } = useForceDeleteModal()
 
   async function handleDeleteConfirm() {
     if (!itemToDelete) return
@@ -56,7 +64,19 @@ export function IdentifikasiOperasionalTable({
       setItemToDelete(null)
       onRefresh()
     } catch (err: unknown) {
-      toast.error(extractRiskApiErrorMessage(err, 'Gagal menghapus risiko.'))
+      const msg = extractRiskApiErrorMessage(err, 'Gagal menghapus risiko.')
+      if (isSuperadmin && isValidationBlockerError(err)) {
+        const targetId = itemToDelete.id
+        setItemToDelete(null)
+        openForceDelete({
+          type: 'identifikasi-operasional-item',
+          id: targetId,
+          blockerMessage: msg,
+          onSuccess: onRefresh,
+        })
+        return
+      }
+      toast.error(msg)
     } finally {
       setIsDeleting(false)
     }
@@ -328,6 +348,8 @@ export function IdentifikasiOperasionalTable({
         onClose={() => setItemToDelete(null)}
         onConfirm={handleDeleteConfirm}
       />
+
+      <ForceDeleteDialog target={forceDeleteTarget} onClose={closeForceDelete} />
     </div>
   )
 }

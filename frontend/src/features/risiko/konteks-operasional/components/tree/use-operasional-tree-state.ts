@@ -1,7 +1,12 @@
 import { useEffect, useMemo, useState } from 'react'
-import { isAxiosError } from 'axios'
 import { toast } from 'sonner'
 import { risikoService } from '@/services/risiko-service'
+import { usePermissions } from '@/hooks/use-permissions'
+import {
+  extractApiErrorMessage,
+  isValidationBlockerError,
+  useForceDeleteModal,
+} from '@/components/force-delete-dialog'
 import type {
   KonteksOperasionalItemJenis,
   KonteksOperasionalItemNode,
@@ -34,6 +39,8 @@ export function useOperasionalTreeState({
   const [collapsedKegiatans, setCollapsedKegiatans] = useState<Record<string, boolean>>({})
   const [deleteTarget, setDeleteTarget] = useState<KonteksOperasionalItemNode | null>(null)
   const [isDeleting, setIsDeleting] = useState(false)
+  const { isSuperadmin } = usePermissions()
+  const { forceDeleteTarget, openForceDelete, closeForceDelete } = useForceDeleteModal()
 
   // Auto-expand all matching nodes when user types in search
   useEffect(() => {
@@ -146,11 +153,19 @@ export function useOperasionalTreeState({
       setDeleteTarget(null)
       onRefetch()
     } catch (error: unknown) {
-      if (isAxiosError(error) && error.response?.data?.message) {
-        toast.error(error.response.data.message)
-      } else {
-        toast.error('Gagal menghapus rincian operasional.')
+      const msg = extractApiErrorMessage(error, 'Gagal menghapus rincian operasional.')
+      if (isSuperadmin && isValidationBlockerError(error)) {
+        const targetId = deleteTarget.id
+        setDeleteTarget(null)
+        openForceDelete({
+          type: 'konteks-operasional-item',
+          id: targetId,
+          blockerMessage: msg,
+          onSuccess: onRefetch,
+        })
+        return
       }
+      toast.error(msg)
     } finally {
       setIsDeleting(false)
     }
@@ -246,6 +261,8 @@ export function useOperasionalTreeState({
     setDeleteTarget,
     isDeleting,
     handleDelete,
+    forceDeleteTarget,
+    closeForceDelete,
     handleMoveProgram,
     handleMoveKegiatan,
     handleMoveSubKegiatan,

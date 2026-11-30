@@ -1,10 +1,16 @@
 import { useState } from 'react'
 import { AlertTriangle, Trash2 } from 'lucide-react'
 import { toast } from 'sonner'
-import { isAxiosError } from 'axios'
 import type { Role } from '@/types/rbac'
 import { rbacService } from '@/services/rbac-service'
+import { usePermissions } from '@/hooks/use-permissions'
 import { ConfirmDialog } from '@/components/confirm-dialog'
+import {
+  ForceDeleteDialog,
+  extractApiErrorMessage,
+  isValidationBlockerError,
+  useForceDeleteModal,
+} from '@/components/force-delete-dialog'
 
 interface RoleDeleteDialogProps {
   open: boolean
@@ -20,14 +26,28 @@ export function RoleDeleteDialog({
   onSuccess,
 }: RoleDeleteDialogProps) {
   const [isDeleting, setIsDeleting] = useState(false)
+  const { isSuperadmin } = usePermissions()
+  const { forceDeleteTarget, openForceDelete, closeForceDelete } = useForceDeleteModal()
 
-  if (!role) return null
+  if (!role) return (
+    <ForceDeleteDialog target={forceDeleteTarget} onClose={closeForceDelete} />
+  )
 
   const isSystemRole = Boolean(role.is_system)
   const hasUsers = role.users_count > 0
 
   async function handleDelete() {
     if (!role) return
+    if (!isSystemRole && hasUsers && isSuperadmin) {
+      onOpenChange(false)
+      openForceDelete({
+        type: 'role',
+        id: role.id,
+        blockerMessage: `Peran "${role.name}" masih digunakan oleh ${role.users_count} pegawai.`,
+        onSuccess,
+      })
+      return
+    }
     setIsDeleting(true)
 
     try {
@@ -36,10 +56,17 @@ export function RoleDeleteDialog({
       onSuccess()
       onOpenChange(false)
     } catch (error) {
-      const msg =
-        isAxiosError(error) && error.response?.data?.message
-          ? error.response.data.message
-          : 'Gagal menghapus peran.'
+      const msg = extractApiErrorMessage(error, 'Gagal menghapus peran.')
+      if (!isSystemRole && isSuperadmin && isValidationBlockerError(error)) {
+        onOpenChange(false)
+        openForceDelete({
+          type: 'role',
+          id: role.id,
+          blockerMessage: msg,
+          onSuccess,
+        })
+        return
+      }
       toast.error(msg)
     } finally {
       setIsDeleting(false)
@@ -66,7 +93,7 @@ export function RoleDeleteDialog({
       </div>
     )
   } else if (hasUsers) {
-    showConfirmBtn = false
+    showConfirmBtn = isSuperadmin
     descContent = (
       <div className='space-y-2 text-xs'>
         <div className='rounded-md border border-amber-500/20 bg-amber-500/10 p-3 text-amber-800 dark:text-amber-300 font-medium'>
@@ -85,23 +112,26 @@ export function RoleDeleteDialog({
   }
 
   return (
-    <ConfirmDialog
-      open={open}
-      onOpenChange={onOpenChange}
-      title={title}
-      desc={descContent}
-      destructive
-      showConfirmBtn={showConfirmBtn}
-      confirmText={
-        <span className='flex items-center gap-1.5'>
-          <Trash2 className='h-4 w-4' />
-          Hapus Peran
-        </span>
-      }
-      cancelBtnText={showConfirmBtn ? 'Batal' : 'Tutup'}
-      isLoading={isDeleting}
-      handleConfirm={handleDelete}
-      className='sm:max-w-md'
-    />
+    <>
+      <ConfirmDialog
+        open={open}
+        onOpenChange={onOpenChange}
+        title={title}
+        desc={descContent}
+        destructive
+        showConfirmBtn={showConfirmBtn}
+        confirmText={
+          <span className='flex items-center gap-1.5'>
+            <Trash2 className='h-4 w-4' />
+            {hasUsers && isSuperadmin ? 'Lanjut ke Hapus Paksa' : 'Hapus Peran'}
+          </span>
+        }
+        cancelBtnText={showConfirmBtn ? 'Batal' : 'Tutup'}
+        isLoading={isDeleting}
+        handleConfirm={handleDelete}
+        className='sm:max-w-md'
+      />
+      <ForceDeleteDialog target={forceDeleteTarget} onClose={closeForceDelete} />
+    </>
   )
 }

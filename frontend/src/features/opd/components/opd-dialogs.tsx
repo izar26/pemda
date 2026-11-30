@@ -16,7 +16,14 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
+import { usePermissions } from '@/hooks/use-permissions'
 import { ConfirmDialog } from '@/components/confirm-dialog'
+import {
+  ForceDeleteDialog,
+  extractApiErrorMessage,
+  isValidationBlockerError,
+  useForceDeleteModal,
+} from '@/components/force-delete-dialog'
 import {
   Form,
   FormControl,
@@ -311,13 +318,29 @@ export function OpdDeleteDialog({
   onSuccess,
 }: OpdDeleteDialogProps) {
   const [isDeleting, setIsDeleting] = useState(false)
+  const { isSuperadmin } = usePermissions()
+  const { forceDeleteTarget, openForceDelete, closeForceDelete } = useForceDeleteModal()
 
-  if (!currentRow) return null
+  if (!currentRow) return (
+    <ForceDeleteDialog target={forceDeleteTarget} onClose={closeForceDelete} />
+  )
 
   const hasUsers = (currentRow.users_count ?? 0) > 0
 
   async function handleDelete() {
-    if (!currentRow || hasUsers) return
+    if (!currentRow) return
+    if (hasUsers) {
+      if (isSuperadmin) {
+        onOpenChange(false)
+        openForceDelete({
+          type: 'opd',
+          id: currentRow.id,
+          blockerMessage: `Masih terdapat ${currentRow.users_count} pegawai yang ditugaskan di instansi ini.`,
+          onSuccess,
+        })
+      }
+      return
+    }
     setIsDeleting(true)
     try {
       await opdService.deleteOpd(currentRow.id)
@@ -325,10 +348,17 @@ export function OpdDeleteDialog({
       onSuccess()
       onOpenChange(false)
     } catch (error) {
-      const msg =
-        isAxiosError(error) && error.response?.data?.message
-          ? error.response.data.message
-          : 'Gagal menghapus perangkat daerah.'
+      const msg = extractApiErrorMessage(error, 'Gagal menghapus perangkat daerah.')
+      if (isSuperadmin && isValidationBlockerError(error)) {
+        onOpenChange(false)
+        openForceDelete({
+          type: 'opd',
+          id: currentRow.id,
+          blockerMessage: msg,
+          onSuccess,
+        })
+        return
+      }
       toast.error(msg)
     } finally {
       setIsDeleting(false)
@@ -364,25 +394,30 @@ export function OpdDeleteDialog({
     </div>
   )
 
+  const showConfirmBtn = !hasUsers || isSuperadmin
+
   return (
-    <ConfirmDialog
-      open={open}
-      onOpenChange={onOpenChange}
-      title={title}
-      desc={descContent}
-      destructive
-      showConfirmBtn={!hasUsers}
-      confirmText={
-        <span className='flex items-center gap-1.5'>
-          <Trash2 className='h-4 w-4' />
-          Hapus Instansi
-        </span>
-      }
-      cancelBtnText={hasUsers ? 'Tutup' : 'Batal'}
-      isLoading={isDeleting}
-      handleConfirm={handleDelete}
-      className='sm:max-w-md'
-    />
+    <>
+      <ConfirmDialog
+        open={open}
+        onOpenChange={onOpenChange}
+        title={title}
+        desc={descContent}
+        destructive
+        showConfirmBtn={showConfirmBtn}
+        confirmText={
+          <span className='flex items-center gap-1.5'>
+            <Trash2 className='h-4 w-4' />
+            {hasUsers && isSuperadmin ? 'Lanjut ke Hapus Paksa' : 'Hapus Instansi'}
+          </span>
+        }
+        cancelBtnText={showConfirmBtn ? 'Batal' : 'Tutup'}
+        isLoading={isDeleting}
+        handleConfirm={handleDelete}
+        className='sm:max-w-md'
+      />
+      <ForceDeleteDialog target={forceDeleteTarget} onClose={closeForceDelete} />
+    </>
   )
 }
 

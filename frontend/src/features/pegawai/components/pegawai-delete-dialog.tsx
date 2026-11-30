@@ -3,11 +3,17 @@
 import { useState } from 'react'
 import { AlertTriangle, Trash2 } from 'lucide-react'
 import { toast } from 'sonner'
-import { isAxiosError } from 'axios'
 import { useQueryClient } from '@tanstack/react-query'
 import { userService } from '@/services/user-service'
 import { useAuthStore } from '@/stores/auth-store'
+import { usePermissions } from '@/hooks/use-permissions'
 import { ConfirmDialog } from '@/components/confirm-dialog'
+import {
+  ForceDeleteDialog,
+  extractApiErrorMessage,
+  isValidationBlockerError,
+  useForceDeleteModal,
+} from '@/components/force-delete-dialog'
 import { type User } from '@/features/users/data/schema'
 
 interface PegawaiDeleteDialogProps {
@@ -24,8 +30,17 @@ export function PegawaiDeleteDialog({
   const queryClient = useQueryClient()
   const currentUser = useAuthStore((s) => s.auth.user)
   const [isDeleting, setIsDeleting] = useState(false)
+  const { isSuperadmin } = usePermissions()
+  const { forceDeleteTarget, openForceDelete, closeForceDelete } = useForceDeleteModal()
 
   const isSelf = currentUser?.id === currentRow.id
+
+  const invalidatePegawaiQueries = () => {
+    queryClient.invalidateQueries({ queryKey: ['pegawai'] })
+    queryClient.invalidateQueries({ queryKey: ['opds'] })
+    queryClient.invalidateQueries({ queryKey: ['user-accounts'] })
+    queryClient.invalidateQueries({ queryKey: ['users'] })
+  }
 
   async function handleDelete() {
     if (isSelf) return
@@ -36,16 +51,20 @@ export function PegawaiDeleteDialog({
       toast.success(
         response.message || `Data pegawai ${currentRow.name} berhasil dihapus.`
       )
-      queryClient.invalidateQueries({ queryKey: ['pegawai'] })
-      queryClient.invalidateQueries({ queryKey: ['opds'] })
-      queryClient.invalidateQueries({ queryKey: ['user-accounts'] })
-      queryClient.invalidateQueries({ queryKey: ['users'] })
+      invalidatePegawaiQueries()
       onOpenChange(false)
     } catch (error) {
-      const msg =
-        isAxiosError(error) && error.response?.data?.message
-          ? error.response.data.message
-          : 'Terjadi kesalahan saat menghapus data pegawai.'
+      const msg = extractApiErrorMessage(error, 'Terjadi kesalahan saat menghapus data pegawai.')
+      if (isSuperadmin && isValidationBlockerError(error)) {
+        onOpenChange(false)
+        openForceDelete({
+          type: 'pegawai',
+          id: currentRow.id,
+          blockerMessage: msg,
+          onSuccess: invalidatePegawaiQueries,
+        })
+        return
+      }
       toast.error(msg)
     } finally {
       setIsDeleting(false)
@@ -83,23 +102,26 @@ export function PegawaiDeleteDialog({
   )
 
   return (
-    <ConfirmDialog
-      open={open}
-      onOpenChange={onOpenChange}
-      title={title}
-      desc={descContent}
-      destructive
-      showConfirmBtn={!isSelf}
-      confirmText={
-        <span className='flex items-center gap-1.5'>
-          <Trash2 className='h-4 w-4' />
-          Hapus Data Pegawai
-        </span>
-      }
-      cancelBtnText={isSelf ? 'Tutup' : 'Batal'}
-      isLoading={isDeleting}
-      handleConfirm={handleDelete}
-      className='sm:max-w-md'
-    />
+    <>
+      <ConfirmDialog
+        open={open}
+        onOpenChange={onOpenChange}
+        title={title}
+        desc={descContent}
+        destructive
+        showConfirmBtn={!isSelf}
+        confirmText={
+          <span className='flex items-center gap-1.5'>
+            <Trash2 className='h-4 w-4' />
+            Hapus Data Pegawai
+          </span>
+        }
+        cancelBtnText={isSelf ? 'Tutup' : 'Batal'}
+        isLoading={isDeleting}
+        handleConfirm={handleDelete}
+        className='sm:max-w-md'
+      />
+      <ForceDeleteDialog target={forceDeleteTarget} onClose={closeForceDelete} />
+    </>
   )
 }

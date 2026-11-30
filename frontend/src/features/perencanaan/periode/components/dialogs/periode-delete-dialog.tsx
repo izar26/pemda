@@ -1,10 +1,16 @@
 import { useState } from 'react'
-import { isAxiosError } from 'axios'
 import { toast } from 'sonner'
 import { AlertTriangle, Lock, Trash2 } from 'lucide-react'
 import { perencanaanService } from '@/services/perencanaan-service'
 import type { PeriodePenilaianItem } from '@/types/perencanaan'
+import { usePermissions } from '@/hooks/use-permissions'
 import { ConfirmDialog } from '@/components/confirm-dialog'
+import {
+  ForceDeleteDialog,
+  extractApiErrorMessage,
+  isValidationBlockerError,
+  useForceDeleteModal,
+} from '@/components/force-delete-dialog'
 
 export interface PeriodeDeleteDialogProps {
   open: boolean
@@ -20,17 +26,33 @@ export function PeriodeDeleteDialog({
   onSuccess,
 }: PeriodeDeleteDialogProps) {
   const [isSubmitting, setIsSubmitting] = useState(false)
+  const { isSuperadmin } = usePermissions()
+  const { forceDeleteTarget, openForceDelete, closeForceDelete } = useForceDeleteModal()
 
-  if (!currentRow) return null
+  if (!currentRow) return (
+    <ForceDeleteDialog target={forceDeleteTarget} onClose={closeForceDelete} />
+  )
+
+  const hasData = Boolean(
+    currentRow.transaction_counts?.has_any_data ??
+    currentRow.has_risiko_transactions ??
+    currentRow.has_transactions
+  )
 
   async function handleDelete() {
     if (!currentRow) return
-    const hasData = Boolean(
-      currentRow.transaction_counts?.has_any_data ??
-      currentRow.has_risiko_transactions ??
-      currentRow.has_transactions
-    )
     if (hasData) {
+      const msg = `Periode '${currentRow.nama_periode}' masih memiliki data terkait (Tujuan, Sasaran, atau Dokumen Risiko).`
+      if (isSuperadmin) {
+        onOpenChange(false)
+        openForceDelete({
+          type: 'periode',
+          id: currentRow.id,
+          blockerMessage: msg,
+          onSuccess,
+        })
+        return
+      }
       toast.error(
         `Periode '${currentRow.nama_periode}' tidak dapat dihapus karena masih memiliki data terkait (Tujuan, Sasaran, atau Dokumen Risiko).`
       )
@@ -43,11 +65,18 @@ export function PeriodeDeleteDialog({
       onSuccess()
       onOpenChange(false)
     } catch (error) {
-      if (isAxiosError(error) && error.response?.data?.message) {
-        toast.error(error.response.data.message)
-      } else {
-        toast.error('Gagal menghapus periode penilaian.')
+      const msg = extractApiErrorMessage(error, 'Gagal menghapus periode penilaian.')
+      if (isSuperadmin && isValidationBlockerError(error)) {
+        onOpenChange(false)
+        openForceDelete({
+          type: 'periode',
+          id: currentRow.id,
+          blockerMessage: msg,
+          onSuccess,
+        })
+        return
       }
+      toast.error(msg)
     } finally {
       setIsSubmitting(false)
     }
@@ -84,22 +113,27 @@ export function PeriodeDeleteDialog({
   )
 
   return (
-    <ConfirmDialog
-      open={open}
-      onOpenChange={onOpenChange}
-      title={title}
-      desc={descContent}
-      destructive
-      confirmText={
-        <span className='flex items-center gap-1.5'>
-          <Trash2 className='h-4 w-4' />
-          Hapus Periode
-        </span>
-      }
-      cancelBtnText='Batal'
-      isLoading={isSubmitting}
-      handleConfirm={handleDelete}
-      className='sm:max-w-md'
-    />
+    <>
+      <ConfirmDialog
+        open={open}
+        onOpenChange={onOpenChange}
+        title={title}
+        desc={descContent}
+        destructive
+        confirmText={
+          <span className='flex items-center gap-1.5'>
+            <Trash2 className='h-4 w-4' />
+            {isSuperadmin && (hasData || currentRow.status === 'aktif')
+              ? 'Lanjut ke Hapus Paksa'
+              : 'Hapus Periode'}
+          </span>
+        }
+        cancelBtnText='Batal'
+        isLoading={isSubmitting}
+        handleConfirm={handleDelete}
+        className='sm:max-w-md'
+      />
+      <ForceDeleteDialog target={forceDeleteTarget} onClose={closeForceDelete} />
+    </>
   )
 }
