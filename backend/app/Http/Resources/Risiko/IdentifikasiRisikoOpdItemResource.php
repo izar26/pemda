@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Resources\Risiko;
 
+use App\Http\Resources\Risiko\Concerns\ExtractsDownstreamRiskFlags;
 use App\Models\Risiko\IdentifikasiRisikoOpdItem;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
@@ -13,6 +14,8 @@ use Illuminate\Http\Resources\Json\JsonResource;
  */
 class IdentifikasiRisikoOpdItemResource extends JsonResource
 {
+    use ExtractsDownstreamRiskFlags;
+
     /**
      * Transform the resource into an array.
      *
@@ -44,6 +47,7 @@ class IdentifikasiRisikoOpdItemResource extends JsonResource
             'rca_sumber_risiko' => $this->rca?->jenis_penyebab,
             'kegiatan_pengendalian' => $this->rca?->kegiatan_pengendalian,
             'has_rca' => ! empty($this->rca?->akar_penyebab) && ! empty($this->rca?->jenis_penyebab),
+            ...$this->downstreamRiskFlags(),
             'rca' => $this->whenLoaded('rca', function () {
                 return new RootCauseAnalysisResource($this->rca);
             }),

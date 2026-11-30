@@ -5,9 +5,11 @@ declare(strict_types=1);
 namespace App\Models\Master;
 
 use App\Models\Concerns\HasUuid7;
+use App\Models\Risiko\AnalisisRisiko;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class MasterSubUnsurSpip extends Model
 {
@@ -31,5 +33,10 @@ class MasterSubUnsurSpip extends Model
     public function unsur(): BelongsTo
     {
         return $this->belongsTo(MasterUnsurSpip::class, 'unsur_spip_id');
+    }
+
+    public function analisisRisikos(): HasMany
+    {
+        return $this->hasMany(AnalisisRisiko::class, 'sub_unsur_spip_id');
     }
 }

@@ -321,6 +321,10 @@ export interface IdentifikasiRisikoPemdaItem {
   rca_sumber_risiko?: JenisPenyebabRca | null
   kegiatan_pengendalian?: string | null
   has_rca: boolean
+  has_analisis?: boolean
+  has_rtp?: boolean
+  has_komunikasi?: boolean
+  has_pemantauan?: boolean
   rca?: RootCauseAnalysis | null
   sasaran?: {
     id: string
@@ -417,6 +421,10 @@ export interface IdentifikasiRisikoOpdItem {
   rca_sumber_risiko?: JenisPenyebabRca | null
   kegiatan_pengendalian?: string | null
   has_rca: boolean
+  has_analisis?: boolean
+  has_rtp?: boolean
+  has_komunikasi?: boolean
+  has_pemantauan?: boolean
   rca?: RootCauseAnalysis | null
   sasaran?: {
     id: string
@@ -522,6 +530,10 @@ export interface IdentifikasiRisikoOpdOperasionalItem {
   rca_sumber_risiko?: JenisPenyebabRca | null
   kegiatan_pengendalian?: string | null
   has_rca: boolean
+  has_analisis?: boolean
+  has_rtp?: boolean
+  has_komunikasi?: boolean
+  has_pemantauan?: boolean
   rca?: RootCauseAnalysis | null
   konteks_item_jenis?: KonteksOperasionalItemJenis | string | null
   konteks_item_kode?: string | null

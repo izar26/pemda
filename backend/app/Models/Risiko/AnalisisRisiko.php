@@ -37,6 +37,16 @@ class AnalisisRisiko extends Model
         return $this->belongsTo(MasterSubUnsurSpip::class, 'sub_unsur_spip_id');
     }
 
+    public function risikoOpdItem(): BelongsTo
+    {
+        return $this->belongsTo(IdentifikasiRisikoOpdItem::class, 'risiko_opd_item_id');
+    }
+
+    public function risikoOperasionalItem(): BelongsTo
+    {
+        return $this->belongsTo(IdentifikasiRisikoOpdOperasionalItem::class, 'risiko_operasional_item_id');
+    }
+
     public function tindakPengendalian(): HasOne
     {
         return $this->hasOne(TindakPengendalianRisiko::class, 'analisis_risiko_id');

@@ -18,7 +18,10 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
-import { ConfirmDialog } from '@/components/confirm-dialog'
+import {
+  RiskItemDeleteDialog,
+  extractRiskApiErrorMessage,
+} from '@/features/risiko/shared/modal/risk-item-delete-dialog'
 import type { IdentifikasiRisikoOpdItem } from '@/types/risiko'
 import { risikoService } from '@/services/risiko-service'
 
@@ -52,8 +55,7 @@ export function IdentifikasiOpdTable({
       setItemToDelete(null)
       onRefresh()
     } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : 'Gagal menghapus risiko.'
-      toast.error(msg)
+      toast.error(extractRiskApiErrorMessage(err, 'Gagal menghapus risiko.'))
     } finally {
       setIsDeleting(false)
     }
@@ -288,25 +290,13 @@ export function IdentifikasiOpdTable({
       </div>
 
       {/* Confirmation Dialog for Deleting Risk */}
-      <ConfirmDialog
-        open={Boolean(itemToDelete)}
-        onOpenChange={(open) => !open && setItemToDelete(null)}
+      <RiskItemDeleteDialog
+        item={itemToDelete}
         title='Hapus Butir Risiko'
-        desc={
-          itemToDelete ? (
-            <span>
-              Apakah Anda yakin ingin menghapus risiko <strong>{itemToDelete.kode_risiko}</strong> (<em>{itemToDelete.pernyataan_risiko}</em>)?
-              Data analisis RCA yang terhubung juga akan ikut terhapus. Tindakan ini tidak dapat dibatalkan.
-            </span>
-          ) : (
-            ''
-          )
-        }
         confirmText='Ya, Hapus Risiko'
-        cancelBtnText='Batal'
-        destructive
         isLoading={isDeleting}
-        handleConfirm={handleDeleteConfirm}
+        onClose={() => setItemToDelete(null)}
+        onConfirm={handleDeleteConfirm}
       />
     </div>
   )

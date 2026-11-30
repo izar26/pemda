@@ -12,6 +12,8 @@ use App\Models\Perencanaan\PeriodePenilaian;
 use App\Models\Perencanaan\SasaranPenilaian;
 use App\Models\Perencanaan\TujuanPenilaian;
 use App\Models\Risiko\KonteksPenilaian;
+use App\Models\Risiko\LaporanIkuItem;
+use App\Models\Risiko\LaporanIkuMonitor;
 use App\Models\User;
 use Database\Seeders\RbacSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -636,5 +638,45 @@ class IndikatorPenilaianTest extends TestCase
         // Export Tujuan and IKU Excel endpoints succeed
         $this->actingAs($bapperida)->get('/api/perencanaan/tujuan/export')->assertStatus(200);
         $this->actingAs($bapperida)->get('/api/perencanaan/iku/export')->assertStatus(200);
+    }
+
+    public function test_cannot_delete_indikator_referenced_by_laporan_iku(): void
+    {
+        $indikator = IndikatorPenilaian::create([
+            'periode_penilaian_id' => $this->activePeriode->id,
+            'tujuan_penilaian_id' => $this->tujuanPupr->id,
+            'sasaran_penilaian_id' => $this->sasaranPupr->id,
+            'opd_id' => $this->puprOpd->id,
+            'kode_indikator' => 'IKU-77',
+            'indikator' => 'Persentase kemantapan jalan',
+            'jenis' => 'IKU',
+            'urutan' => 1,
+            'created_by' => $this->admin->id,
+        ]);
+
+        $monitor = LaporanIkuMonitor::create([
+            'periode_penilaian_id' => $this->activePeriode->id,
+            'opd_id' => $this->puprOpd->id,
+            'triwulan' => 1,
+        ]);
+
+        $ikuItem = LaporanIkuItem::create([
+            'laporan_iku_monitor_id' => $monitor->id,
+            'indikator_penilaian_id' => $indikator->id,
+            'urutan' => 1,
+            'realisasi' => '85%',
+        ]);
+
+        $this->actingAs($this->admin)
+            ->deleteJson("/api/perencanaan/iku/{$indikator->id}")
+            ->assertStatus(422)
+            ->assertJsonValidationErrors(['indikator']);
+
+        $this->assertDatabaseHas('indikator_penilaians', ['id' => $indikator->id]);
+
+        $ikuItem->delete();
+        $this->actingAs($this->admin)
+            ->deleteJson("/api/perencanaan/iku/{$indikator->id}")
+            ->assertStatus(200);
     }
 }

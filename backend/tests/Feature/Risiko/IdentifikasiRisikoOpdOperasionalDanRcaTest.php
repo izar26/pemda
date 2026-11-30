@@ -9,12 +9,19 @@ use App\Models\Master\MasterSumberData;
 use App\Models\Master\MasterUrusanPemerintahan;
 use App\Models\Opd;
 use App\Models\Pengawasan\AuditorOpdAssignment;
+use App\Models\Perencanaan\IndikatorPenilaian;
 use App\Models\Perencanaan\PeriodePenilaian;
+use App\Models\Perencanaan\SasaranPenilaian;
+use App\Models\Perencanaan\TujuanPenilaian;
+use App\Models\Risiko\AnalisisRisiko;
 use App\Models\Risiko\IdentifikasiRisikoOpdOperasional;
 use App\Models\Risiko\IdentifikasiRisikoOpdOperasionalItem;
 use App\Models\Risiko\KonteksOperasional;
 use App\Models\Risiko\KonteksOperasionalIndikator;
 use App\Models\Risiko\KonteksOperasionalItem;
+use App\Models\Risiko\LaporanIkuItem;
+use App\Models\Risiko\LaporanIkuMonitor;
+use App\Models\Risiko\PencatatanKejadianRisiko;
 use App\Models\Risiko\RootCauseAnalysis;
 use App\Models\User;
 use Database\Seeders\RbacSeeder;
@@ -400,5 +407,109 @@ class IdentifikasiRisikoOpdOperasionalDanRcaTest extends TestCase
             'nomor_urut' => 1,
             'kode_risiko' => 'ROO.26.PUTR.RO.001',
         ]);
+    }
+
+    public function test_delete_3c_item_guards_form10_and_laporan_iku_while_exposing_downstream_flags(): void
+    {
+        Sanctum::actingAs($this->opdUser);
+
+        $dokumen = IdentifikasiRisikoOpdOperasional::create([
+            'periode_penilaian_id' => $this->activePeriode->id,
+            'opd_id' => $this->opd->id,
+            'master_urusan_pemerintahan_id' => $this->urusan->id,
+            'singkatan_opd' => 'PUTR',
+        ]);
+
+        $item = IdentifikasiRisikoOpdOperasionalItem::create([
+            'identifikasi_risiko_opd_operasional_id' => $dokumen->id,
+            'operasional_sub_kegiatan_id' => $this->subKegiatan->id,
+            'kategori_risiko' => 'Risiko Operasional',
+            'nomor_urut' => 1,
+            'pernyataan_risiko' => 'Keterlambatan pengadaan',
+            'kode_risiko' => 'ROO.26.PUTR.RO.001',
+            'sifat_risiko' => 'C',
+            'urutan' => 1,
+        ]);
+
+        $analisis = AnalisisRisiko::create([
+            'risiko_operasional_item_id' => $item->id,
+            'inheren_kemungkinan' => 2,
+            'inheren_dampak' => 3,
+            'inheren_skala' => 6,
+        ]);
+
+        $this->getJson("/api/risiko/identifikasi-operasional/current?opd_id={$this->opd->id}")
+            ->assertOk()
+            ->assertJsonPath('data.items.0.has_analisis', true)
+            ->assertJsonPath('data.items.0.has_rtp', false);
+
+        // Referenced by Form 10 -> blocked with 422
+        $incident = PencatatanKejadianRisiko::create([
+            'opd_id' => $this->opd->id,
+            'periode_penilaian_id' => $this->activePeriode->id,
+            'source_type' => '3c',
+            'identifikasi_risiko_opd_operasional_item_id' => $item->id,
+            'tanggal_kejadian' => '2026-07-01',
+            'sebab' => 'Vendor telat',
+            'dampak' => 'Distribusi terhambat',
+        ]);
+
+        $this->deleteJson("/api/risiko/identifikasi-operasional/{$dokumen->id}/items/{$item->id}")
+            ->assertStatus(422)
+            ->assertJsonValidationErrors(['item']);
+
+        $incident->delete();
+
+        // Referenced by Laporan IKU -> blocked with 422
+        $tujuan = TujuanPenilaian::create([
+            'periode_penilaian_id' => $this->activePeriode->id,
+            'opd_id' => $this->opd->id,
+            'kode_tujuan' => 'TUJ-01',
+            'tujuan' => 'Tujuan Operasional',
+            'urutan' => 1,
+        ]);
+        $sasaran = SasaranPenilaian::create([
+            'periode_penilaian_id' => $this->activePeriode->id,
+            'tujuan_penilaian_id' => $tujuan->id,
+            'opd_id' => $this->opd->id,
+            'kode_sasaran' => 'SAS-01',
+            'sasaran' => 'Sasaran Operasional',
+            'urutan' => 1,
+        ]);
+        $indikator = IndikatorPenilaian::create([
+            'periode_penilaian_id' => $this->activePeriode->id,
+            'tujuan_penilaian_id' => $tujuan->id,
+            'sasaran_penilaian_id' => $sasaran->id,
+            'opd_id' => $this->opd->id,
+            'kode_indikator' => 'IKU-01',
+            'indikator' => 'Indikator Operasional',
+            'jenis' => 'IKU',
+            'urutan' => 1,
+        ]);
+        $monitor = LaporanIkuMonitor::create([
+            'periode_penilaian_id' => $this->activePeriode->id,
+            'opd_id' => $this->opd->id,
+            'triwulan' => 1,
+        ]);
+        $ikuRow = LaporanIkuItem::create([
+            'laporan_iku_monitor_id' => $monitor->id,
+            'indikator_penilaian_id' => $indikator->id,
+            'urutan' => 1,
+            'risk_source_type' => '3c',
+            'risiko_operasional_item_id' => $item->id,
+        ]);
+
+        $this->deleteJson("/api/risiko/identifikasi-operasional/{$dokumen->id}/items/{$item->id}")
+            ->assertStatus(422)
+            ->assertJsonValidationErrors(['item']);
+
+        $ikuRow->delete();
+
+        // Allowed once Form 10 & Laporan IKU references are removed
+        $this->deleteJson("/api/risiko/identifikasi-operasional/{$dokumen->id}/items/{$item->id}")
+            ->assertOk();
+
+        $this->assertDatabaseMissing('identifikasi_risiko_opd_operasional_items', ['id' => $item->id]);
+        $this->assertDatabaseMissing('analisis_risikos', ['id' => $analisis->id]);
     }
 }

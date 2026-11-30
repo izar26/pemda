@@ -13,12 +13,17 @@ use App\Models\Perencanaan\IndikatorPenilaian;
 use App\Models\Perencanaan\PeriodePenilaian;
 use App\Models\Perencanaan\SasaranPenilaian;
 use App\Models\Perencanaan\TujuanPenilaian;
+use App\Models\Risiko\AnalisisRisiko;
 use App\Models\Risiko\IdentifikasiRisikoOpd;
 use App\Models\Risiko\IdentifikasiRisikoOpdItem;
 use App\Models\Risiko\IdentifikasiRisikoOpdOperasional;
 use App\Models\Risiko\IdentifikasiRisikoOpdOperasionalItem;
 use App\Models\Risiko\KonteksPenilaian;
+use App\Models\Risiko\LaporanIkuItem;
+use App\Models\Risiko\LaporanIkuMonitor;
+use App\Models\Risiko\PencatatanKejadianRisiko;
 use App\Models\Risiko\RootCauseAnalysis;
+use App\Models\Risiko\TindakPengendalianRisiko;
 use App\Models\User;
 use Database\Seeders\RbacSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -387,5 +392,89 @@ class IdentifikasiRisikoOpdDanRcaTest extends TestCase
         $res3c->assertStatus(200);
         $this->assertCount(1, $res3c->json('data'));
         $this->assertEquals('3c', $res3c->json('data.0.source_type'));
+    }
+
+    public function test_delete_3b_item_guards_form10_and_laporan_iku_while_exposing_downstream_flags(): void
+    {
+        Sanctum::actingAs($this->opdUser);
+
+        $dokumen = IdentifikasiRisikoOpd::create([
+            'periode_penilaian_id' => $this->activePeriode->id,
+            'opd_id' => $this->opd->id,
+            'master_urusan_pemerintahan_id' => $this->urusan->id,
+        ]);
+
+        $item = IdentifikasiRisikoOpdItem::create([
+            'identifikasi_risiko_opd_id' => $dokumen->id,
+            'sasaran_penilaian_id' => $this->sasaran->id,
+            'indikator_penilaian_id' => $this->indikator->id,
+            'kategori_risiko' => 'Risiko Strategis',
+            'pernyataan_risiko' => 'Keterlambatan proyek',
+            'kode_risiko' => 'RSO.26.PUTR.RS.001',
+            'sifat_risiko' => 'C',
+        ]);
+
+        $analisis = AnalisisRisiko::create([
+            'risiko_opd_item_id' => $item->id,
+            'inheren_kemungkinan' => 3,
+            'inheren_dampak' => 4,
+            'inheren_skala' => 12,
+        ]);
+        TindakPengendalianRisiko::create([
+            'analisis_risiko_id' => $analisis->id,
+            'uraian_rtp' => 'Monitoring mingguan',
+        ]);
+
+        // Current endpoint exposes downstream flags for Form 5-8 warning dialog
+        $this->getJson("/api/risiko/identifikasi-opd/current?opd_id={$this->opd->id}")
+            ->assertOk()
+            ->assertJsonPath('data.items.0.has_analisis', true)
+            ->assertJsonPath('data.items.0.has_rtp', true)
+            ->assertJsonPath('data.items.0.has_komunikasi', false)
+            ->assertJsonPath('data.items.0.has_pemantauan', false);
+
+        // Referenced by Form 10 -> blocked with 422
+        $incident = PencatatanKejadianRisiko::create([
+            'opd_id' => $this->opd->id,
+            'periode_penilaian_id' => $this->activePeriode->id,
+            'source_type' => '3b',
+            'identifikasi_risiko_opd_item_id' => $item->id,
+            'tanggal_kejadian' => '2026-06-01',
+            'sebab' => 'Curah hujan tinggi',
+            'dampak' => 'Proyek mundur 2 minggu',
+        ]);
+
+        $this->deleteJson("/api/risiko/identifikasi-opd/{$dokumen->id}/items/{$item->id}")
+            ->assertStatus(422)
+            ->assertJsonValidationErrors(['item']);
+
+        $incident->delete();
+
+        // Referenced by Laporan IKU -> blocked with 422
+        $monitor = LaporanIkuMonitor::create([
+            'periode_penilaian_id' => $this->activePeriode->id,
+            'opd_id' => $this->opd->id,
+            'triwulan' => 1,
+        ]);
+        $ikuRow = LaporanIkuItem::create([
+            'laporan_iku_monitor_id' => $monitor->id,
+            'indikator_penilaian_id' => $this->indikator->id,
+            'urutan' => 1,
+            'risk_source_type' => '3b',
+            'risiko_opd_item_id' => $item->id,
+        ]);
+
+        $this->deleteJson("/api/risiko/identifikasi-opd/{$dokumen->id}/items/{$item->id}")
+            ->assertStatus(422)
+            ->assertJsonValidationErrors(['item']);
+
+        $ikuRow->delete();
+
+        // Now only Form 5/6 remains -> allowed to delete and cascades cleanly
+        $this->deleteJson("/api/risiko/identifikasi-opd/{$dokumen->id}/items/{$item->id}")
+            ->assertOk();
+
+        $this->assertDatabaseMissing('identifikasi_risiko_opd_items', ['id' => $item->id]);
+        $this->assertDatabaseMissing('analisis_risikos', ['id' => $analisis->id]);
     }
 }

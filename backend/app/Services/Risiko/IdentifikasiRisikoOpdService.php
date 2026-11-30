@@ -13,6 +13,7 @@ use App\Models\Risiko\IdentifikasiRisikoOpdOperasional;
 use App\Models\Risiko\KonteksPenilaian;
 use App\Models\Risiko\RootCauseAnalysis;
 use App\Models\User;
+use App\Services\Risiko\Concerns\GuardsRiskItemDeletion;
 use App\Services\Risiko\Pengajuan\PengajuanReadinessService;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -20,6 +21,8 @@ use Illuminate\Validation\ValidationException;
 
 class IdentifikasiRisikoOpdService
 {
+    use GuardsRiskItemDeletion;
+
     public const KATEGORI_KODE_MAP = [
         'Risiko Fraud' => 'RF',
         'Risiko Belanja' => 'RB',
@@ -70,6 +73,9 @@ class IdentifikasiRisikoOpdService
                 'items.sasaran',
                 'items.indikator',
                 'items.rca',
+                'items.analisis.tindakPengendalian',
+                'items.analisis.komunikasi',
+                'items.analisis.pemantauan',
                 'creator',
                 'updater',
             ])
@@ -260,6 +266,7 @@ class IdentifikasiRisikoOpdService
     {
         $dokumen = $item->dokumen;
         $this->readinessService->assertOpdCanEdit((string) $dokumen->opd_id, (string) $dokumen->periode_penilaian_id, $user, '3b');
+        $this->assertRiskItemNotReferenced($item, (string) $item->kode_risiko);
 
         return DB::transaction(function () use ($item, $dokumen) {
             $item->delete();

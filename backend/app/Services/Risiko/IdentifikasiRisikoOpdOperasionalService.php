@@ -14,6 +14,7 @@ use App\Models\Risiko\KonteksOperasional;
 use App\Models\Risiko\KonteksOperasionalItem;
 use App\Models\Risiko\RootCauseAnalysis;
 use App\Models\User;
+use App\Services\Risiko\Concerns\GuardsRiskItemDeletion;
 use App\Services\Risiko\Pengajuan\PengajuanReadinessService;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -21,6 +22,8 @@ use Illuminate\Validation\ValidationException;
 
 class IdentifikasiRisikoOpdOperasionalService
 {
+    use GuardsRiskItemDeletion;
+
     /**
      * Category abbreviation map for Form 3C (ROO).
      */
@@ -135,6 +138,9 @@ class IdentifikasiRisikoOpdOperasionalService
                 'items.subKegiatan.parent.parent',
                 'items.subKegiatan.indikators',
                 'items.rca',
+                'items.analisis.tindakPengendalian',
+                'items.analisis.komunikasi',
+                'items.analisis.pemantauan',
                 'creator',
                 'updater',
             ])
@@ -321,6 +327,7 @@ class IdentifikasiRisikoOpdOperasionalService
     {
         $dokumen = $item->dokumen;
         $this->readinessService->assertOpdCanEdit((string) $dokumen->opd_id, (string) $dokumen->periode_penilaian_id, $user, '3c');
+        $this->assertRiskItemNotReferenced($item, (string) $item->kode_risiko);
 
         return DB::transaction(function () use ($item, $dokumen) {
             $item->delete();

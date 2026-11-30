@@ -257,9 +257,20 @@ class IndikatorPenilaianService
     public function deleteIndikator(IndikatorPenilaian $indikator): void
     {
         $konteksCount = $indikator->konteksPenilaians()->count();
-        if ($konteksCount > 0) {
+        $laporanIkuCount = $indikator->laporanIkuItems()->count();
+
+        if ($konteksCount > 0 || $laporanIkuCount > 0) {
+            $usages = [];
+            if ($konteksCount > 0) {
+                $usages[] = "{$konteksCount} Konteks Penilaian Strategis (Form 2B)";
+            }
+            if ($laporanIkuCount > 0) {
+                $usages[] = "{$laporanIkuCount} Laporan Monitoring IKU";
+            }
+            $usageText = implode(' dan ', $usages);
+
             throw ValidationException::withMessages([
-                'indikator' => "Tidak dapat menghapus Indikator/IKU ini karena sedang digunakan pada {$konteksCount} Konteks Penilaian Strategis (Form 2B). Bersihkan penggunaannya pada Form 2B terlebih dahulu.",
+                'indikator' => "Tidak dapat menghapus Indikator/IKU ini karena sedang digunakan pada {$usageText}. Bersihkan penggunaannya terlebih dahulu.",
             ]);
         }
 

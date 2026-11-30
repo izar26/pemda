@@ -12,6 +12,7 @@ use App\Traits\Auditable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 
 class IdentifikasiRisikoPemdaItem extends Model
@@ -64,6 +65,11 @@ class IdentifikasiRisikoPemdaItem extends Model
     public function rca(): HasOne
     {
         return $this->hasOne(RootCauseAnalysis::class, 'identifikasi_risiko_pemda_item_id');
+    }
+
+    public function kejadianRisikos(): HasMany
+    {
+        return $this->hasMany(PencatatanKejadianRisiko::class, 'identifikasi_risiko_pemda_item_id');
     }
 
     public function creator(): BelongsTo

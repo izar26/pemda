@@ -11,6 +11,7 @@ use App\Traits\Auditable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 
 class IdentifikasiRisikoOpdOperasionalItem extends Model
@@ -65,6 +66,16 @@ class IdentifikasiRisikoOpdOperasionalItem extends Model
     public function analisis(): HasOne
     {
         return $this->hasOne(AnalisisRisiko::class, 'risiko_operasional_item_id');
+    }
+
+    public function kejadianRisikos(): HasMany
+    {
+        return $this->hasMany(PencatatanKejadianRisiko::class, 'identifikasi_risiko_opd_operasional_item_id');
+    }
+
+    public function laporanIkuItems(): HasMany
+    {
+        return $this->hasMany(LaporanIkuItem::class, 'risiko_operasional_item_id');
     }
 
     public function creator(): BelongsTo

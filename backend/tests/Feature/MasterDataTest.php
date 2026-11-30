@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Feature;
 
+use App\Models\Master\MasterJenisFraud;
 use App\Models\Master\MasterKategoriRisiko;
 use App\Models\Master\MasterPemilikRisiko;
 use App\Models\Master\MasterSubUnsurSpip;
@@ -12,6 +13,10 @@ use App\Models\Master\MasterUnsurSpip;
 use App\Models\Opd;
 use App\Models\Perencanaan\PeriodePenilaian;
 use App\Models\Perencanaan\TujuanPenilaian;
+use App\Models\Risiko\AnalisisRisiko;
+use App\Models\Risiko\FraudRiskAssessment;
+use App\Models\Risiko\IdentifikasiRisikoOpd;
+use App\Models\Risiko\IdentifikasiRisikoOpdItem;
 use App\Models\Role;
 use App\Models\User;
 use Database\Seeders\MasterDataSeeder;
@@ -549,5 +554,79 @@ class MasterDataTest extends TestCase
         $reorderResponse = $this->withHeader('Authorization', 'Bearer '.$token)
             ->postJson('/api/master/sumber-data/reorder', ['ids' => [$sumber->id]]);
         $reorderResponse->assertStatus(403);
+    }
+
+    public function test_cannot_delete_sub_unsur_spip_or_jenis_fraud_when_referenced(): void
+    {
+        $token = $this->superadmin->createToken('test', ['*'])->plainTextToken;
+        $opd = Opd::firstOrFail();
+        $periode = PeriodePenilaian::create([
+            'nama_periode' => 'RPJMD 2026 - 2030',
+            'tahun_mulai' => 2026,
+            'tahun_akhir' => 2030,
+            'tahun_penilaian' => 2026,
+            'tanggal_mulai' => '2026-01-01',
+            'tanggal_akhir' => '2026-12-31',
+            'status' => 'aktif',
+        ]);
+
+        // 1. Sub-Unsur SPIP used in AnalisisRisiko (Form 5)
+        $subUnsur = MasterSubUnsurSpip::firstOrFail();
+        $doc3b = IdentifikasiRisikoOpd::create([
+            'periode_penilaian_id' => $periode->id,
+            'opd_id' => $opd->id,
+        ]);
+        $item3b = IdentifikasiRisikoOpdItem::create([
+            'identifikasi_risiko_opd_id' => $doc3b->id,
+            'kategori_risiko' => 'Risiko Strategis',
+            'pernyataan_risiko' => 'Risiko Uji SPIP',
+            'kode_risiko' => 'RSO.26.OPD.RS.001',
+            'sifat_risiko' => 'C',
+        ]);
+        $analisis = AnalisisRisiko::create([
+            'risiko_opd_item_id' => $item3b->id,
+            'sub_unsur_spip_id' => $subUnsur->id,
+        ]);
+
+        $this->withHeader('Authorization', 'Bearer '.$token)
+            ->deleteJson("/api/master/sub-unsur-spip/{$subUnsur->id}")
+            ->assertStatus(422)
+            ->assertJsonFragment(['message' => "Tidak dapat menghapus Sub-Unsur SPIP '{$subUnsur->nama}' karena sudah digunakan pada 1 Analisis Risiko (Form 5). Bersihkan penggunaannya terlebih dahulu atau nonaktifkan data ini."]);
+
+        $analisis->delete();
+        $this->withHeader('Authorization', 'Bearer '.$token)
+            ->deleteJson("/api/master/sub-unsur-spip/{$subUnsur->id}")
+            ->assertStatus(200);
+
+        // 2. Jenis Fraud used in FraudRiskAssessment
+        $jenisFraud = MasterJenisFraud::firstOrFail();
+        $fra = FraudRiskAssessment::create([
+            'opd_id' => $opd->id,
+            'periode_penilaian_id' => $periode->id,
+            'proses_bisnis' => 'Pengadaan',
+            'identifikasi_risiko_kecurangan' => 'Mark-up',
+            'skenario_kecurangan' => 'Penggelembungan harga',
+            'jenis_fraud_id' => $jenisFraud->id,
+            'jenis_risiko_kecurangan' => $jenisFraud->nama,
+            'pemilik_risiko' => 'PPK',
+            'penyebab' => 'Man',
+            'existing_control' => 'Reviu HPS',
+            'kemungkinan_kriteria' => 'Mungkin',
+            'kemungkinan_skor' => 3,
+            'dampak_kriteria' => 'Besar',
+            'dampak_skor' => 4,
+            'skala_risiko' => 12,
+            'mitigasi' => 'Audit probity',
+        ]);
+
+        $this->withHeader('Authorization', 'Bearer '.$token)
+            ->deleteJson("/api/master/jenis-fraud/{$jenisFraud->id}")
+            ->assertStatus(422)
+            ->assertJsonFragment(['message' => "Tidak dapat menghapus Jenis Fraud '{$jenisFraud->nama}' karena sudah digunakan pada 1 data Fraud Risk Assessment (FRA). Bersihkan data FRA terkait terlebih dahulu atau nonaktifkan data ini."]);
+
+        $fra->delete();
+        $this->withHeader('Authorization', 'Bearer '.$token)
+            ->deleteJson("/api/master/jenis-fraud/{$jenisFraud->id}")
+            ->assertStatus(200);
     }
 }

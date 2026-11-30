@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Services\Master;
 
+use App\Models\Master\MasterJenisFraud;
+use App\Models\Master\MasterSubUnsurSpip;
 use App\Models\Master\MasterSumberData;
 use App\Models\Master\MasterUnsurSpip;
 use App\Models\Opd;
@@ -393,6 +395,29 @@ class MasterDataService
             }
         }
 
+        if ($entity === 'sub-unsur-spip' && $item instanceof MasterSubUnsurSpip) {
+            $activeAnalisisCount = $item->analisisRisikos()
+                ->where(function ($query) {
+                    $query->whereHas('risikoOpdItem.dokumen.periode', fn ($q) => $q->where('status', 'aktif'))
+                        ->orWhereHas('risikoOperasionalItem.dokumen.periode', fn ($q) => $q->where('status', 'aktif'));
+                })
+                ->count();
+
+            if ($activeAnalisisCount > 0) {
+                return "Tidak dapat menonaktifkan Sub-Unsur SPIP '{$item->nama}' karena sedang digunakan pada {$activeAnalisisCount} Analisis Risiko (Form 5) di periode penilaian aktif.";
+            }
+        }
+
+        if ($entity === 'jenis-fraud' && $item instanceof MasterJenisFraud) {
+            $activeFraCount = $item->fraudRiskAssessments()
+                ->whereHas('periodePenilaian', fn ($q) => $q->where('status', 'aktif'))
+                ->count();
+
+            if ($activeFraCount > 0) {
+                return "Tidak dapat menonaktifkan Jenis Fraud '{$item->nama}' karena sedang digunakan pada {$activeFraCount} data Fraud Risk Assessment (FRA) di periode penilaian aktif.";
+            }
+        }
+
         return null;
     }
 
@@ -405,6 +430,20 @@ class MasterDataService
             $subCount = $item->subUnsurs()->count();
             if ($subCount > 0) {
                 return "Tidak dapat menghapus Unsur SPIP '{$item->nama}' karena masih memiliki {$subCount} Sub-Unsur terkait. Bersihkan data Sub-Unsur terlebih dahulu dari bawah.";
+            }
+        }
+
+        if ($entity === 'sub-unsur-spip' && $item instanceof MasterSubUnsurSpip) {
+            $analisisCount = $item->analisisRisikos()->count();
+            if ($analisisCount > 0) {
+                return "Tidak dapat menghapus Sub-Unsur SPIP '{$item->nama}' karena sudah digunakan pada {$analisisCount} Analisis Risiko (Form 5). Bersihkan penggunaannya terlebih dahulu atau nonaktifkan data ini.";
+            }
+        }
+
+        if ($entity === 'jenis-fraud' && $item instanceof MasterJenisFraud) {
+            $fraCount = $item->fraudRiskAssessments()->count();
+            if ($fraCount > 0) {
+                return "Tidak dapat menghapus Jenis Fraud '{$item->nama}' karena sudah digunakan pada {$fraCount} data Fraud Risk Assessment (FRA). Bersihkan data FRA terkait terlebih dahulu atau nonaktifkan data ini.";
             }
         }
 

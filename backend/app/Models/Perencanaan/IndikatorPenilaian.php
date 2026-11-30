@@ -7,6 +7,7 @@ namespace App\Models\Perencanaan;
 use App\Models\Concerns\HasUuid7;
 use App\Models\Opd;
 use App\Models\Risiko\KonteksPenilaian;
+use App\Models\Risiko\LaporanIkuItem;
 use App\Models\User;
 use App\Traits\Auditable;
 use Illuminate\Database\Eloquent\Builder;
@@ -14,6 +15,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class IndikatorPenilaian extends Model
 {
@@ -108,6 +110,16 @@ class IndikatorPenilaian extends Model
             'indikator_penilaian_id',
             'konteks_penilaian_id'
         )->withTimestamps();
+    }
+
+    /**
+     * Relasi ke item Laporan Monitoring IKU.
+     *
+     * @return HasMany<LaporanIkuItem, $this>
+     */
+    public function laporanIkuItems(): HasMany
+    {
+        return $this->hasMany(LaporanIkuItem::class, 'indikator_penilaian_id');
     }
 
     /**
