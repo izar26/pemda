@@ -1,13 +1,9 @@
-import { useState } from 'react'
 import { AlertTriangle, Trash2 } from 'lucide-react'
-import { toast } from 'sonner'
 import type { Role } from '@/types/rbac'
 import { rbacService } from '@/services/rbac-service'
-import { usePermissions } from '@/hooks/use-permissions'
 import { ConfirmDialog } from '@/components/confirm-dialog'
 import {
-  extractApiErrorMessage,
-  isValidationBlockerError,
+  useDeleteWithForceFallback,
   type ForceDeleteTarget,
 } from '@/lib/force-delete-helpers'
 
@@ -26,8 +22,8 @@ export function RoleDeleteDialog({
   onSuccess,
   onForceDelete,
 }: RoleDeleteDialogProps) {
-  const [isDeleting, setIsDeleting] = useState(false)
-  const { isSuperadmin } = usePermissions()
+  const { isDeleting, executeDelete, isSuperadmin } =
+    useDeleteWithForceFallback()
 
   if (!role) return null
 
@@ -36,39 +32,21 @@ export function RoleDeleteDialog({
 
   async function handleDelete() {
     if (!role) return
-    if (!isSystemRole && hasUsers && isSuperadmin) {
-      onOpenChange(false)
-      onForceDelete({
-        type: 'role',
-        id: role.id,
-        blockerMessage: `Peran "${role.name}" masih digunakan oleh ${role.users_count} pegawai.`,
-        onSuccess,
-      })
-      return
-    }
-    setIsDeleting(true)
-
-    try {
-      await rbacService.deleteRole(role.id)
-      toast.success(`Peran "${role.name}" berhasil dihapus.`)
-      onSuccess()
-      onOpenChange(false)
-    } catch (error) {
-      const msg = extractApiErrorMessage(error, 'Gagal menghapus peran.')
-      if (!isSystemRole && isSuperadmin && isValidationBlockerError(error)) {
-        onOpenChange(false)
-        onForceDelete({
-          type: 'role',
-          id: role.id,
-          blockerMessage: msg,
-          onSuccess,
-        })
-        return
-      }
-      toast.error(msg)
-    } finally {
-      setIsDeleting(false)
-    }
+    await executeDelete({
+      type: 'role',
+      id: role.id,
+      fallbackError: 'Gagal menghapus peran.',
+      successMessage: `Peran "${role.name}" berhasil dihapus.`,
+      allowForceDelete: !isSystemRole,
+      precheckBlockerMessage:
+        !isSystemRole && hasUsers && isSuperadmin
+          ? `Peran "${role.name}" masih digunakan oleh ${role.users_count} pegawai.`
+          : null,
+      action: () => rbacService.deleteRole(role.id),
+      onCloseNormal: () => onOpenChange(false),
+      onSuccess,
+      onForceDelete,
+    })
   }
 
   const title = (

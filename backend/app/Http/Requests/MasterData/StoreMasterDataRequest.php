@@ -1,0 +1,36 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Http\Requests\MasterData;
+
+use App\Services\Master\MasterDataService;
+use App\Services\Master\MasterEntityRegistry;
+use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Http\Exceptions\HttpResponseException;
+
+class StoreMasterDataRequest extends FormRequest
+{
+    public function authorize(): bool
+    {
+        return (bool) $this->user()?->can('master.create');
+    }
+
+    protected function failedAuthorization(): void
+    {
+        throw new HttpResponseException(response()->json([
+            'message' => 'Anda tidak memiliki hak akses untuk menambah master data.',
+        ], 403));
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    public function rules(): array
+    {
+        $entity = (string) $this->route('entity');
+        $config = app(MasterEntityRegistry::class)->getConfig($entity);
+
+        return app(MasterDataService::class)->buildValidationRules($config, $entity);
+    }
+}

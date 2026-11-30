@@ -1,5 +1,7 @@
 import { useCallback, useState } from 'react'
 import { isAxiosError } from 'axios'
+import { toast } from 'sonner'
+import { usePermissions } from '@/hooks/use-permissions'
 import type { ForceDeleteEntityType } from '@/services/force-delete-service'
 
 export interface ForceDeleteTarget {
@@ -39,4 +41,87 @@ export function useForceDeleteModal() {
     openForceDelete,
     closeForceDelete,
   }
+}
+
+export interface DeleteWithForceFallbackOptions<TResult = unknown> {
+  type: ForceDeleteEntityType
+  id: string
+  fallbackError: string
+  action: () => Promise<TResult>
+  successMessage?: string | ((result: TResult) => string)
+  onCloseNormal: () => void
+  onSuccess?: () => void
+  onForceDelete: (target: ForceDeleteTarget) => void
+  allowForceDelete?: boolean
+  precheckBlockerMessage?: string | null
+}
+
+export function useDeleteWithForceFallback() {
+  const [isDeleting, setIsDeleting] = useState(false)
+  const { isSuperadmin } = usePermissions()
+
+  const executeDelete = useCallback(
+    async <TResult = unknown>(
+      options: DeleteWithForceFallbackOptions<TResult>
+    ): Promise<void> => {
+      const canForceDelete = isSuperadmin && (options.allowForceDelete ?? true)
+
+      if (options.precheckBlockerMessage) {
+        if (canForceDelete) {
+          options.onCloseNormal()
+          options.onForceDelete({
+            type: options.type,
+            id: options.id,
+            blockerMessage: options.precheckBlockerMessage,
+            onSuccess: options.onSuccess,
+          })
+          return
+        }
+        toast.error(options.precheckBlockerMessage)
+        return
+      }
+
+      setIsDeleting(true)
+      try {
+        const result = await options.action()
+        let message: string | undefined
+        if (typeof options.successMessage === 'function') {
+          message = options.successMessage(result)
+        } else if (typeof options.successMessage === 'string') {
+          message = options.successMessage
+        } else if (
+          result &&
+          typeof result === 'object' &&
+          'message' in result &&
+          typeof (result as { message?: unknown }).message === 'string'
+        ) {
+          message = (result as { message: string }).message
+        }
+
+        if (message) {
+          toast.success(message)
+        }
+        options.onSuccess?.()
+        options.onCloseNormal()
+      } catch (error) {
+        const msg = extractApiErrorMessage(error, options.fallbackError)
+        if (canForceDelete && isValidationBlockerError(error)) {
+          options.onCloseNormal()
+          options.onForceDelete({
+            type: options.type,
+            id: options.id,
+            blockerMessage: msg,
+            onSuccess: options.onSuccess,
+          })
+          return
+        }
+        toast.error(msg)
+      } finally {
+        setIsDeleting(false)
+      }
+    },
+    [isSuperadmin]
+  )
+
+  return { isDeleting, executeDelete, isSuperadmin }
 }

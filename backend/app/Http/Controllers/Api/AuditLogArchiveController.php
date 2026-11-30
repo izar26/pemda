@@ -5,8 +5,10 @@ declare(strict_types=1);
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Audit\PurgeAuditLogArchiveRequest;
 use App\Http\Resources\AuditLogResource;
 use App\Services\Audit\AuditArchiveService;
+use App\Services\Audit\AuditLogQueryService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
@@ -14,7 +16,8 @@ use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 class AuditLogArchiveController extends Controller
 {
     public function __construct(
-        protected AuditArchiveService $auditArchiveService
+        protected AuditArchiveService $auditArchiveService,
+        protected AuditLogQueryService $auditLogQueryService
     ) {}
 
     /**
@@ -37,27 +40,9 @@ class AuditLogArchiveController extends Controller
     /**
      * Archive active logs older than the given threshold and purge them from active storage (Superadmin only).
      */
-    public function purge(Request $request): JsonResponse
+    public function purge(PurgeAuditLogArchiveRequest $request): JsonResponse
     {
-        if (! $request->user()->can('audit.purge') && ! $request->user()->hasRole('Superadmin') && ! $request->user()->roles()->where('is_system', true)->exists()) {
-            abort(403, 'Akses Ditolak. Hanya pengguna dengan izin audit.purge atau Superadmin yang berwenang melakukan pengarsipan dan pembersihan log.');
-        }
-
-        $validated = $request->validate([
-            'ids' => ['nullable', 'array', 'max:5000'],
-            'ids.*' => ['string', 'uuid'],
-            'exclude_ids' => ['nullable', 'array', 'max:5000'],
-            'exclude_ids.*' => ['string', 'uuid'],
-            'filters' => ['nullable', 'array'],
-            'filters.search' => ['nullable', 'string', 'max:255'],
-            'filters.module' => ['nullable', 'string', 'max:50'],
-            'filters.action' => ['nullable', 'string', 'max:50'],
-            'filters.date_from' => ['nullable', 'date'],
-            'filters.date_to' => ['nullable', 'date', 'after_or_equal:filters.date_from'],
-            'filters.days' => ['nullable', 'integer', 'min:1', 'max:3650'],
-            'days' => ['nullable', 'integer', 'min:1', 'max:3650'],
-            'cutoff_date' => ['nullable', 'date', 'before_or_equal:today'],
-        ]);
+        $validated = $request->validated();
 
         $excludeIds = (array) ($validated['exclude_ids'] ?? []);
 
@@ -137,7 +122,7 @@ class AuditLogArchiveController extends Controller
     public function stats(Request $request): JsonResponse
     {
         $user = $request->user();
-        if (! $user->hasRole('Superadmin') && ! $user->roles()->where('is_system', true)->exists()) {
+        if (! $this->auditLogQueryService->isSystemOrSuperadmin($user)) {
             abort(403, 'Akses Ditolak. Statistik siklus hidup log audit hanya untuk Superadmin.');
         }
 

@@ -1,13 +1,9 @@
-import { useState } from 'react'
-import { toast } from 'sonner'
 import { AlertTriangle, Trash2 } from 'lucide-react'
 import { perencanaanService } from '@/services/perencanaan-service'
-import { usePermissions } from '@/hooks/use-permissions'
 import { ConfirmDialog } from '@/components/confirm-dialog'
 import { ForceDeleteDialog } from '@/components/force-delete-dialog'
 import {
-  extractApiErrorMessage,
-  isValidationBlockerError,
+  useDeleteWithForceFallback,
   useForceDeleteModal,
 } from '@/lib/force-delete-helpers'
 import type { ForceDeleteEntityType } from '@/services/force-delete-service'
@@ -30,8 +26,7 @@ export function TujuanDeleteDialogs({ onSuccess }: { onSuccess: () => void }) {
     currentIndikator,
     setCurrentIndikator,
   } = useTujuan()
-  const [isDeleting, setIsDeleting] = useState(false)
-  const { isSuperadmin } = usePermissions()
+  const { isDeleting, executeDelete } = useDeleteWithForceFallback()
   const { forceDeleteTarget, openForceDelete, closeForceDelete } = useForceDeleteModal()
 
   async function runDelete(options: {
@@ -41,28 +36,11 @@ export function TujuanDeleteDialogs({ onSuccess }: { onSuccess: () => void }) {
     action: () => Promise<{ message: string }>
     onCloseNormal: () => void
   }) {
-    setIsDeleting(true)
-    try {
-      const res = await options.action()
-      toast.success(res.message)
-      onSuccess()
-      options.onCloseNormal()
-    } catch (error) {
-      const msg = extractApiErrorMessage(error, options.fallbackError)
-      if (isSuperadmin && isValidationBlockerError(error)) {
-        options.onCloseNormal()
-        openForceDelete({
-          type: options.type,
-          id: options.id,
-          blockerMessage: msg,
-          onSuccess,
-        })
-        return
-      }
-      toast.error(msg)
-    } finally {
-      setIsDeleting(false)
-    }
+    await executeDelete({
+      ...options,
+      onSuccess,
+      onForceDelete: openForceDelete,
+    })
   }
 
   async function handleDeleteTujuan() {

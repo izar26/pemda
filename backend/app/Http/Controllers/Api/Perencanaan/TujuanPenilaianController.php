@@ -6,10 +6,12 @@ namespace App\Http\Controllers\Api\Perencanaan;
 
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Perencanaan\CopyTujuanPenilaianRequest;
+use App\Http\Requests\Perencanaan\ReorderTujuanRequest;
 use App\Http\Requests\Perencanaan\StoreTujuanPenilaianRequest;
 use App\Http\Requests\Perencanaan\UpdateTujuanPenilaianRequest;
 use App\Http\Resources\Perencanaan\TujuanPenilaianResource;
 use App\Models\Perencanaan\TujuanPenilaian;
+use App\Services\Perencanaan\Support\PerencanaanReorderScopeGuard;
 use App\Services\Perencanaan\TujuanPenilaianService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -206,37 +208,21 @@ class TujuanPenilaianController extends Controller
     /**
      * Reorder evaluation goals within their OPD scope.
      */
-    public function reorder(Request $request): JsonResponse
+    public function reorder(ReorderTujuanRequest $request, PerencanaanReorderScopeGuard $scopeGuard): JsonResponse
     {
         $user = $request->user() ?? auth('sanctum')->user();
-        if (! $user?->can('tujuan.edit')) {
-            abort(403, 'Anda tidak memiliki hak akses untuk mengubah urutan tujuan perencanaan.');
-        }
+        $ids = $request->validated('ids');
 
-        $validated = $request->validate([
-            'ids' => ['required', 'array', 'min:1'],
-            'ids.*' => ['required', 'uuid', 'exists:tujuan_penilaians,id'],
-        ]);
+        $scopeGuard->validateScope(
+            TujuanPenilaian::class,
+            $ids,
+            $user,
+            'Sebagian data tujuan tidak ditemukan.',
+            'Anda tidak memiliki hak akses untuk mengubah urutan Tujuan Renstra OPD lain.',
+            'Semua tujuan yang diurutkan harus berasal dari Perangkat Daerah (OPD) yang sama.'
+        );
 
-        $items = TujuanPenilaian::whereIn('id', $validated['ids'])->get();
-        if ($items->count() !== count($validated['ids'])) {
-            abort(422, 'Sebagian data tujuan tidak ditemukan.');
-        }
-
-        if ($user->isRestrictedToOpd()) {
-            foreach ($items as $item) {
-                if ($item->opd_id !== $user->opd_id) {
-                    abort(403, 'Anda tidak memiliki hak akses untuk mengubah urutan Tujuan Renstra OPD lain.');
-                }
-            }
-        }
-
-        $distinctOpds = $items->pluck('opd_id')->unique();
-        if ($distinctOpds->count() > 1) {
-            abort(422, 'Semua tujuan yang diurutkan harus berasal dari Perangkat Daerah (OPD) yang sama.');
-        }
-
-        $this->tujuanService->reorderTujuan($validated['ids']);
+        $this->tujuanService->reorderTujuan($ids);
 
         return response()->json([
             'message' => 'Urutan tujuan strategis berhasil diperbarui.',

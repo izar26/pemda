@@ -1,13 +1,9 @@
-import { useState } from 'react'
-import { toast } from 'sonner'
 import { AlertTriangle, Trash2 } from 'lucide-react'
 import { perencanaanService } from '@/services/perencanaan-service'
 import type { SasaranPenilaianItem } from '@/types/perencanaan'
-import { usePermissions } from '@/hooks/use-permissions'
 import { ConfirmDialog } from '@/components/confirm-dialog'
 import {
-  extractApiErrorMessage,
-  isValidationBlockerError,
+  useDeleteWithForceFallback,
   type ForceDeleteTarget,
 } from '@/lib/force-delete-helpers'
 
@@ -26,32 +22,19 @@ export function SasaranDeleteDialog({
   onSuccess,
   onForceDelete,
 }: SasaranDeleteDialogProps) {
-  const [isSubmitting, setIsSubmitting] = useState(false)
-  const { isSuperadmin } = usePermissions()
+  const { isDeleting, executeDelete } = useDeleteWithForceFallback()
 
   async function handleDelete() {
-    setIsSubmitting(true)
-    try {
-      await perencanaanService.deleteSasaran(currentRow.id)
-      toast.success('Sasaran strategis Renstra OPD berhasil dihapus.')
-      onSuccess()
-      onOpenChange(false)
-    } catch (error) {
-      const msg = extractApiErrorMessage(error, 'Gagal menghapus data sasaran.')
-      if (isSuperadmin && isValidationBlockerError(error)) {
-        onOpenChange(false)
-        onForceDelete({
-          type: 'sasaran',
-          id: currentRow.id,
-          blockerMessage: msg,
-          onSuccess,
-        })
-        return
-      }
-      toast.error(msg)
-    } finally {
-      setIsSubmitting(false)
-    }
+    await executeDelete({
+      type: 'sasaran',
+      id: currentRow.id,
+      fallbackError: 'Gagal menghapus data sasaran.',
+      successMessage: 'Sasaran strategis Renstra OPD berhasil dihapus.',
+      action: () => perencanaanService.deleteSasaran(currentRow.id),
+      onCloseNormal: () => onOpenChange(false),
+      onSuccess,
+      onForceDelete,
+    })
   }
 
   return (
@@ -85,7 +68,7 @@ export function SasaranDeleteDialog({
           </span>
         }
         cancelBtnText='Batal'
-        isLoading={isSubmitting}
+        isLoading={isDeleting}
         handleConfirm={handleDelete}
         className='sm:max-w-md'
       />

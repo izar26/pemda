@@ -6,6 +6,7 @@ namespace App\Http\Controllers\Api\Perencanaan;
 
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Perencanaan\StorePeriodePenilaianRequest;
+use App\Http\Requests\Perencanaan\SwitchTahunPeriodeRequest;
 use App\Http\Requests\Perencanaan\UpdatePeriodePenilaianRequest;
 use App\Http\Resources\Perencanaan\PeriodePenilaianResource;
 use App\Models\Perencanaan\PeriodePenilaian;
@@ -165,18 +166,9 @@ class PeriodePenilaianController extends Controller
     /**
      * Switch the active evaluation year within the RPJMD cycle.
      */
-    public function switchTahun(Request $request, PeriodePenilaian $periode): JsonResponse
+    public function switchTahun(SwitchTahunPeriodeRequest $request, PeriodePenilaian $periode): JsonResponse
     {
-        $user = $request->user() ?? auth('sanctum')->user();
-        if (! $user?->can('periode.edit')) {
-            abort(403, 'Anda tidak memiliki hak akses untuk mengubah tahun penilaian aktif.');
-        }
-
-        $validated = $request->validate([
-            'tahun_penilaian' => ['required', 'integer', 'min:2000', 'max:2100'],
-        ]);
-
-        $updated = $this->periodeService->switchTahun($periode, (int) $validated['tahun_penilaian']);
+        $updated = $this->periodeService->switchTahun($periode, (int) $request->validated('tahun_penilaian'));
 
         return response()->json([
             'message' => "Tahun penilaian berhasil diubah ke {$updated->tahun_penilaian} ({$updated->nama_periode}).",

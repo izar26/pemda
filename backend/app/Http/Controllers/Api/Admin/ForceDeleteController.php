@@ -6,10 +6,9 @@ namespace App\Http\Controllers\Api\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\ExecuteForceDeleteRequest;
+use App\Http\Requests\Admin\InspectForceDeleteRequest;
 use App\Services\Admin\ForceDeleteService;
 use Illuminate\Http\JsonResponse;
-use Illuminate\Http\Request;
-use Illuminate\Validation\Rule;
 
 class ForceDeleteController extends Controller
 {
@@ -20,21 +19,13 @@ class ForceDeleteController extends Controller
     /**
      * Preview cascading impact before Superadmin Force Delete.
      */
-    public function impact(Request $request): JsonResponse
+    public function impact(InspectForceDeleteRequest $request): JsonResponse
     {
-        $user = $request->user();
-        abort_unless($user?->hasRole('Superadmin'), 403, 'Hanya Superadmin yang memiliki akses penghapusan paksa.');
-
-        $validated = $request->validate([
-            'type' => ['required', 'string', Rule::in(ForceDeleteService::SUPPORTED_TYPES)],
-            'id' => ['required', 'uuid'],
-        ]);
-
         return response()->json([
             'data' => $this->forceDeleteService->inspectImpact(
-                (string) $validated['type'],
-                (string) $validated['id'],
-                $user
+                (string) $request->validated('type'),
+                (string) $request->validated('id'),
+                $request->user()
             ),
         ]);
     }

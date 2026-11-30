@@ -1,13 +1,9 @@
-import { useState } from 'react'
-import { toast } from 'sonner'
 import { AlertTriangle, Trash2 } from 'lucide-react'
 import { perencanaanService } from '@/services/perencanaan-service'
 import type { IndikatorPenilaianItem } from '@/types/perencanaan'
-import { usePermissions } from '@/hooks/use-permissions'
 import { ConfirmDialog } from '@/components/confirm-dialog'
 import {
-  extractApiErrorMessage,
-  isValidationBlockerError,
+  useDeleteWithForceFallback,
   type ForceDeleteTarget,
 } from '@/lib/force-delete-helpers'
 
@@ -26,34 +22,21 @@ export function IkuDeleteDialog({
   onSuccess,
   onForceDelete,
 }: IkuDeleteDialogProps) {
-  const [isSubmitting, setIsSubmitting] = useState(false)
-  const { isSuperadmin } = usePermissions()
+  const { isDeleting, executeDelete } = useDeleteWithForceFallback()
   const isIku = currentRow.jenis === 'IKU'
   const label = isIku ? 'IKU' : 'Indikator'
 
   async function handleDelete() {
-    setIsSubmitting(true)
-    try {
-      await perencanaanService.deleteIndikator(currentRow.id)
-      toast.success(`${label} Renstra OPD berhasil dihapus.`)
-      onSuccess()
-      onOpenChange(false)
-    } catch (error) {
-      const msg = extractApiErrorMessage(error, 'Gagal menghapus data indikator.')
-      if (isSuperadmin && isValidationBlockerError(error)) {
-        onOpenChange(false)
-        onForceDelete({
-          type: 'indikator',
-          id: currentRow.id,
-          blockerMessage: msg,
-          onSuccess,
-        })
-        return
-      }
-      toast.error(msg)
-    } finally {
-      setIsSubmitting(false)
-    }
+    await executeDelete({
+      type: 'indikator',
+      id: currentRow.id,
+      fallbackError: 'Gagal menghapus data indikator.',
+      successMessage: `${label} Renstra OPD berhasil dihapus.`,
+      action: () => perencanaanService.deleteIndikator(currentRow.id),
+      onCloseNormal: () => onOpenChange(false),
+      onSuccess,
+      onForceDelete,
+    })
   }
 
   return (
@@ -87,7 +70,7 @@ export function IkuDeleteDialog({
           </span>
         }
         cancelBtnText='Batal'
-        isLoading={isSubmitting}
+        isLoading={isDeleting}
         handleConfirm={handleDelete}
         className='sm:max-w-md'
       />

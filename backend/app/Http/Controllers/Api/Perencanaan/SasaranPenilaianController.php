@@ -6,11 +6,13 @@ namespace App\Http\Controllers\Api\Perencanaan;
 
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Perencanaan\CopySasaranPenilaianRequest;
+use App\Http\Requests\Perencanaan\ReorderSasaranRequest;
 use App\Http\Requests\Perencanaan\StoreSasaranPenilaianRequest;
 use App\Http\Requests\Perencanaan\UpdateSasaranPenilaianRequest;
 use App\Http\Resources\Perencanaan\SasaranPenilaianResource;
 use App\Models\Perencanaan\SasaranPenilaian;
 use App\Services\Perencanaan\SasaranPenilaianService;
+use App\Services\Perencanaan\Support\PerencanaanReorderScopeGuard;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\StreamedResponse;
@@ -201,37 +203,21 @@ class SasaranPenilaianController extends Controller
     /**
      * Reorder strategic targets within their parent goal scope.
      */
-    public function reorder(Request $request): JsonResponse
+    public function reorder(ReorderSasaranRequest $request, PerencanaanReorderScopeGuard $scopeGuard): JsonResponse
     {
         $user = $request->user() ?? auth('sanctum')->user();
-        if (! $user?->can('tujuan.edit')) {
-            abort(403, 'Anda tidak memiliki hak akses untuk mengubah urutan sasaran perencanaan.');
-        }
+        $ids = $request->validated('ids');
 
-        $validated = $request->validate([
-            'ids' => ['required', 'array', 'min:1'],
-            'ids.*' => ['required', 'uuid', 'exists:sasaran_penilaians,id'],
-        ]);
+        $scopeGuard->validateScope(
+            SasaranPenilaian::class,
+            $ids,
+            $user,
+            'Sebagian data sasaran tidak ditemukan.',
+            'Anda tidak memiliki hak akses untuk mengubah urutan Sasaran Renstra OPD lain.',
+            'Semua sasaran yang diurutkan harus berasal dari Perangkat Daerah (OPD) yang sama.'
+        );
 
-        $items = SasaranPenilaian::whereIn('id', $validated['ids'])->get();
-        if ($items->count() !== count($validated['ids'])) {
-            abort(422, 'Sebagian data sasaran tidak ditemukan.');
-        }
-
-        if ($user->isRestrictedToOpd()) {
-            foreach ($items as $item) {
-                if ($item->opd_id !== $user->opd_id) {
-                    abort(403, 'Anda tidak memiliki hak akses untuk mengubah urutan Sasaran Renstra OPD lain.');
-                }
-            }
-        }
-
-        $distinctOpds = $items->pluck('opd_id')->unique();
-        if ($distinctOpds->count() > 1) {
-            abort(422, 'Semua sasaran yang diurutkan harus berasal dari Perangkat Daerah (OPD) yang sama.');
-        }
-
-        $this->sasaranService->reorderSasaran($validated['ids']);
+        $this->sasaranService->reorderSasaran($ids);
 
         return response()->json([
             'message' => 'Urutan sasaran strategis berhasil diperbarui.',

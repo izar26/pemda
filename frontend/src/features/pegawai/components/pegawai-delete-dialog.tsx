@@ -1,16 +1,12 @@
 'use client'
 
-import { useState } from 'react'
 import { AlertTriangle, Trash2 } from 'lucide-react'
-import { toast } from 'sonner'
 import { useQueryClient } from '@tanstack/react-query'
 import { userService } from '@/services/user-service'
 import { useAuthStore } from '@/stores/auth-store'
-import { usePermissions } from '@/hooks/use-permissions'
 import { ConfirmDialog } from '@/components/confirm-dialog'
 import {
-  extractApiErrorMessage,
-  isValidationBlockerError,
+  useDeleteWithForceFallback,
   type ForceDeleteTarget,
 } from '@/lib/force-delete-helpers'
 import { type User } from '@/features/users/data/schema'
@@ -30,8 +26,7 @@ export function PegawaiDeleteDialog({
 }: PegawaiDeleteDialogProps) {
   const queryClient = useQueryClient()
   const currentUser = useAuthStore((s) => s.auth.user)
-  const [isDeleting, setIsDeleting] = useState(false)
-  const { isSuperadmin } = usePermissions()
+  const { isDeleting, executeDelete } = useDeleteWithForceFallback()
 
   const isSelf = currentUser?.id === currentRow.id
 
@@ -45,30 +40,17 @@ export function PegawaiDeleteDialog({
   async function handleDelete() {
     if (isSelf) return
 
-    setIsDeleting(true)
-    try {
-      const response = await userService.deletePegawai(currentRow.id)
-      toast.success(
-        response.message || `Data pegawai ${currentRow.name} berhasil dihapus.`
-      )
-      invalidatePegawaiQueries()
-      onOpenChange(false)
-    } catch (error) {
-      const msg = extractApiErrorMessage(error, 'Terjadi kesalahan saat menghapus data pegawai.')
-      if (isSuperadmin && isValidationBlockerError(error)) {
-        onOpenChange(false)
-        onForceDelete({
-          type: 'pegawai',
-          id: String(currentRow.id),
-          blockerMessage: msg,
-          onSuccess: invalidatePegawaiQueries,
-        })
-        return
-      }
-      toast.error(msg)
-    } finally {
-      setIsDeleting(false)
-    }
+    await executeDelete({
+      type: 'pegawai',
+      id: String(currentRow.id),
+      fallbackError: 'Terjadi kesalahan saat menghapus data pegawai.',
+      successMessage: (response) =>
+        response.message || `Data pegawai ${currentRow.name} berhasil dihapus.`,
+      action: () => userService.deletePegawai(currentRow.id),
+      onCloseNormal: () => onOpenChange(false),
+      onSuccess: invalidatePegawaiQueries,
+      onForceDelete,
+    })
   }
 
   const title = (

@@ -7,10 +7,13 @@ namespace App\Services\Pegawai;
 use App\Models\Opd;
 use App\Models\User;
 use App\Services\Audit\AuditLogService;
+use App\Services\Export\ExcelExportService;
 use App\Services\User\Concerns\GuardsUserDeletion;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class PegawaiService
 {
@@ -27,17 +30,96 @@ class PegawaiService
      */
     public function getPegawai(array $filters = [], int $perPage = 10, ?User $currentUser = null): LengthAwarePaginator
     {
+        $query = $this->buildDirectoryQuery($filters, $currentUser, ['roles', 'opd']);
+
+        $sortBy = $filters['sort_by'] ?? 'created_at';
+        $sortDirection = strtolower($filters['sort_direction'] ?? 'desc') === 'asc' ? 'asc' : 'desc';
+
+        $allowedSortColumns = ['name', 'email', 'nip', 'phone', 'jabatan', 'pangkat_gol', 'created_at'];
+        if (! in_array($sortBy, $allowedSortColumns, true)) {
+            $sortBy = 'created_at';
+        }
+
+        $query->orderBy($sortBy, $sortDirection);
+
+        return $query->paginate($perPage);
+    }
+
+    /**
+     * @param  array<string, mixed>  $filters
+     */
+    public function streamExport(array $filters, User $currentUser, ExcelExportService $exportService): StreamedResponse
+    {
+        if ($currentUser->isRestrictedToOpd()) {
+            $filters['opd_id'] = (string) $currentUser->opd_id;
+        }
+
+        $query = $this->buildDirectoryQuery($filters, $currentUser, ['opd'])
+            ->orderBy('name', 'asc');
+
+        $headers = [
+            'No',
+            'Nama Lengkap Pegawai',
+            'NIP',
+            'Jabatan Kedinasan',
+            'Golongan / Pangkat',
+            'Perangkat Daerah (OPD)',
+            'Email Resmi',
+            'Nomor WhatsApp',
+            'Tanggal Terdaftar',
+        ];
+
+        $generator = function () use ($query) {
+            $no = 1;
+            foreach ($query->lazy(500) as $emp) {
+                yield [
+                    $no++,
+                    $emp->name,
+                    $emp->nip ?? '-',
+                    $emp->jabatan ?? 'Pegawai',
+                    $emp->pangkat_gol ?? '-',
+                    $emp->opd?->nama ?? '-',
+                    $emp->email,
+                    $emp->phone ?? '-',
+                    $emp->created_at ? $emp->created_at->format('d/m/Y H:i') : '-',
+                ];
+            }
+        };
+
+        $metadata = [];
+        if (! empty($filters['search'])) {
+            $metadata['Kata Kunci Pencarian'] = $filters['search'];
+        }
+        if (! empty($filters['jabatan'])) {
+            $metadata['Filter Jabatan'] = $filters['jabatan'];
+        }
+
+        return $exportService->streamExport(
+            filename: 'Direktori_Pegawai_PEMDA',
+            title: 'LAPORAN DIREKTORI DATA KEPEGAWAIAN (ASN) PEMERINTAH DAERAH',
+            headers: $headers,
+            rows: $generator(),
+            metadata: $metadata
+        );
+    }
+
+    /**
+     * @param  array<string, mixed>  $filters
+     * @param  list<string>  $with
+     * @return Builder<User>
+     */
+    private function buildDirectoryQuery(array $filters, ?User $currentUser, array $with): Builder
+    {
         $user = $currentUser ?? auth('sanctum')->user() ?? auth()->user();
 
         if ($user && $user->isRestrictedToOpd()) {
             $filters['opd_id'] = (string) $user->opd_id;
         }
 
-        $query = User::with(['roles', 'opd'])
+        $query = User::with($with)
             ->whereNotNull('opd_id')
             ->whereNotIn('jabatan', ['Bupati', 'Wakil Bupati', 'Sekda', 'Sekretaris Daerah', 'Pimpinan Daerah']);
 
-        // Ghost filter: non-superadmin users must not see Superadmin accounts
         if (! $user?->hasRole('Superadmin')) {
             $query->whereDoesntHave('roles', function ($q) {
                 $q->where('name', 'Superadmin');
@@ -46,7 +128,6 @@ class PegawaiService
             });
         }
 
-        // Search by name, email, nip, phone, jabatan, or pangkat
         if (! empty($filters['search'])) {
             $term = trim((string) $filters['search']);
             $query->where(function ($q) use ($term) {
@@ -59,17 +140,14 @@ class PegawaiService
             });
         }
 
-        // Filter by OPD (Instansi)
         if (! empty($filters['opd_id'])) {
             $query->where('opd_id', $filters['opd_id']);
         }
 
-        // Filter by Jabatan ('Kepala OPD' or 'Pegawai')
         if (! empty($filters['jabatan'])) {
             $query->where('jabatan', (string) $filters['jabatan']);
         }
 
-        // Filter by whether employee already has a login account
         if (isset($filters['has_account']) && $filters['has_account'] !== '') {
             $hasAccount = filter_var($filters['has_account'], FILTER_VALIDATE_BOOLEAN, FILTER_NULL_ON_FAILURE);
             if ($hasAccount === true) {
@@ -79,18 +157,7 @@ class PegawaiService
             }
         }
 
-        // Sorting: Kepala OPD prioritized when sorting by jabatan, otherwise standard column sort
-        $sortBy = $filters['sort_by'] ?? 'created_at';
-        $sortDirection = strtolower($filters['sort_direction'] ?? 'desc') === 'asc' ? 'asc' : 'desc';
-
-        $allowedSortColumns = ['name', 'email', 'nip', 'phone', 'jabatan', 'pangkat_gol', 'created_at'];
-        if (! in_array($sortBy, $allowedSortColumns, true)) {
-            $sortBy = 'created_at';
-        }
-
-        $query->orderBy($sortBy, $sortDirection);
-
-        return $query->paginate($perPage);
+        return $query;
     }
 
     /**

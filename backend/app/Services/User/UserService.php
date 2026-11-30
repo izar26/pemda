@@ -4,25 +4,34 @@ declare(strict_types=1);
 
 namespace App\Services\User;
 
-use App\Mail\UserInvitationMail;
-use App\Models\Pengawasan\AuditorOpdAssignment;
 use App\Models\User;
 use App\Services\Audit\AuditLogService;
 use App\Services\User\Concerns\GuardsUserDeletion;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
-use Illuminate\Support\Facades\Mail;
-use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
 class UserService
 {
     use GuardsUserDeletion;
 
+    protected UserAccountLifecycleService $accountLifecycleService;
+
+    protected UserInvitationService $invitationService;
+
+    protected UserProfileSecurityService $profileSecurityService;
+
     public function __construct(
-        protected AuditLogService $auditLogService
-    ) {}
+        protected AuditLogService $auditLogService,
+        ?UserAccountLifecycleService $accountLifecycleService = null,
+        ?UserInvitationService $invitationService = null,
+        ?UserProfileSecurityService $profileSecurityService = null,
+    ) {
+        $this->accountLifecycleService = $accountLifecycleService ?? app(UserAccountLifecycleService::class);
+        $this->invitationService = $invitationService ?? app(UserInvitationService::class);
+        $this->profileSecurityService = $profileSecurityService ?? app(UserProfileSecurityService::class);
+    }
 
     /**
      * Get paginated and filtered list of users.
@@ -35,7 +44,6 @@ class UserService
         $query = User::with(['roles', 'roles.permissions', 'opd'])
             ->whereNotNull('password');
 
-        // Ghost filter: non-superadmin users must not see Superadmin accounts
         if (! $user?->hasRole('Superadmin')) {
             $query->whereDoesntHave('roles', function ($q) {
                 $q->where('name', 'Superadmin');
@@ -44,7 +52,6 @@ class UserService
             });
         }
 
-        // Search by name, email, nip, phone, jabatan, or pangkat
         if (! empty($filters['search'])) {
             $term = trim((string) $filters['search']);
             $query->where(function ($q) use ($term) {
@@ -57,12 +64,10 @@ class UserService
             });
         }
 
-        // Filter by OPD (Instansi)
         if (! empty($filters['opd_id'])) {
             $query->where('opd_id', $filters['opd_id']);
         }
 
-        // Filter by role
         if (! empty($filters['role'])) {
             $roleName = (string) $filters['role'];
             $query->whereHas('roles', function ($q) use ($roleName) {
@@ -70,12 +75,10 @@ class UserService
             });
         }
 
-        // Filter by status
         if (! empty($filters['status'])) {
             $query->where('status', (string) $filters['status']);
         }
 
-        // Sorting
         $sortBy = $filters['sort_by'] ?? 'created_at';
         $sortDirection = strtolower($filters['sort_direction'] ?? 'desc') === 'asc' ? 'asc' : 'desc';
 
@@ -146,19 +149,16 @@ class UserService
      */
     public function updateUser(User $user, array $data, User $currentUser): User
     {
-        // Ghost safeguard: non-superadmin cannot see or update a Superadmin account
         if ($user->hasRole('Superadmin') && ! $currentUser->hasRole('Superadmin')) {
             abort(404, 'Data pengguna tidak ditemukan.');
         }
 
-        // Cannot assign Superadmin role if not Superadmin
         if (($data['role'] ?? '') === 'Superadmin' && ! $currentUser->hasRole('Superadmin')) {
             throw ValidationException::withMessages([
                 'role' => ['Peran yang dipilih tidak valid.'],
             ]);
         }
 
-        // Safeguard: Cannot demote the last Superadmin
         if ($user->hasRole('Superadmin') && $data['role'] !== 'Superadmin') {
             $superadminCount = User::role('Superadmin')->count();
             if ($superadminCount <= 1) {
@@ -168,7 +168,6 @@ class UserService
             }
         }
 
-        // Safeguard: Cannot deactivate self
         if ($user->id === $currentUser->id && isset($data['status']) && $data['status'] !== 'active') {
             throw ValidationException::withMessages([
                 'status' => 'Anda tidak dapat menonaktifkan akun Anda sendiri demi alasan keamanan.',
@@ -207,554 +206,80 @@ class UserService
         $this->assertCanPermanentlyDeleteUser($user, $currentUser, 'user');
 
         DB::transaction(function () use ($user) {
-            // Revoke all Sanctum tokens
             $user->tokens()->delete();
             $user->delete();
         });
     }
 
     /**
-     * Assign login account credentials and RBAC role to an existing Pegawai.
-     *
      * @param  array{pegawai_id: string, role: string, password: string, status: string}  $data
      */
     public function assignUserAccount(array $data, ?User $currentUser = null): User
     {
-        $actor = $currentUser ?? auth('sanctum')->user() ?? auth()->user();
-
-        if (($data['role'] ?? '') === 'Superadmin' && ! $actor?->hasRole('Superadmin')) {
-            throw ValidationException::withMessages([
-                'role' => ['Peran yang dipilih tidak valid.'],
-            ]);
-        }
-
-        $pegawai = User::findOrFail($data['pegawai_id']);
-
-        if ($pegawai->hasAccount()) {
-            throw ValidationException::withMessages([
-                'pegawai_id' => ['Pegawai yang dipilih sudah memiliki akun pengguna aktif/nonaktif.'],
-            ]);
-        }
-
-        return DB::transaction(function () use ($pegawai, $data, $actor) {
-            $pegawai->update([
-                'role' => $data['role'],
-                'status' => $data['status'] ?? 'active',
-                'password' => Hash::make($data['password']),
-                'email_verified_at' => now(),
-                'failed_login_attempts' => 0,
-                'lockout_until' => null,
-            ]);
-
-            $pegawai->syncRoles([$data['role']]);
-
-            $this->auditLogService->log(
-                action: 'USER_ACCOUNT_CREATED',
-                module: 'Manajemen Users',
-                description: "Memberikan akun login kepada pegawai {$pegawai->name} ({$pegawai->email}) dengan peran {$data['role']}",
-                user: $actor,
-                context: [
-                    'pegawai_id' => $pegawai->id,
-                    'pegawai_name' => $pegawai->name,
-                    'role' => $data['role'],
-                    'status' => $data['status'] ?? 'active',
-                ],
-                auditableType: User::class,
-                auditableId: $pegawai->id
-            );
-
-            return $pegawai->load(['roles', 'roles.permissions', 'opd']);
-        });
+        return $this->accountLifecycleService->assignUserAccount($data, $currentUser);
     }
 
     /**
-     * Create a direct user account (e.g. Bupati, Sekda, Executive, or outside civil service registry).
-     *
      * @param  array<string, mixed>  $data
      */
     public function createDirectUserAccount(array $data, ?User $currentUser = null): User
     {
-        $actor = $currentUser ?? auth('sanctum')->user() ?? auth()->user();
-
-        if (($data['role'] ?? '') === 'Superadmin' && ! $actor?->hasRole('Superadmin')) {
-            throw ValidationException::withMessages([
-                'role' => ['Peran yang dipilih tidak valid.'],
-            ]);
-        }
-
-        return DB::transaction(function () use ($data, $actor) {
-            $user = User::create([
-                'name' => trim((string) $data['name']),
-                'email' => strtolower(trim((string) $data['email'])),
-                'nip' => ! empty($data['nip']) ? preg_replace('/\s+/', '', trim((string) $data['nip'])) : null,
-                'phone' => ! empty($data['phone']) ? trim((string) $data['phone']) : null,
-                'opd_id' => ! empty($data['opd_id']) ? $data['opd_id'] : null,
-                'pangkat_gol' => ! empty($data['pangkat_gol']) ? trim((string) $data['pangkat_gol']) : null,
-                'jabatan' => ! empty($data['jabatan']) ? trim((string) $data['jabatan']) : 'Pimpinan Daerah',
-                'role' => $data['role'],
-                'status' => $data['status'] ?? 'active',
-                'password' => Hash::make($data['password']),
-                'email_verified_at' => now(),
-                'failed_login_attempts' => 0,
-                'lockout_until' => null,
-            ]);
-
-            $user->syncRoles([$data['role']]);
-
-            $this->auditLogService->log(
-                action: 'USER_ACCOUNT_CREATED',
-                module: 'Manajemen Users',
-                description: "Membuat akun pengguna langsung ({$user->jabatan}) {$user->name} ({$user->email}) dengan peran {$data['role']}",
-                user: $actor,
-                context: [
-                    'account_type' => 'direct',
-                    'user_id' => $user->id,
-                    'user_name' => $user->name,
-                    'jabatan' => $user->jabatan,
-                    'role' => $data['role'],
-                    'status' => $data['status'] ?? 'active',
-                ],
-                auditableType: User::class,
-                auditableId: $user->id
-            );
-
-            return $user->load(['roles', 'roles.permissions', 'opd']);
-        });
+        return $this->accountLifecycleService->createDirectUserAccount($data, $currentUser);
     }
 
     /**
-     * Update an existing user account's role, password, and status (active/inactive).
-     *
      * @param  array{role: string, status: string, password?: string|null}  $data
      */
     public function updateUserAccount(User $user, array $data, User $currentUser): User
     {
-        if ($user->hasRole('Superadmin') && ! $currentUser->hasRole('Superadmin')) {
-            abort(404, 'Data akun pengguna tidak ditemukan.');
-        }
-
-        if (($data['role'] ?? '') === 'Superadmin' && ! $currentUser->hasRole('Superadmin')) {
-            throw ValidationException::withMessages([
-                'role' => ['Peran yang dipilih tidak valid.'],
-            ]);
-        }
-
-        if ($user->hasRole('Superadmin') && $data['role'] !== 'Superadmin') {
-            $superadminCount = User::role('Superadmin')->count();
-            if ($superadminCount <= 1) {
-                throw ValidationException::withMessages([
-                    'role' => ['Tidak dapat mengubah peran ini. Sistem harus memiliki setidaknya satu Superadmin aktif.'],
-                ]);
-            }
-        }
-
-        if ($user->id === $currentUser->id && isset($data['status']) && $data['status'] !== 'active') {
-            throw ValidationException::withMessages([
-                'status' => ['Anda tidak dapat menonaktifkan akun Anda sendiri demi alasan keamanan.'],
-            ]);
-        }
-
-        $isDeactivating = isset($data['status']) && $data['status'] !== 'active';
-        $isLeavingEvaluatorRole = ! in_array($data['role'], ['Evaluator / Reviewer', 'Auditor'], true);
-        if ($isDeactivating || $isLeavingEvaluatorRole) {
-            $activeAssignments = AuditorOpdAssignment::where('auditor_id', $user->id)
-                ->where('is_active', true)
-                ->count();
-            if ($activeAssignments > 0) {
-                $errorKey = $isDeactivating ? 'status' : 'role';
-                throw ValidationException::withMessages([
-                    $errorKey => [
-                        "Pengguna masih ditugaskan sebagai Evaluator/Auditor aktif pada {$activeAssignments} OPD binaan. Cabut atau alihkan penugasan evaluator terlebih dahulu.",
-                    ],
-                ]);
-            }
-        }
-
-        return DB::transaction(function () use ($user, $data) {
-            $updatePayload = [
-                'role' => $data['role'],
-                'status' => $data['status'],
-            ];
-
-            if (isset($data['name']) && ! empty($data['name'])) {
-                $updatePayload['name'] = trim((string) $data['name']);
-            }
-            if (isset($data['email']) && ! empty($data['email'])) {
-                $updatePayload['email'] = strtolower(trim((string) $data['email']));
-            }
-            if (isset($data['jabatan']) && ! empty($data['jabatan'])) {
-                $updatePayload['jabatan'] = trim((string) $data['jabatan']);
-            }
-            if (array_key_exists('phone', $data)) {
-                $updatePayload['phone'] = ! empty($data['phone']) ? trim((string) $data['phone']) : null;
-            }
-
-            if (! empty($data['password'])) {
-                $updatePayload['password'] = Hash::make($data['password']);
-            }
-
-            $user->update($updatePayload);
-            $user->syncRoles([$data['role']]);
-
-            if ($data['status'] === 'inactive') {
-                $user->tokens()->delete();
-            }
-
-            return $user->load(['roles', 'roles.permissions', 'opd']);
-        });
+        return $this->accountLifecycleService->updateUserAccount($user, $data, $currentUser);
     }
 
-    /**
-     * Revoke user login account while keeping the Pegawai biodata intact in Manajemen Pegawai.
-     */
     public function revokeUserAccount(User $user, User $currentUser): void
     {
-        if ($user->hasRole('Superadmin') && ! $currentUser->hasRole('Superadmin')) {
-            abort(404, 'Data akun pengguna tidak ditemukan.');
-        }
-
-        if ($user->id === $currentUser->id) {
-            throw ValidationException::withMessages([
-                'user' => ['Anda tidak dapat mencabut akun login Anda sendiri.'],
-            ]);
-        }
-
-        if ($user->hasRole('Superadmin')) {
-            $superadminCount = User::role('Superadmin')->count();
-            if ($superadminCount <= 1) {
-                throw ValidationException::withMessages([
-                    'user' => ['Tidak dapat mencabut satu-satunya akun Superadmin yang ada di sistem.'],
-                ]);
-            }
-        }
-
-        $this->assertUserSafeToDeactivateOrRevoke($user, 'user');
-
-        DB::transaction(function () use ($user, $currentUser) {
-            $oldRole = $user->roles->first()?->name ?? $user->role;
-
-            $user->tokens()->delete();
-            $user->syncRoles([]);
-
-            User::withoutAuditing(function () use ($user) {
-                $user->update([
-                    'password' => null,
-                    'role' => null,
-                    'status' => null,
-                    'two_factor_secret' => null,
-                    'two_factor_recovery_codes' => null,
-                    'two_factor_confirmed_at' => null,
-                    'failed_login_attempts' => 0,
-                    'lockout_until' => null,
-                    'activation_token' => null,
-                    'activation_token_expires_at' => null,
-                ]);
-            });
-
-            $this->auditLogService->log(
-                action: 'USER_ACCOUNT_REVOKED',
-                module: 'Manajemen Users',
-                description: "Mencabut akun login pengguna untuk pegawai {$user->name} ({$user->email})",
-                user: $currentUser,
-                context: [
-                    'pegawai_id' => $user->id,
-                    'pegawai_name' => $user->name,
-                    'revoked_role' => $oldRole,
-                ],
-                auditableType: User::class,
-                auditableId: $user->id
-            );
-        });
+        $this->accountLifecycleService->revokeUserAccount($user, $currentUser);
     }
 
-    /**
-     * Reset 2FA for a user (e.g. if employee lost device).
-     */
     public function resetTwoFactor(User $user, ?User $admin = null): void
     {
-        $adminUser = $admin ?? auth('sanctum')->user() ?? auth()->user();
-
-        // Ghost safeguard: non-superadmin cannot reset 2FA on a Superadmin account
-        if ($user->hasRole('Superadmin') && ! $adminUser?->hasRole('Superadmin')) {
-            abort(404, 'Data pengguna tidak ditemukan.');
-        }
-
-        DB::transaction(function () use ($user, $adminUser) {
-            User::withoutAuditing(function () use ($user) {
-                $user->update([
-                    'two_factor_secret' => null,
-                    'two_factor_recovery_codes' => null,
-                    'two_factor_confirmed_at' => null,
-                ]);
-            });
-
-            // Revoke active sessions to ensure account integrity
-            $user->tokens()->delete();
-
-            $adminUser = $admin ?? auth('sanctum')->user() ?? auth()->user();
-            $this->auditLogService->log(
-                action: 'USER_RESET_2FA',
-                module: 'Pegawai',
-                description: "Mereset autentikasi dua faktor (2FA) untuk pegawai {$user->name} ({$user->email})",
-                user: $adminUser,
-                context: [
-                    'target_user_id' => $user->id,
-                    'target_email' => $user->email,
-                    'target_name' => $user->name,
-                ],
-                auditableType: User::class,
-                auditableId: $user->id
-            );
-        });
+        $this->profileSecurityService->resetTwoFactor($user, $admin);
     }
 
     /**
-     * Invite a new user by sending an activation email.
-     *
      * @param  array{name: string, email: string, role: string, notes?: string|null}  $data
+     * @return array{user: User, activation_url: string}
      */
     public function inviteUser(array $data, User $admin): array
     {
-        if (($data['role'] ?? '') === 'Superadmin' && ! $admin->hasRole('Superadmin')) {
-            throw ValidationException::withMessages([
-                'role' => ['Peran yang dipilih tidak valid.'],
-            ]);
-        }
-
-        return DB::transaction(function () use ($data, $admin) {
-            $token = Str::random(64);
-            $expiresAt = now()->addHours(48);
-
-            // Create user in pending_activation status with an unguessable placeholder password
-            $user = User::create([
-                'name' => trim($data['name']),
-                'email' => strtolower(trim($data['email'])),
-                'opd_id' => $data['opd_id'] ?? null,
-                'jabatan' => ! empty($data['jabatan']) ? trim($data['jabatan']) : null,
-                'role' => $data['role'],
-                'status' => 'pending_activation',
-                'password' => Hash::make(Str::random(32)),
-                'activation_token' => $token,
-                'activation_token_expires_at' => $expiresAt,
-                'invitation_sent_at' => now(),
-                'invitation_notes' => ! empty($data['notes']) ? trim($data['notes']) : null,
-            ]);
-
-            $user->syncRoles([$data['role']]);
-
-            $frontendUrl = env('FRONTEND_URL', 'http://localhost:5173');
-            $activationUrl = rtrim($frontendUrl, '/').'/activate?token='.$token;
-
-            // Send notification email
-            try {
-                Mail::to($user->email)->send(
-                    new UserInvitationMail($user, $activationUrl, $user->invitation_notes)
-                );
-            } catch (\Throwable $e) {
-                // If mail driver fails, log and continue in dev
-                report($e);
-            }
-
-            // Record in audit log
-            $this->auditLogService->log(
-                action: 'USER_INVITE',
-                module: 'Pegawai',
-                description: "Mengirim undangan aktivasi akun ke {$user->email} ({$user->name}) sebagai {$data['role']}",
-                user: $admin,
-                context: [
-                    'invited_user_id' => $user->id,
-                    'invited_email' => $user->email,
-                    'role' => $data['role'],
-                    'opd_id' => $user->opd_id,
-                ]
-            );
-
-            return [
-                'user' => $user->load(['roles', 'roles.permissions', 'opd']),
-                'activation_url' => $activationUrl,
-            ];
-        });
+        return $this->invitationService->inviteUser($data, $admin);
     }
 
     /**
-     * Resend an activation invitation email.
+     * @return array{user: User, activation_url: string}
      */
     public function resendInvitation(User $user, User $admin): array
     {
-        // Ghost safeguard: non-superadmin cannot see or resend invitation to a Superadmin account
-        if ($user->hasRole('Superadmin') && ! $admin->hasRole('Superadmin')) {
-            abort(404, 'Data pengguna tidak ditemukan.');
-        }
-
-        if (! $user->isPendingActivation()) {
-            throw ValidationException::withMessages([
-                'user' => 'Pengguna ini sudah aktif atau tidak dalam status menunggu aktivasi.',
-            ]);
-        }
-
-        return DB::transaction(function () use ($user, $admin) {
-            $token = Str::random(64);
-            $expiresAt = now()->addHours(48);
-
-            $user->update([
-                'activation_token' => $token,
-                'activation_token_expires_at' => $expiresAt,
-                'invitation_sent_at' => now(),
-            ]);
-
-            $frontendUrl = env('FRONTEND_URL', 'http://localhost:5173');
-            $activationUrl = rtrim($frontendUrl, '/').'/activate?token='.$token;
-
-            try {
-                Mail::to($user->email)->send(
-                    new UserInvitationMail($user, $activationUrl, $user->invitation_notes)
-                );
-            } catch (\Throwable $e) {
-                report($e);
-            }
-
-            $this->auditLogService->log(
-                action: 'USER_INVITE_RESEND',
-                module: 'Pegawai',
-                description: "Mengirim ulang undangan aktivasi akun ke {$user->email} ({$user->name})",
-                user: $admin,
-                context: ['target_user_id' => $user->id]
-            );
-
-            return [
-                'user' => $user->load(['roles', 'roles.permissions', 'opd']),
-                'activation_url' => $activationUrl,
-            ];
-        });
+        return $this->invitationService->resendInvitation($user, $admin);
     }
 
-    /**
-     * Validate an activation token.
-     */
     public function validateActivationToken(string $token): User
     {
-        if (empty($token) || strlen($token) < 32) {
-            throw ValidationException::withMessages([
-                'token' => 'Tautan aktivasi tidak valid atau telah rusak.',
-            ]);
-        }
-
-        $user = User::where('activation_token', $token)->first();
-
-        if (! $user) {
-            throw ValidationException::withMessages([
-                'token' => 'Tautan aktivasi tidak ditemukan atau sudah pernah digunakan.',
-            ]);
-        }
-
-        if (! $user->isPendingActivation()) {
-            throw ValidationException::withMessages([
-                'token' => 'Akun ini sudah aktif. Silakan langsung masuk ke portal.',
-            ]);
-        }
-
-        if (! $user->hasValidActivationToken()) {
-            throw ValidationException::withMessages([
-                'token' => 'Tautan aktivasi telah kadaluwarsa (melebihi 48 jam). Harap hubungi Administrator untuk mengirim ulang undangan.',
-            ]);
-        }
-
-        return $user->load(['roles', 'opd']);
+        return $this->invitationService->validateActivationToken($token);
     }
 
     /**
-     * Activate user account with password, NIP, phone, and profile details.
-     *
      * @param  array{password: string, nip?: string|null, phone?: string|null, name?: string|null, pangkat_gol?: string|null, jabatan?: string|null, opd_id?: int|null}  $data
      */
     public function activateUser(string $token, array $data): User
     {
-        $user = $this->validateActivationToken($token);
-
-        return DB::transaction(function () use ($user, $data) {
-            $updatePayload = [
-                'name' => ! empty($data['name']) ? trim($data['name']) : $user->name,
-                'nip' => ! empty($data['nip']) ? trim($data['nip']) : $user->nip,
-                'phone' => ! empty($data['phone']) ? trim($data['phone']) : $user->phone,
-                'pangkat_gol' => ! empty($data['pangkat_gol']) ? trim($data['pangkat_gol']) : $user->pangkat_gol,
-                'jabatan' => ! empty($data['jabatan']) ? trim($data['jabatan']) : $user->jabatan,
-                'password' => Hash::make($data['password']),
-                'status' => 'active',
-                'email_verified_at' => now(),
-                'activation_token' => null,
-                'activation_token_expires_at' => null,
-            ];
-
-            if (! empty($data['opd_id'])) {
-                $updatePayload['opd_id'] = $data['opd_id'];
-            }
-
-            $user->update($updatePayload);
-
-            $this->auditLogService->log(
-                action: 'USER_ACTIVATED',
-                module: 'Autentikasi',
-                description: "Pegawai {$user->name} ({$user->email}) berhasil mengaktifkan akun dan melengkapi profil mandiri.",
-                user: $user,
-                context: ['activated_user_id' => $user->id]
-            );
-
-            return $user->load(['roles', 'opd']);
-        });
+        return $this->invitationService->activateUser($token, $data);
     }
 
     /**
-     * Update current authenticated user's own profile.
-     *
      * @param  array<string, mixed>  $data
      */
     public function updateProfile(User $user, array $data): User
     {
-        return DB::transaction(function () use ($user, $data) {
-            $updatePayload = [
-                'name' => trim($data['name']),
-                'nip' => ! empty($data['nip']) ? trim($data['nip']) : null,
-                'phone' => ! empty($data['phone']) ? trim($data['phone']) : null,
-                'pangkat_gol' => ! empty($data['pangkat_gol']) ? trim($data['pangkat_gol']) : null,
-                'jabatan' => ! empty($data['jabatan']) ? trim($data['jabatan']) : null,
-            ];
-
-            if (array_key_exists('opd_id', $data) && ! empty($data['opd_id'])) {
-                $updatePayload['opd_id'] = $data['opd_id'];
-            }
-
-            $changes = [];
-            foreach ($updatePayload as $key => $newVal) {
-                $oldVal = $user->getOriginal($key);
-                if ($oldVal != $newVal) {
-                    $changes[$key] = [
-                        'old' => $oldVal,
-                        'new' => $newVal,
-                    ];
-                }
-            }
-
-            User::withoutAuditing(function () use ($user, $updatePayload) {
-                $user->update($updatePayload);
-            });
-
-            $this->auditLogService->log(
-                action: 'USER_PROFILE_UPDATE',
-                module: 'Profil',
-                description: "Pegawai {$user->name} memperbarui data profil akun kedinasan",
-                user: $user,
-                context: [
-                    'action_type' => 'UPDATE',
-                    'entity_name' => 'Pegawai',
-                    'record_title' => $user->name,
-                    'user_id' => $user->id,
-                    'changes' => $changes,
-                ],
-                auditableType: User::class,
-                auditableId: $user->id
-            );
-
-            return $user->load(['roles', 'roles.permissions', 'opd']);
-        });
+        return $this->profileSecurityService->updateProfile($user, $data);
     }
 }

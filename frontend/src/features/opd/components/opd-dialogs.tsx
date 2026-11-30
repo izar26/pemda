@@ -16,12 +16,10 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
-import { usePermissions } from '@/hooks/use-permissions'
 import { ConfirmDialog } from '@/components/confirm-dialog'
 import { ForceDeleteDialog } from '@/components/force-delete-dialog'
 import {
-  extractApiErrorMessage,
-  isValidationBlockerError,
+  useDeleteWithForceFallback,
   useForceDeleteModal,
   type ForceDeleteTarget,
 } from '@/lib/force-delete-helpers'
@@ -320,8 +318,8 @@ export function OpdDeleteDialog({
   onSuccess,
   onForceDelete,
 }: OpdDeleteDialogProps) {
-  const [isDeleting, setIsDeleting] = useState(false)
-  const { isSuperadmin } = usePermissions()
+  const { isDeleting, executeDelete, isSuperadmin } =
+    useDeleteWithForceFallback()
 
   if (!currentRow) return null
 
@@ -329,40 +327,21 @@ export function OpdDeleteDialog({
 
   async function handleDelete() {
     if (!currentRow) return
-    if (hasUsers) {
-      if (isSuperadmin) {
-        onOpenChange(false)
-        onForceDelete({
-          type: 'opd',
-          id: currentRow.id,
-          blockerMessage: `Masih terdapat ${currentRow.users_count} pegawai yang ditugaskan di instansi ini.`,
-          onSuccess,
-        })
-      }
-      return
-    }
-    setIsDeleting(true)
-    try {
-      await opdService.deleteOpd(currentRow.id)
-      toast.success(`Perangkat daerah "${currentRow.nama}" berhasil dihapus.`)
-      onSuccess()
-      onOpenChange(false)
-    } catch (error) {
-      const msg = extractApiErrorMessage(error, 'Gagal menghapus perangkat daerah.')
-      if (isSuperadmin && isValidationBlockerError(error)) {
-        onOpenChange(false)
-        onForceDelete({
-          type: 'opd',
-          id: currentRow.id,
-          blockerMessage: msg,
-          onSuccess,
-        })
-        return
-      }
-      toast.error(msg)
-    } finally {
-      setIsDeleting(false)
-    }
+    if (hasUsers && !isSuperadmin) return
+    await executeDelete({
+      type: 'opd',
+      id: currentRow.id,
+      fallbackError: 'Gagal menghapus perangkat daerah.',
+      successMessage: `Perangkat daerah "${currentRow.nama}" berhasil dihapus.`,
+      precheckBlockerMessage:
+        hasUsers && isSuperadmin
+          ? `Masih terdapat ${currentRow.users_count} pegawai yang ditugaskan di instansi ini.`
+          : null,
+      action: () => opdService.deleteOpd(currentRow.id),
+      onCloseNormal: () => onOpenChange(false),
+      onSuccess,
+      onForceDelete,
+    })
   }
 
   const title = (

@@ -6,11 +6,13 @@ namespace App\Http\Controllers\Api\Perencanaan;
 
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Perencanaan\CopyIndikatorPenilaianRequest;
+use App\Http\Requests\Perencanaan\ReorderIndikatorRequest;
 use App\Http\Requests\Perencanaan\StoreIndikatorPenilaianRequest;
 use App\Http\Requests\Perencanaan\UpdateIndikatorPenilaianRequest;
 use App\Http\Resources\Perencanaan\IndikatorPenilaianResource;
 use App\Models\Perencanaan\IndikatorPenilaian;
 use App\Services\Perencanaan\IndikatorPenilaianService;
+use App\Services\Perencanaan\Support\PerencanaanReorderScopeGuard;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\StreamedResponse;
@@ -220,37 +222,21 @@ class IndikatorPenilaianController extends Controller
     /**
      * Reorder indicators within their parent target scope.
      */
-    public function reorder(Request $request): JsonResponse
+    public function reorder(ReorderIndikatorRequest $request, PerencanaanReorderScopeGuard $scopeGuard): JsonResponse
     {
         $user = $request->user() ?? auth('sanctum')->user();
-        if (! $user?->can('tujuan.edit')) {
-            abort(403, 'Anda tidak memiliki hak akses untuk mengubah urutan indikator kinerja.');
-        }
+        $ids = $request->validated('ids');
 
-        $validated = $request->validate([
-            'ids' => ['required', 'array', 'min:1'],
-            'ids.*' => ['required', 'uuid', 'exists:indikator_penilaians,id'],
-        ]);
+        $scopeGuard->validateScope(
+            IndikatorPenilaian::class,
+            $ids,
+            $user,
+            'Sebagian data indikator tidak ditemukan.',
+            'Anda tidak memiliki hak akses untuk mengubah urutan IKU/Indikator OPD lain.',
+            'Semua indikator yang diurutkan harus berasal dari Perangkat Daerah (OPD) yang sama.'
+        );
 
-        $items = IndikatorPenilaian::whereIn('id', $validated['ids'])->get();
-        if ($items->count() !== count($validated['ids'])) {
-            abort(422, 'Sebagian data indikator tidak ditemukan.');
-        }
-
-        if ($user->isRestrictedToOpd()) {
-            foreach ($items as $item) {
-                if ($item->opd_id !== $user->opd_id) {
-                    abort(403, 'Anda tidak memiliki hak akses untuk mengubah urutan IKU/Indikator OPD lain.');
-                }
-            }
-        }
-
-        $distinctOpds = $items->pluck('opd_id')->unique();
-        if ($distinctOpds->count() > 1) {
-            abort(422, 'Semua indikator yang diurutkan harus berasal dari Perangkat Daerah (OPD) yang sama.');
-        }
-
-        $this->indikatorService->reorderIndikator($validated['ids']);
+        $this->indikatorService->reorderIndikator($ids);
 
         return response()->json([
             'message' => 'Urutan indikator kinerja berhasil diperbarui.',

@@ -10,17 +10,18 @@ use App\Http\Requests\Opd\StoreOpdRequest;
 use App\Http\Requests\Opd\UpdateOpdRequest;
 use App\Http\Resources\OpdResource;
 use App\Models\Opd;
-use App\Models\User;
-use App\Services\Audit\AuditLogService;
 use App\Services\Export\ExcelExportService;
-use App\Services\Master\MasterDataService;
+use App\Services\Opd\OpdService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class OpdController extends Controller
 {
+    public function __construct(
+        protected OpdService $opdService
+    ) {}
+
     /**
      * Export OPD data to Excel (.xlsx).
      */
@@ -31,76 +32,9 @@ class OpdController extends Controller
             abort(403, 'Anda tidak memiliki hak akses untuk mengekspor data perangkat daerah.');
         }
 
-        $query = Opd::query()->withCount('users');
-
-        if ($request->filled('kategori') && $request->input('kategori') !== 'all') {
-            $query->where('kategori', $request->input('kategori'));
-        }
-
-        if ($request->filled('status') && $request->input('status') !== 'all') {
-            if ($request->input('status') === 'active') {
-                $query->where('is_active', true);
-            } elseif ($request->input('status') === 'inactive') {
-                $query->where('is_active', false);
-            }
-        }
-
-        if ($request->filled('search')) {
-            $term = trim((string) $request->input('search'));
-            if ($term !== '') {
-                $query->where(function ($q) use ($term) {
-                    $q->where('nama', 'like', "%{$term}%")
-                        ->orWhere('kode', 'like', "%{$term}%")
-                        ->orWhere('kepala', 'like', "%{$term}%");
-                });
-            }
-        }
-
-        $query->orderBy('urutan', 'asc')->orderBy('nama', 'asc');
-
-        $headers = [
-            'No',
-            'Kode Instansi',
-            'Nama Perangkat Daerah (OPD)',
-            'Kategori / Jenis',
-            'Kepala / Pimpinan OPD',
-            'Jumlah Pegawai ASN',
-            'Urutan Display',
-            'Status Keaktifan',
-            'Tanggal Dibuat',
-        ];
-
-        $generator = function () use ($query) {
-            $no = 1;
-            foreach ($query->lazy(500) as $opd) {
-                yield [
-                    $no++,
-                    $opd->kode,
-                    $opd->nama,
-                    $opd->kategori,
-                    $opd->kepala ?? '-',
-                    $opd->users_count ?? 0,
-                    $opd->urutan,
-                    $opd->is_active ? 'Aktif' : 'Nonaktif',
-                    $opd->created_at ? $opd->created_at->format('d/m/Y H:i') : '-',
-                ];
-            }
-        };
-
-        $metadata = [];
-        if ($request->filled('search')) {
-            $metadata['Kata Kunci Pencarian'] = $request->input('search');
-        }
-        if ($request->filled('kategori') && $request->input('kategori') !== 'all') {
-            $metadata['Kategori OPD'] = $request->input('kategori');
-        }
-
-        return $exportService->streamExport(
-            filename: 'Data_Perangkat_Daerah_OPD',
-            title: 'LAPORAN REKAPITULASI PERANGKAT DAERAH (OPD)',
-            headers: $headers,
-            rows: $generator(),
-            metadata: $metadata
+        return $this->opdService->streamExport(
+            $request->only(['kategori', 'status', 'search']),
+            $exportService
         );
     }
 
@@ -114,86 +48,27 @@ class OpdController extends Controller
         $isAll = $request->boolean('all') || $request->input('paginate') === 'false';
         $isPublic = is_null($user);
 
-        // Fast public dropdown for registration, invitations, etc.
         if ($isAll || ($isPublic && ! $request->has('per_page') && ! $request->has('page'))) {
-            $query = Opd::query()->where('is_active', true);
-
-            // Auditor-scoped dropdown: only OPDs actively assigned to the logged-in auditor
-            if ($user && $user->isScopedAuditor()) {
-                $query->whereIn('id', $user->activeAssignedOpdIds());
-            }
-
-            if ($request->has('kategori') && $request->input('kategori') !== 'all') {
-                $query->where('kategori', $request->query('kategori'));
-            }
-
-            if ($request->has('search')) {
-                $term = trim((string) $request->query('search'));
-                if ($term !== '') {
-                    $query->where(function ($q) use ($term) {
-                        $q->where('nama', 'like', "%{$term}%")
-                            ->orWhere('kode', 'like', "%{$term}%");
-                    });
-                }
-            }
-
-            $opds = $query->orderBy('urutan', 'asc')->orderBy('nama', 'asc')->get();
+            $opds = $this->opdService->getPublicDropdown(
+                $request->only(['kategori', 'search']),
+                $user
+            );
 
             return response()->json([
                 'data' => OpdResource::collection($opds),
             ]);
         }
 
-        // Authenticated management table - verify permission
         if (! $user?->can('opd.view')) {
             abort(403, 'Anda tidak memiliki hak akses untuk melihat data perangkat daerah.');
         }
 
-        $query = Opd::query()->withCount('users');
-
-        // Filter: Category
-        if ($request->filled('kategori') && $request->input('kategori') !== 'all') {
-            $query->where('kategori', $request->input('kategori'));
-        }
-
-        // Filter: Status (all, active, inactive)
-        if ($request->filled('status') && $request->input('status') !== 'all') {
-            if ($request->input('status') === 'active') {
-                $query->where('is_active', true);
-            } elseif ($request->input('status') === 'inactive') {
-                $query->where('is_active', false);
-            }
-        }
-
-        // Search: nama, kode, kepala
-        if ($request->filled('search')) {
-            $term = trim((string) $request->input('search'));
-            if ($term !== '') {
-                $query->where(function ($q) use ($term) {
-                    $q->where('nama', 'like', "%{$term}%")
-                        ->orWhere('kode', 'like', "%{$term}%")
-                        ->orWhere('kepala', 'like', "%{$term}%");
-                });
-            }
-        }
-
-        // Sorting
-        $allowedSorts = ['id', 'urutan', 'nama', 'kode', 'kategori', 'kepala', 'is_active', 'created_at', 'users_count'];
-        $sortBy = (string) $request->input('sort_by', 'urutan');
-        if (! in_array($sortBy, $allowedSorts, true)) {
-            $sortBy = 'urutan';
-        }
-
-        $sortDirection = strtolower((string) $request->input('sort_direction', 'asc')) === 'desc' ? 'desc' : 'asc';
-        $query->orderBy($sortBy, $sortDirection);
-
-        // Pagination
-        $perPage = (int) $request->input('per_page', 10);
-        if ($perPage < 1 || $perPage > 100) {
-            $perPage = 10;
-        }
-
-        $paginated = $query->paginate($perPage);
+        $paginated = $this->opdService->getPaginatedOpds(
+            filters: $request->only(['kategori', 'status', 'search']),
+            sortBy: (string) $request->input('sort_by', 'urutan'),
+            sortDirection: (string) $request->input('sort_direction', 'asc'),
+            perPage: (int) $request->input('per_page', 10)
+        );
 
         return response()->json([
             'data' => OpdResource::collection($paginated->items()),
@@ -215,24 +90,7 @@ class OpdController extends Controller
             abort(403, 'Anda tidak memiliki hak akses untuk melihat data perangkat daerah.');
         }
 
-        $total = Opd::count();
-        $active = Opd::where('is_active', true)->count();
-        $inactive = Opd::where('is_active', false)->count();
-
-        $byKategori = Opd::query()
-            ->selectRaw('kategori, count(*) as count')
-            ->groupBy('kategori')
-            ->pluck('count', 'kategori');
-
-        $totalPegawai = User::whereNotNull('opd_id')->count();
-
-        return response()->json([
-            'total' => $total,
-            'active' => $active,
-            'inactive' => $inactive,
-            'by_kategori' => $byKategori,
-            'total_pegawai' => $totalPegawai,
-        ]);
+        return response()->json($this->opdService->getStats());
     }
 
     /**
@@ -252,16 +110,7 @@ class OpdController extends Controller
      */
     public function store(StoreOpdRequest $request): JsonResponse
     {
-        $validated = $request->validated();
-
-        if (! isset($validated['urutan']) || $validated['urutan'] === null) {
-            $validated['urutan'] = ((int) Opd::max('urutan')) + 1;
-        }
-
-        $validated['is_active'] = $validated['is_active'] ?? true;
-
-        $opd = Opd::create($validated);
-        $opd->loadCount('users');
+        $opd = $this->opdService->createOpd($request->validated());
 
         return response()->json([
             'message' => 'Perangkat daerah berhasil ditambahkan.',
@@ -272,29 +121,12 @@ class OpdController extends Controller
     /**
      * Reorder OPD display sequence.
      */
-    public function reorder(ReorderOpdRequest $request, AuditLogService $auditLogService): JsonResponse
+    public function reorder(ReorderOpdRequest $request): JsonResponse
     {
         $user = $request->user() ?? auth('sanctum')->user();
         $validated = $request->validated();
 
-        DB::transaction(function () use ($validated, $user, $auditLogService) {
-            foreach ($validated['ids'] as $index => $id) {
-                Opd::where('id', $id)->update(['urutan' => $index + 1]);
-            }
-
-            $auditLogService->log(
-                action: 'OPD_REORDER',
-                module: 'Perangkat Daerah',
-                description: 'Memperbarui urutan tampilan perangkat daerah',
-                user: $user,
-                context: [
-                    'action_type' => 'REORDER',
-                    'count' => count($validated['ids']),
-                    'ids' => $validated['ids'],
-                ],
-                auditableType: Opd::class,
-            );
-        });
+        $this->opdService->reorder($validated['ids'], $user);
 
         return response()->json([
             'message' => 'Urutan perangkat daerah berhasil diperbarui.',
@@ -306,25 +138,11 @@ class OpdController extends Controller
      */
     public function update(UpdateOpdRequest $request, Opd $opd): JsonResponse
     {
-        $validated = $request->validated();
-
-        if (array_key_exists('is_active', $validated) && $opd->is_active && ! $validated['is_active']) {
-            $blocker = app(MasterDataService::class)->getDeactivationBlockerMessage('opd', $opd);
-            if ($blocker !== null) {
-                return response()->json(['message' => $blocker], 422);
-            }
-        }
-
-        if (! array_key_exists('urutan', $validated) || $validated['urutan'] === null) {
-            unset($validated['urutan']);
-        }
-
-        $opd->update($validated);
-        $opd->loadCount('users');
+        $updated = $this->opdService->updateOpd($opd, $request->validated());
 
         return response()->json([
             'message' => 'Perangkat daerah berhasil diperbarui.',
-            'data' => new OpdResource($opd),
+            'data' => new OpdResource($updated),
         ]);
     }
 
@@ -337,19 +155,11 @@ class OpdController extends Controller
             abort(403, 'Anda tidak memiliki hak akses untuk mengubah status perangkat daerah.');
         }
 
-        if ($opd->is_active) {
-            $blocker = app(MasterDataService::class)->getDeactivationBlockerMessage('opd', $opd);
-            if ($blocker !== null) {
-                return response()->json(['message' => $blocker], 422);
-            }
-        }
-
-        $opd->update(['is_active' => ! $opd->is_active]);
-        $opd->loadCount('users');
+        $updated = $this->opdService->toggleActive($opd);
 
         return response()->json([
             'message' => 'Status keaktifan perangkat daerah berhasil diubah.',
-            'data' => new OpdResource($opd),
+            'data' => new OpdResource($updated),
         ]);
     }
 
@@ -362,14 +172,7 @@ class OpdController extends Controller
             abort(403, 'Anda tidak memiliki hak akses untuk menghapus perangkat daerah.');
         }
 
-        $blocker = app(MasterDataService::class)->getDeletionBlockerMessage('opd', $opd);
-        if ($blocker !== null) {
-            return response()->json([
-                'message' => $blocker,
-            ], 422);
-        }
-
-        $opd->delete();
+        $this->opdService->deleteOpd($opd);
 
         return response()->json([
             'message' => 'Perangkat daerah berhasil dihapus.',

@@ -1,13 +1,9 @@
-import { useState } from 'react'
-import { toast } from 'sonner'
 import { AlertTriangle, Lock, Trash2 } from 'lucide-react'
 import { perencanaanService } from '@/services/perencanaan-service'
 import type { PeriodePenilaianItem } from '@/types/perencanaan'
-import { usePermissions } from '@/hooks/use-permissions'
 import { ConfirmDialog } from '@/components/confirm-dialog'
 import {
-  extractApiErrorMessage,
-  isValidationBlockerError,
+  useDeleteWithForceFallback,
   type ForceDeleteTarget,
 } from '@/lib/force-delete-helpers'
 
@@ -26,8 +22,8 @@ export function PeriodeDeleteDialog({
   onSuccess,
   onForceDelete,
 }: PeriodeDeleteDialogProps) {
-  const [isSubmitting, setIsSubmitting] = useState(false)
-  const { isSuperadmin } = usePermissions()
+  const { isDeleting, executeDelete, isSuperadmin } =
+    useDeleteWithForceFallback()
 
   if (!currentRow) return null
 
@@ -39,45 +35,21 @@ export function PeriodeDeleteDialog({
 
   async function handleDelete() {
     if (!currentRow) return
-    if (hasData) {
-      const msg = `Periode '${currentRow.nama_periode}' masih memiliki data terkait (Tujuan, Sasaran, atau Dokumen Risiko).`
-      if (isSuperadmin) {
-        onOpenChange(false)
-        onForceDelete({
-          type: 'periode',
-          id: currentRow.id,
-          blockerMessage: msg,
-          onSuccess,
-        })
-        return
-      }
-      toast.error(
-        `Periode '${currentRow.nama_periode}' tidak dapat dihapus karena masih memiliki data terkait (Tujuan, Sasaran, atau Dokumen Risiko).`
-      )
-      return
-    }
-    setIsSubmitting(true)
-    try {
-      await perencanaanService.deletePeriode(currentRow.id)
-      toast.success('Periode penilaian berhasil dihapus.')
-      onSuccess()
-      onOpenChange(false)
-    } catch (error) {
-      const msg = extractApiErrorMessage(error, 'Gagal menghapus periode penilaian.')
-      if (isSuperadmin && isValidationBlockerError(error)) {
-        onOpenChange(false)
-        onForceDelete({
-          type: 'periode',
-          id: currentRow.id,
-          blockerMessage: msg,
-          onSuccess,
-        })
-        return
-      }
-      toast.error(msg)
-    } finally {
-      setIsSubmitting(false)
-    }
+    await executeDelete({
+      type: 'periode',
+      id: currentRow.id,
+      fallbackError: 'Gagal menghapus periode penilaian.',
+      successMessage: 'Periode penilaian berhasil dihapus.',
+      precheckBlockerMessage: hasData
+        ? isSuperadmin
+          ? `Periode '${currentRow.nama_periode}' masih memiliki data terkait (Tujuan, Sasaran, atau Dokumen Risiko).`
+          : `Periode '${currentRow.nama_periode}' tidak dapat dihapus karena masih memiliki data terkait (Tujuan, Sasaran, atau Dokumen Risiko).`
+        : null,
+      action: () => perencanaanService.deletePeriode(currentRow.id),
+      onCloseNormal: () => onOpenChange(false),
+      onSuccess,
+      onForceDelete,
+    })
   }
 
   const title = (
@@ -137,7 +109,7 @@ export function PeriodeDeleteDialog({
           </span>
         }
         cancelBtnText='Batal'
-        isLoading={isSubmitting}
+        isLoading={isDeleting}
         handleConfirm={handleDelete}
         className='sm:max-w-md'
       />

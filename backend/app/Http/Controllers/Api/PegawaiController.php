@@ -72,89 +72,10 @@ class PegawaiController extends Controller
             abort(403, 'Anda tidak memiliki hak akses untuk mengekspor data pegawai.');
         }
 
-        $filters = $request->only(['search', 'opd_id', 'jabatan']);
-
-        if ($user && $user->isRestrictedToOpd()) {
-            $filters['opd_id'] = (string) $user->opd_id;
-        }
-
-        $query = User::with(['opd'])
-            ->whereNotNull('opd_id')
-            ->whereNotIn('jabatan', ['Bupati', 'Wakil Bupati', 'Sekda', 'Sekretaris Daerah', 'Pimpinan Daerah']);
-
-        if (! $user->hasRole('Superadmin')) {
-            $query->whereDoesntHave('roles', function ($q) {
-                $q->where('name', 'Superadmin');
-            })->where(function ($q) {
-                $q->whereNull('role')->orWhere('role', '!=', 'Superadmin');
-            });
-        }
-
-        if (! empty($filters['search'])) {
-            $term = trim((string) $filters['search']);
-            $query->where(function ($q) use ($term) {
-                $q->where('name', 'like', "%{$term}%")
-                    ->orWhere('email', 'like', "%{$term}%")
-                    ->orWhere('nip', 'like', "%{$term}%")
-                    ->orWhere('phone', 'like', "%{$term}%")
-                    ->orWhere('jabatan', 'like', "%{$term}%")
-                    ->orWhere('pangkat_gol', 'like', "%{$term}%");
-            });
-        }
-
-        if (! empty($filters['opd_id'])) {
-            $query->where('opd_id', $filters['opd_id']);
-        }
-
-        if (! empty($filters['jabatan'])) {
-            $query->where('jabatan', (string) $filters['jabatan']);
-        }
-
-        $query->orderBy('name', 'asc');
-
-        $headers = [
-            'No',
-            'Nama Lengkap Pegawai',
-            'NIP',
-            'Jabatan Kedinasan',
-            'Golongan / Pangkat',
-            'Perangkat Daerah (OPD)',
-            'Email Resmi',
-            'Nomor WhatsApp',
-            'Tanggal Terdaftar',
-        ];
-
-        $generator = function () use ($query) {
-            $no = 1;
-            foreach ($query->lazy(500) as $emp) {
-                yield [
-                    $no++,
-                    $emp->name,
-                    $emp->nip ?? '-',
-                    $emp->jabatan ?? 'Pegawai',
-                    $emp->pangkat_gol ?? '-',
-                    $emp->opd?->nama ?? '-',
-                    $emp->email,
-                    $emp->phone ?? '-',
-                    $emp->created_at ? $emp->created_at->format('d/m/Y H:i') : '-',
-                ];
-            }
-        };
-
-        $metadata = [];
-        if (! empty($filters['search'])) {
-            $metadata['Kata Kunci Pencarian'] = $filters['search'];
-        }
-        if (! empty($filters['jabatan'])) {
-            $metadata['Filter Jabatan'] = $filters['jabatan'];
-        }
-
-        return $exportService->streamExport(
-            filename: 'Direktori_Pegawai_PEMDA',
-            title: 'LAPORAN DIREKTORI DATA KEPEGAWAIAN (ASN) PEMERINTAH DAERAH',
-            headers: $headers,
-            rows: $generator(),
-            metadata: $metadata
+        return $this->pegawaiService->streamExport(
+            filters: $request->only(['search', 'opd_id', 'jabatan']),
+            currentUser: $user,
+            exportService: $exportService
         );
     }
 
