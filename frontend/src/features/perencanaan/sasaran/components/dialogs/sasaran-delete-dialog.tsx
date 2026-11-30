@@ -6,17 +6,17 @@ import type { SasaranPenilaianItem } from '@/types/perencanaan'
 import { usePermissions } from '@/hooks/use-permissions'
 import { ConfirmDialog } from '@/components/confirm-dialog'
 import {
-  ForceDeleteDialog,
   extractApiErrorMessage,
   isValidationBlockerError,
-  useForceDeleteModal,
-} from '@/components/force-delete-dialog'
+  type ForceDeleteTarget,
+} from '@/lib/force-delete-helpers'
 
 export interface SasaranDeleteDialogProps {
   open: boolean
   onOpenChange: (open: boolean) => void
   currentRow: SasaranPenilaianItem
   onSuccess: () => void
+  onForceDelete: (target: ForceDeleteTarget) => void
 }
 
 export function SasaranDeleteDialog({
@@ -24,10 +24,10 @@ export function SasaranDeleteDialog({
   onOpenChange,
   currentRow,
   onSuccess,
+  onForceDelete,
 }: SasaranDeleteDialogProps) {
   const [isSubmitting, setIsSubmitting] = useState(false)
   const { isSuperadmin } = usePermissions()
-  const { forceDeleteTarget, openForceDelete, closeForceDelete } = useForceDeleteModal()
 
   async function handleDelete() {
     setIsSubmitting(true)
@@ -40,7 +40,7 @@ export function SasaranDeleteDialog({
       const msg = extractApiErrorMessage(error, 'Gagal menghapus data sasaran.')
       if (isSuperadmin && isValidationBlockerError(error)) {
         onOpenChange(false)
-        openForceDelete({
+        onForceDelete({
           type: 'sasaran',
           id: currentRow.id,
           blockerMessage: msg,
@@ -89,7 +89,6 @@ export function SasaranDeleteDialog({
         handleConfirm={handleDelete}
         className='sm:max-w-md'
       />
-      <ForceDeleteDialog target={forceDeleteTarget} onClose={closeForceDelete} />
     </>
   )
 }

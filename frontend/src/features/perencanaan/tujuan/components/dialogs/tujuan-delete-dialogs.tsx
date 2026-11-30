@@ -4,12 +4,12 @@ import { AlertTriangle, Trash2 } from 'lucide-react'
 import { perencanaanService } from '@/services/perencanaan-service'
 import { usePermissions } from '@/hooks/use-permissions'
 import { ConfirmDialog } from '@/components/confirm-dialog'
+import { ForceDeleteDialog } from '@/components/force-delete-dialog'
 import {
-  ForceDeleteDialog,
   extractApiErrorMessage,
   isValidationBlockerError,
   useForceDeleteModal,
-} from '@/components/force-delete-dialog'
+} from '@/lib/force-delete-helpers'
 import type { ForceDeleteEntityType } from '@/services/force-delete-service'
 import { useTujuan } from '../tujuan-provider'
 

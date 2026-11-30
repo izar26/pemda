@@ -6,6 +6,7 @@ namespace App\Models\Perencanaan;
 
 use App\Models\Concerns\HasUuid7;
 use App\Models\Opd;
+use App\Models\Risiko\IdentifikasiRisikoOpdItem;
 use App\Models\Risiko\KonteksPenilaian;
 use App\Models\Risiko\LaporanIkuItem;
 use App\Models\User;
@@ -120,6 +121,16 @@ class IndikatorPenilaian extends Model
     public function laporanIkuItems(): HasMany
     {
         return $this->hasMany(LaporanIkuItem::class, 'indikator_penilaian_id');
+    }
+
+    /**
+     * Relasi ke item Identifikasi Risiko Strategis OPD (Form 3B).
+     *
+     * @return HasMany<IdentifikasiRisikoOpdItem, $this>
+     */
+    public function identifikasiRisikoOpdItems(): HasMany
+    {
+        return $this->hasMany(IdentifikasiRisikoOpdItem::class, 'indikator_penilaian_id');
     }
 
     /**

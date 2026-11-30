@@ -99,7 +99,7 @@ export function AuditDestroyAllDialog({
         </DialogHeader>
 
         <form id='destroy-all-form' onSubmit={handleSubmit} className='flex-1 overflow-y-auto px-4 sm:px-6 py-4 min-h-0 space-y-4'>
-          <div className='rounded-lg border border-destructive/30 bg-destructive/5 p-3.5 text-xs text-destructive-foreground'>
+          <div className='rounded-lg border border-destructive/30 bg-destructive/5 p-3.5 text-xs text-foreground'>
             <p className='font-semibold text-destructive'>
               Peringatan Kritis:
             </p>

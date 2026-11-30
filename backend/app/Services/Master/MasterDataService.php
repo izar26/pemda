@@ -8,6 +8,7 @@ use App\Models\Master\MasterJenisFraud;
 use App\Models\Master\MasterSubUnsurSpip;
 use App\Models\Master\MasterSumberData;
 use App\Models\Master\MasterUnsurSpip;
+use App\Models\Master\MasterUrusanPemerintahan;
 use App\Models\Opd;
 use App\Services\Audit\AuditLogService;
 use Illuminate\Database\Eloquent\Model;
@@ -194,7 +195,7 @@ class MasterDataService
                 throw new HttpResponseException(response()->json(['message' => $blocker], 422));
             }
         } elseif ($entity === 'sub-unsur-spip') {
-            $unsur = $item->unsurSpip;
+            $unsur = $item->unsur;
             if ($unsur && ! $unsur->is_active) {
                 throw new HttpResponseException(response()->json([
                     'message' => "Tidak dapat mengaktifkan Sub-Unsur SPIP '{$item->nama}' karena Unsur SPIP induknya ('{$unsur->nama}') sedang berstatus nonaktif.",
@@ -418,6 +419,28 @@ class MasterDataService
             }
         }
 
+        if ($entity === 'urusan-pemerintahan' && $item instanceof MasterUrusanPemerintahan) {
+            $form3bAktifCount = $item->identifikasiRisikoOpds()
+                ->whereHas('periode', fn ($q) => $q->where('status', 'aktif'))
+                ->count();
+            $form3cAktifCount = $item->identifikasiRisikoOperasionals()
+                ->whereHas('periode', fn ($q) => $q->where('status', 'aktif'))
+                ->count();
+
+            if ($form3bAktifCount > 0 || $form3cAktifCount > 0) {
+                $usages = [];
+                if ($form3bAktifCount > 0) {
+                    $usages[] = "{$form3bAktifCount} Form 3B";
+                }
+                if ($form3cAktifCount > 0) {
+                    $usages[] = "{$form3cAktifCount} Form 3C";
+                }
+                $usageText = implode(' dan ', $usages);
+
+                return "Tidak dapat menonaktifkan Urusan Pemerintahan '{$item->nama}' karena sedang digunakan pada {$usageText} di periode penilaian aktif.";
+            }
+        }
+
         return null;
     }
 
@@ -447,6 +470,24 @@ class MasterDataService
             }
         }
 
+        if ($entity === 'urusan-pemerintahan' && $item instanceof MasterUrusanPemerintahan) {
+            $form3bCount = $item->identifikasiRisikoOpds()->count();
+            $form3cCount = $item->identifikasiRisikoOperasionals()->count();
+
+            if ($form3bCount > 0 || $form3cCount > 0) {
+                $usages = [];
+                if ($form3bCount > 0) {
+                    $usages[] = "{$form3bCount} Form 3B";
+                }
+                if ($form3cCount > 0) {
+                    $usages[] = "{$form3cCount} Form 3C";
+                }
+                $usageText = implode(' dan ', $usages);
+
+                return "Tidak dapat menghapus Urusan Pemerintahan '{$item->nama}' karena masih digunakan pada {$usageText}. Lepaskan rujukan pada dokumen terkait terlebih dahulu atau nonaktifkan data ini.";
+            }
+        }
+
         if ($entity === 'sumber-data' && $item instanceof MasterSumberData) {
             $tujuanCount = $item->tujuanPenilaians()->count();
             $konteksCount = $item->konteksPenilaians()->count();
@@ -470,40 +511,31 @@ class MasterDataService
         }
 
         if ($entity === 'opd' && $item instanceof Opd) {
-            $userCount = $item->users()->count();
-            $tujuanCount = $item->tujuanPenilaians()->count();
-            $sasaranCount = $item->sasaranPenilaians()->count();
-            $indikatorCount = $item->indikatorPenilaians()->count();
-            $konteksCount = $item->konteksPenilaians()->count();
-            $operasionalCount = $item->konteksOperasionals()->count();
+            $checks = [
+                'Pegawai' => $item->users()->count(),
+                'Penugasan Evaluator' => $item->auditorAssignments()->count(),
+                'Tujuan' => $item->tujuanPenilaians()->count(),
+                'Sasaran' => $item->sasaranPenilaians()->count(),
+                'Indikator' => $item->indikatorPenilaians()->count(),
+                'Konteks Strategis' => $item->konteksPenilaians()->count(),
+                'Konteks Operasional' => $item->konteksOperasionals()->count(),
+                'Identifikasi Risiko Pemda (Form 3A)' => $item->identifikasiRisikoPemdas()->count(),
+                'Identifikasi Risiko OPD (Form 3B)' => $item->identifikasiRisikoOpds()->count(),
+                'Identifikasi Risiko Operasional (Form 3C)' => $item->identifikasiRisikoOperasionals()->count(),
+                'Pengajuan Penilaian Risiko' => $item->pengajuanRisiko()->count(),
+                'Laporan Monitoring IKU' => $item->laporanIkuMonitors()->count(),
+                'Fraud Risk Assessment (FRA)' => $item->fraudRiskAssessments()->count(),
+                'Pencatatan Kejadian Risiko (Form 10)' => $item->pencatatanKejadianRisikos()->count(),
+            ];
 
-            if (
-                $userCount > 0 ||
-                $tujuanCount > 0 ||
-                $sasaranCount > 0 ||
-                $indikatorCount > 0 ||
-                $konteksCount > 0 ||
-                $operasionalCount > 0
-            ) {
-                $usages = [];
-                if ($userCount > 0) {
-                    $usages[] = "{$userCount} Pegawai";
+            $usages = [];
+            foreach ($checks as $label => $count) {
+                if ($count > 0) {
+                    $usages[] = "{$count} {$label}";
                 }
-                if ($tujuanCount > 0) {
-                    $usages[] = "{$tujuanCount} Tujuan";
-                }
-                if ($sasaranCount > 0) {
-                    $usages[] = "{$sasaranCount} Sasaran";
-                }
-                if ($indikatorCount > 0) {
-                    $usages[] = "{$indikatorCount} Indikator";
-                }
-                if ($konteksCount > 0) {
-                    $usages[] = "{$konteksCount} Konteks Strategis";
-                }
-                if ($operasionalCount > 0) {
-                    $usages[] = "{$operasionalCount} Konteks Operasional";
-                }
+            }
+
+            if ($usages !== []) {
                 $usageText = implode(', ', $usages);
 
                 return "Tidak dapat menghapus Perangkat Daerah (OPD) '{$item->nama}' karena masih memiliki data terkait ({$usageText}). Bersihkan data turunannya terlebih dahulu dari bawah.";

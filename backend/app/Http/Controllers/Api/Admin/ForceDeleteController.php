@@ -9,6 +9,7 @@ use App\Http\Requests\Admin\ExecuteForceDeleteRequest;
 use App\Services\Admin\ForceDeleteService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
 
 class ForceDeleteController extends Controller
 {
@@ -25,8 +26,8 @@ class ForceDeleteController extends Controller
         abort_unless($user?->hasRole('Superadmin'), 403, 'Hanya Superadmin yang memiliki akses penghapusan paksa.');
 
         $validated = $request->validate([
-            'type' => ['required', 'string'],
-            'id' => ['required', 'string'],
+            'type' => ['required', 'string', Rule::in(ForceDeleteService::SUPPORTED_TYPES)],
+            'id' => ['required', 'uuid'],
         ]);
 
         return response()->json([

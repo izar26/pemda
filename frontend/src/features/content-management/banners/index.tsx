@@ -140,7 +140,7 @@ export function BannersManagement() {
               Manajemen Banner Publik
             </h2>
             <p className='text-sm text-muted-foreground'>
-              Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua.
+              Kelola banner informasi dan pengumuman yang ditampilkan pada halaman utama portal publik.
             </p>
           </div>
           {canCreate && (

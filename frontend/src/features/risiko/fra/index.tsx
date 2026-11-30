@@ -4,6 +4,7 @@ import { isAxiosError } from 'axios'
 import { Plus } from 'lucide-react'
 import { toast } from 'sonner'
 import { ConfigDrawer } from '@/components/config-drawer'
+import { ConfirmDialog } from '@/components/confirm-dialog'
 import { Header } from '@/components/layout/header'
 import { Main } from '@/components/layout/main'
 import { NavbarStatus } from '@/components/layout/navbar-status'
@@ -190,18 +191,24 @@ export function FraudRiskAssessmentPage() {
   const hasItems = items.length > 0
   const isNihil = Boolean(data?.is_nihil)
 
+  const [deleteTarget, setDeleteTarget] = useState<FraudRiskAssessmentRow | null>(null)
+
   const handleEdit = (item: FraudRiskAssessmentRow) => {
     setSelectedItem(item)
     setIsDialogOpen(true)
   }
 
   const handleDelete = (item: FraudRiskAssessmentRow) => {
-    if (
-      window.confirm(
-        `Apakah Anda yakin ingin menghapus catatan risiko kecurangan "${item.identifikasi_risiko_kecurangan}"?`
-      )
-    ) {
-      deleteMutation.mutate(item.id)
+    setDeleteTarget(item)
+  }
+
+  const handleConfirmDelete = async () => {
+    if (!deleteTarget) return
+    try {
+      await deleteMutation.mutateAsync(deleteTarget.id)
+      setDeleteTarget(null)
+    } catch {
+      // Toast error handled by deleteMutation.onError
     }
   }
 
@@ -381,6 +388,25 @@ export function FraudRiskAssessmentPage() {
           isLoading={storeMutation.isPending || updateMutation.isPending}
           opdId={opdId}
           periodeId={periodeId!}
+        />
+
+        <ConfirmDialog
+          open={Boolean(deleteTarget)}
+          onOpenChange={(open) => {
+            if (!open && !deleteMutation.isPending) setDeleteTarget(null)
+          }}
+          title='Hapus Catatan Risiko Kecurangan (FRA)'
+          desc={
+            <>
+              Apakah Anda yakin ingin menghapus catatan risiko kecurangan{' '}
+              <strong className='text-foreground'>"{deleteTarget?.identifikasi_risiko_kecurangan}"</strong>?
+            </>
+          }
+          confirmText='Hapus FRA'
+          cancelBtnText='Batal'
+          destructive
+          isLoading={deleteMutation.isPending}
+          handleConfirm={handleConfirmDelete}
         />
       </Main>
     </>

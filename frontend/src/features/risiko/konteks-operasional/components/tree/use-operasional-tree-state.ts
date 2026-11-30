@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
 import { toast } from 'sonner'
 import { risikoService } from '@/services/risiko-service'
 import { usePermissions } from '@/hooks/use-permissions'
@@ -6,7 +6,7 @@ import {
   extractApiErrorMessage,
   isValidationBlockerError,
   useForceDeleteModal,
-} from '@/components/force-delete-dialog'
+} from '@/lib/force-delete-helpers'
 import type {
   KonteksOperasionalItemJenis,
   KonteksOperasionalItemNode,
@@ -42,13 +42,13 @@ export function useOperasionalTreeState({
   const { isSuperadmin } = usePermissions()
   const { forceDeleteTarget, openForceDelete, closeForceDelete } = useForceDeleteModal()
 
-  // Auto-expand all matching nodes when user types in search
-  useEffect(() => {
-    if (searchQuery.trim()) {
+  function handleSearchChange(query: string) {
+    setSearchQuery(query)
+    if (query.trim()) {
       setCollapsedPrograms({})
       setCollapsedKegiatans({})
     }
-  }, [searchQuery])
+  }
 
   function toggleCollapseProgram(id: string) {
     setCollapsedPrograms((prev) => ({ ...prev, [id]: !prev[id] }))
@@ -91,11 +91,7 @@ export function useOperasionalTreeState({
       toast.success('Urutan operasional berhasil disesuaikan.')
       onRefetch()
     } catch (error: unknown) {
-      if (isAxiosError(error) && error.response?.data?.message) {
-        toast.error(error.response.data.message)
-      } else {
-        toast.error('Gagal memperbarui urutan operasional.')
-      }
+      toast.error(extractApiErrorMessage(error, 'Gagal memperbarui urutan operasional.'))
     }
   }
 
@@ -248,7 +244,7 @@ export function useOperasionalTreeState({
 
   return {
     searchQuery,
-    setSearchQuery,
+    setSearchQuery: handleSearchChange,
     collapsedPrograms,
     setCollapsedPrograms,
     toggleCollapseProgram,

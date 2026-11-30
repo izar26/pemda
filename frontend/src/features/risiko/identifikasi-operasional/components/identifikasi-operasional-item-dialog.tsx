@@ -1,4 +1,4 @@
-import { useEffect, useState, useMemo } from 'react'
+import { useState, useMemo } from 'react'
 import { FolderKanban, Loader2, Plus, Save } from 'lucide-react'
 import { toast } from 'sonner'
 import {
@@ -161,45 +161,52 @@ export function IdentifikasiOperasionalItemDialog({
     }))
   }, [meta?.programs_from_2c, meta?.sub_kegiatans_from_2c])
 
-  // Reset or populate on open
-  useEffect(() => {
-    if (itemToEdit) {
-      setSelectedSubKegiatanId(itemToEdit.operasional_sub_kegiatan_id || '')
+  const syncKey = open
+    ? `${itemToEdit?.id ?? 'new'}:${defaultTargetId ?? ''}:${targetOptions.length}:${meta ? '1' : '0'}`
+    : 'closed'
+  const [prevSyncKey, setPrevSyncKey] = useState('closed')
 
-      const knownProbis = (meta?.probis_options || DEFAULT_PROBIS_OPTIONS).includes(itemToEdit.probis)
-      if (knownProbis) {
-        setProbis(itemToEdit.probis)
+  if (syncKey !== prevSyncKey) {
+    setPrevSyncKey(syncKey)
+    if (open) {
+      if (itemToEdit) {
+        setSelectedSubKegiatanId(itemToEdit.operasional_sub_kegiatan_id || '')
+
+        const knownProbis = (meta?.probis_options || DEFAULT_PROBIS_OPTIONS).includes(itemToEdit.probis)
+        if (knownProbis) {
+          setProbis(itemToEdit.probis)
+          setIsCustomProbis(false)
+          setCustomProbisText('')
+        } else {
+          setProbis('Lainnya')
+          setIsCustomProbis(true)
+          setCustomProbisText(itemToEdit.probis || '')
+        }
+
+        setKategoriRisiko(itemToEdit.kategori_risiko || 'Risiko Operasional')
+        setPernyataanRisiko(itemToEdit.pernyataan_risiko || '')
+        setPemilikRisiko(itemToEdit.pemilik_risiko || '')
+        setSifatRisiko(itemToEdit.sifat_risiko || 'C')
+        setUraianSebab(itemToEdit.uraian_sebab || '')
+        setSumberRisiko(itemToEdit.sumber_risiko || '')
+        setUraianDampak(itemToEdit.uraian_dampak || '')
+        setPihakTerkena(itemToEdit.pihak_terkena || '')
+      } else {
+        setSelectedSubKegiatanId(defaultTargetId || targetOptions[0]?.value || '')
+        setProbis('Pelaksanaan')
         setIsCustomProbis(false)
         setCustomProbisText('')
-      } else {
-        setProbis('Lainnya')
-        setIsCustomProbis(true)
-        setCustomProbisText(itemToEdit.probis || '')
+        setKategoriRisiko('Risiko Operasional')
+        setPernyataanRisiko('')
+        setPemilikRisiko(meta?.pemilik_risiko_options?.[0]?.nama || '')
+        setSifatRisiko('C')
+        setUraianSebab('')
+        setSumberRisiko('')
+        setUraianDampak('')
+        setPihakTerkena('')
       }
-
-      setKategoriRisiko(itemToEdit.kategori_risiko || 'Risiko Operasional')
-      setPernyataanRisiko(itemToEdit.pernyataan_risiko || '')
-      setPemilikRisiko(itemToEdit.pemilik_risiko || '')
-      setSifatRisiko(itemToEdit.sifat_risiko || 'C')
-      setUraianSebab(itemToEdit.uraian_sebab || '')
-      setSumberRisiko(itemToEdit.sumber_risiko || '')
-      setUraianDampak(itemToEdit.uraian_dampak || '')
-      setPihakTerkena(itemToEdit.pihak_terkena || '')
-    } else {
-      setSelectedSubKegiatanId(defaultTargetId || targetOptions[0]?.value || '')
-      setProbis('Pelaksanaan')
-      setIsCustomProbis(false)
-      setCustomProbisText('')
-      setKategoriRisiko('Risiko Operasional')
-      setPernyataanRisiko('')
-      setPemilikRisiko(meta?.pemilik_risiko_options?.[0]?.nama || '')
-      setSifatRisiko('C')
-      setUraianSebab('')
-      setSumberRisiko('')
-      setUraianDampak('')
-      setPihakTerkena('')
     }
-  }, [itemToEdit, open, meta, defaultTargetId, targetOptions])
+  }
 
   const subKegiatanOptions = useMemo(
     () => targetOptions.map((opt) => ({ value: opt.value, label: opt.label })),

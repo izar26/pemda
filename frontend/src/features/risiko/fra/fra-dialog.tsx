@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
 import { FileSearch, Loader2, Save } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -75,36 +75,43 @@ export function FraDialog({
   const [mitigasi, setMitigasi] = useState('')
 
   const isEditing = Boolean(initialData)
+  const syncKey = isOpen
+    ? `${initialData?.id ?? 'new'}:${referenceOptions ? 'ready' : 'loading'}`
+    : 'closed'
+  const [prevSyncKey, setPrevSyncKey] = useState('closed')
 
-  useEffect(() => {
-    if (initialData) {
-      setProsesBisnis(initialData.proses_bisnis || '')
-      setIdentifikasiRisiko(initialData.identifikasi_risiko_kecurangan || '')
-      setSkenario(initialData.skenario_kecurangan || '')
-      setJenisFraudId(initialData.jenis_fraud_id || '')
-      setPemilikRisiko(initialData.pemilik_risiko || '')
-      setPenyebab(initialData.penyebab || '')
-      setExistingControl(initialData.existing_control || '')
-      setKemungkinanKriteria(initialData.kemungkinan_kriteria || '')
-      setKemungkinanSkor(initialData.kemungkinan_skor || 2)
-      setDampakKriteria(initialData.dampak_kriteria || '')
-      setDampakSkor(initialData.dampak_skor || 3)
-      setMitigasi(initialData.mitigasi || '')
-    } else {
-      setProsesBisnis(referenceOptions?.preset_proses_bisnis?.[0] || 'Pengadaan Barang dan Jasa (PBJ)')
-      setIdentifikasiRisiko('')
-      setSkenario('')
-      setJenisFraudId(referenceOptions?.jenis_fraud?.[0]?.id || '')
-      setPemilikRisiko(referenceOptions?.pemilik_risiko?.[0]?.nama || 'Kepala SKPD')
-      setPenyebab(referenceOptions?.penyebab?.[0] || 'Kesempatan (Opportunity)')
-      setExistingControl('')
-      setKemungkinanKriteria(referenceOptions?.kriteria_kemungkinan?.[0] || 'Persentase (dlm 1 tahun)')
-      setKemungkinanSkor(2)
-      setDampakKriteria(referenceOptions?.kriteria_dampak?.[0] || 'Kerugian negara')
-      setDampakSkor(3)
-      setMitigasi('')
+  if (syncKey !== prevSyncKey) {
+    setPrevSyncKey(syncKey)
+    if (isOpen) {
+      if (initialData) {
+        setProsesBisnis(initialData.proses_bisnis || '')
+        setIdentifikasiRisiko(initialData.identifikasi_risiko_kecurangan || '')
+        setSkenario(initialData.skenario_kecurangan || '')
+        setJenisFraudId(initialData.jenis_fraud_id || '')
+        setPemilikRisiko(initialData.pemilik_risiko || '')
+        setPenyebab(initialData.penyebab || '')
+        setExistingControl(initialData.existing_control || '')
+        setKemungkinanKriteria(initialData.kemungkinan_kriteria || '')
+        setKemungkinanSkor(initialData.kemungkinan_skor || 2)
+        setDampakKriteria(initialData.dampak_kriteria || '')
+        setDampakSkor(initialData.dampak_skor || 3)
+        setMitigasi(initialData.mitigasi || '')
+      } else {
+        setProsesBisnis(referenceOptions?.preset_proses_bisnis?.[0] || 'Pengadaan Barang dan Jasa (PBJ)')
+        setIdentifikasiRisiko('')
+        setSkenario('')
+        setJenisFraudId(referenceOptions?.jenis_fraud?.[0]?.id || '')
+        setPemilikRisiko(referenceOptions?.pemilik_risiko?.[0]?.nama || 'Kepala SKPD')
+        setPenyebab(referenceOptions?.penyebab?.[0] || 'Kesempatan (Opportunity)')
+        setExistingControl('')
+        setKemungkinanKriteria(referenceOptions?.kriteria_kemungkinan?.[0] || 'Persentase (dlm 1 tahun)')
+        setKemungkinanSkor(2)
+        setDampakKriteria(referenceOptions?.kriteria_dampak?.[0] || 'Kerugian negara')
+        setDampakSkor(3)
+        setMitigasi('')
+      }
     }
-  }, [initialData, isOpen, referenceOptions])
+  }
 
   const calculatedScale = useMemo(() => {
     return computeMatrixScale(kemungkinanSkor, dampakSkor)

@@ -5,8 +5,10 @@ declare(strict_types=1);
 namespace App\Services\User;
 
 use App\Mail\UserInvitationMail;
+use App\Models\Pengawasan\AuditorOpdAssignment;
 use App\Models\User;
 use App\Services\Audit\AuditLogService;
+use App\Services\User\Concerns\GuardsUserDeletion;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
@@ -16,6 +18,8 @@ use Illuminate\Validation\ValidationException;
 
 class UserService
 {
+    use GuardsUserDeletion;
+
     public function __construct(
         protected AuditLogService $auditLogService
     ) {}
@@ -200,55 +204,7 @@ class UserService
      */
     public function deleteUser(User $user, User $currentUser): void
     {
-        // Ghost safeguard: non-superadmin cannot see or delete a Superadmin account
-        if ($user->hasRole('Superadmin') && ! $currentUser->hasRole('Superadmin')) {
-            abort(404, 'Data pengguna tidak ditemukan.');
-        }
-
-        // Safeguard: Cannot delete self
-        if ($user->id === $currentUser->id) {
-            throw ValidationException::withMessages([
-                'user' => 'Anda tidak dapat menghapus akun Anda sendiri.',
-            ]);
-        }
-
-        // Safeguard: Cannot delete the last Superadmin
-        if ($user->hasRole('Superadmin')) {
-            $superadminCount = User::role('Superadmin')->count();
-            if ($superadminCount <= 1) {
-                throw ValidationException::withMessages([
-                    'user' => 'Tidak dapat menghapus satu-satunya akun Superadmin yang ada di sistem.',
-                ]);
-            }
-        }
-
-        // Safeguard: Check if user has active authored planning/risk assessment records or is active Kepala OPD
-        $hasAuthoredRecords = DB::table('tujuan_penilaians')->where('created_by', $user->id)->exists()
-            || DB::table('sasaran_penilaians')->where('created_by', $user->id)->exists()
-            || DB::table('indikator_penilaians')->where('created_by', $user->id)->exists()
-            || DB::table('konteks_penilaians')->where(function ($q) use ($user) {
-                $q->where('created_by', $user->id)->orWhere('updated_by', $user->id);
-            })->exists()
-            || DB::table('konteks_operasionals')->where(function ($q) use ($user) {
-                $q->where('created_by', $user->id)->orWhere('updated_by', $user->id);
-            })->exists();
-
-        $isKepalaOpd = ($user->jabatan === 'Kepala OPD');
-
-        if ($hasAuthoredRecords || $isKepalaOpd) {
-            $reasons = [];
-            if ($isKepalaOpd) {
-                $reasons[] = 'sedang menjabat sebagai Kepala OPD aktif';
-            }
-            if ($hasAuthoredRecords) {
-                $reasons[] = 'memiliki riwayat pembuatan dokumen perencanaan/penilaian risiko';
-            }
-            $reasonText = implode(' dan ', $reasons);
-
-            throw ValidationException::withMessages([
-                'user' => "Pengguna tidak dapat dihapus permanen karena {$reasonText}. Demi menjaga keutuhan riwayat dokumen dan integritas audit, silakan ubah status pengguna menjadi 'Nonaktif' alih-alih menghapusnya.",
-            ]);
-        }
+        $this->assertCanPermanentlyDeleteUser($user, $currentUser, 'user');
 
         DB::transaction(function () use ($user) {
             // Revoke all Sanctum tokens
@@ -398,6 +354,22 @@ class UserService
             ]);
         }
 
+        $isDeactivating = isset($data['status']) && $data['status'] !== 'active';
+        $isLeavingEvaluatorRole = ! in_array($data['role'], ['Evaluator / Reviewer', 'Auditor'], true);
+        if ($isDeactivating || $isLeavingEvaluatorRole) {
+            $activeAssignments = AuditorOpdAssignment::where('auditor_id', $user->id)
+                ->where('is_active', true)
+                ->count();
+            if ($activeAssignments > 0) {
+                $errorKey = $isDeactivating ? 'status' : 'role';
+                throw ValidationException::withMessages([
+                    $errorKey => [
+                        "Pengguna masih ditugaskan sebagai Evaluator/Auditor aktif pada {$activeAssignments} OPD binaan. Cabut atau alihkan penugasan evaluator terlebih dahulu.",
+                    ],
+                ]);
+            }
+        }
+
         return DB::transaction(function () use ($user, $data) {
             $updatePayload = [
                 'role' => $data['role'],
@@ -455,6 +427,8 @@ class UserService
                 ]);
             }
         }
+
+        $this->assertUserSafeToDeactivateOrRevoke($user, 'user');
 
         DB::transaction(function () use ($user, $currentUser) {
             $oldRole = $user->roles->first()?->name ?? $user->role;

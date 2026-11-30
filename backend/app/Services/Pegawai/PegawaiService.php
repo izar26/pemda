@@ -7,12 +7,15 @@ namespace App\Services\Pegawai;
 use App\Models\Opd;
 use App\Models\User;
 use App\Services\Audit\AuditLogService;
+use App\Services\User\Concerns\GuardsUserDeletion;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
 class PegawaiService
 {
+    use GuardsUserDeletion;
+
     public function __construct(
         protected AuditLogService $auditLogService
     ) {}
@@ -288,52 +291,7 @@ class PegawaiService
     {
         $actor = $currentUser ?? auth('sanctum')->user() ?? auth()->user();
 
-        if ($pegawai->hasRole('Superadmin') && ! $actor?->hasRole('Superadmin')) {
-            abort(404, 'Data pegawai tidak ditemukan.');
-        }
-
-        if ($actor && $pegawai->id === $actor->id) {
-            throw ValidationException::withMessages([
-                'pegawai' => ['Anda tidak dapat menghapus data pegawai Anda sendiri.'],
-            ]);
-        }
-
-        if ($pegawai->hasRole('Superadmin')) {
-            $superadminCount = User::role('Superadmin')->count();
-            if ($superadminCount <= 1) {
-                throw ValidationException::withMessages([
-                    'pegawai' => ['Tidak dapat menghapus satu-satunya Superadmin di sistem.'],
-                ]);
-            }
-        }
-
-        // Safeguard: Check if employee has active authored records or is active Kepala OPD
-        $hasAuthoredRecords = DB::table('tujuan_penilaians')->where('created_by', $pegawai->id)->exists()
-            || DB::table('sasaran_penilaians')->where('created_by', $pegawai->id)->exists()
-            || DB::table('indikator_penilaians')->where('created_by', $pegawai->id)->exists()
-            || DB::table('konteks_penilaians')->where(function ($q) use ($pegawai) {
-                $q->where('created_by', $pegawai->id)->orWhere('updated_by', $pegawai->id);
-            })->exists()
-            || DB::table('konteks_operasionals')->where(function ($q) use ($pegawai) {
-                $q->where('created_by', $pegawai->id)->orWhere('updated_by', $pegawai->id);
-            })->exists();
-
-        $isKepalaOpd = ($pegawai->jabatan === 'Kepala OPD');
-
-        if ($hasAuthoredRecords || $isKepalaOpd) {
-            $reasons = [];
-            if ($isKepalaOpd) {
-                $reasons[] = 'sedang menjabat sebagai Kepala OPD aktif';
-            }
-            if ($hasAuthoredRecords) {
-                $reasons[] = 'memiliki riwayat pembuatan dokumen perencanaan/penilaian risiko';
-            }
-            $reasonText = implode(' dan ', $reasons);
-
-            throw ValidationException::withMessages([
-                'pegawai' => ["Data pegawai tidak dapat dihapus karena {$reasonText}. Demi menjaga keutuhan riwayat dokumen dan integritas audit, silakan nonaktifkan akun terkait."],
-            ]);
-        }
+        $this->assertCanPermanentlyDeleteUser($pegawai, $actor, 'pegawai');
 
         DB::transaction(function () use ($pegawai) {
             $oldOpdId = $pegawai->opd_id;

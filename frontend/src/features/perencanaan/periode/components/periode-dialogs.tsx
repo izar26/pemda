@@ -1,3 +1,5 @@
+import { ForceDeleteDialog } from '@/components/force-delete-dialog'
+import { useForceDeleteModal } from '@/lib/force-delete-helpers'
 import type { PeriodePenilaianItem } from '@/types/perencanaan'
 import { usePeriode } from './periode-provider'
 import {
@@ -17,6 +19,7 @@ export function PeriodeDialogs({
   onSuccess: () => void
 }) {
   const { open, setOpen, currentRow, setCurrentRow, targetYear, setTargetYear } = usePeriode()
+  const { forceDeleteTarget, openForceDelete, closeForceDelete } = useForceDeleteModal()
 
   const handleClose = () => {
     setOpen(null)
@@ -99,9 +102,12 @@ export function PeriodeDialogs({
               onSuccess()
               handleClose()
             }}
+            onForceDelete={openForceDelete}
           />
         </>
       )}
+
+      <ForceDeleteDialog target={forceDeleteTarget} onClose={closeForceDelete} />
     </>
   )
 }

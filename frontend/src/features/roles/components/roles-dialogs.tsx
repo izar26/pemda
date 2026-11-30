@@ -1,3 +1,5 @@
+import { ForceDeleteDialog } from '@/components/force-delete-dialog'
+import { useForceDeleteModal } from '@/lib/force-delete-helpers'
 import type { Permission, Role } from '@/types/rbac'
 import { RoleFormDialog } from './role-form-dialog'
 import { RoleDialog } from './role-dialog'
@@ -20,6 +22,7 @@ export function RolesDialogs({
   onSuccess,
 }: RolesDialogsProps) {
   const { open, setOpen, currentRow, setCurrentRow } = useRoles()
+  const { forceDeleteTarget, openForceDelete, closeForceDelete } = useForceDeleteModal()
 
   const activeRole =
     (currentRow && roles.find((r) => r.id === currentRow.id)) || currentRow
@@ -89,9 +92,12 @@ export function RolesDialogs({
               onSuccess()
               handleClose()
             }}
+            onForceDelete={openForceDelete}
           />
         </>
       )}
+
+      <ForceDeleteDialog target={forceDeleteTarget} onClose={closeForceDelete} />
     </>
   )
 }

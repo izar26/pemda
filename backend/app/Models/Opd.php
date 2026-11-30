@@ -9,10 +9,13 @@ use App\Models\Pengawasan\AuditorOpdAssignment;
 use App\Models\Perencanaan\IndikatorPenilaian;
 use App\Models\Perencanaan\SasaranPenilaian;
 use App\Models\Perencanaan\TujuanPenilaian;
+use App\Models\Risiko\FraudRiskAssessment;
 use App\Models\Risiko\IdentifikasiRisikoOpd;
 use App\Models\Risiko\IdentifikasiRisikoPemda;
 use App\Models\Risiko\KonteksOperasional;
 use App\Models\Risiko\KonteksPenilaian;
+use App\Models\Risiko\LaporanIkuMonitor;
+use App\Models\Risiko\PencatatanKejadianRisiko;
 use App\Models\Risiko\PengajuanPenilaianRisiko;
 use App\Traits\Auditable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -189,5 +192,29 @@ class Opd extends Model
     public function pengajuanRisiko(): HasMany
     {
         return $this->hasMany(PengajuanPenilaianRisiko::class, 'opd_id');
+    }
+
+    /**
+     * @return HasMany<LaporanIkuMonitor, $this>
+     */
+    public function laporanIkuMonitors(): HasMany
+    {
+        return $this->hasMany(LaporanIkuMonitor::class, 'opd_id');
+    }
+
+    /**
+     * @return HasMany<FraudRiskAssessment, $this>
+     */
+    public function fraudRiskAssessments(): HasMany
+    {
+        return $this->hasMany(FraudRiskAssessment::class, 'opd_id');
+    }
+
+    /**
+     * @return HasMany<PencatatanKejadianRisiko, $this>
+     */
+    public function pencatatanKejadianRisikos(): HasMany
+    {
+        return $this->hasMany(PencatatanKejadianRisiko::class, 'opd_id');
     }
 }

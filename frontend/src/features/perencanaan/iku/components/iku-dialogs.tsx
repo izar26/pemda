@@ -1,3 +1,5 @@
+import { ForceDeleteDialog } from '@/components/force-delete-dialog'
+import { useForceDeleteModal } from '@/lib/force-delete-helpers'
 import { useIku } from './iku-provider'
 import {
   IkuActionDialog,
@@ -9,6 +11,7 @@ export * from './dialogs'
 
 export function IkuDialogs({ onSuccess }: { onSuccess: () => void }) {
   const { open, setOpen, currentRow, setCurrentRow } = useIku()
+  const { forceDeleteTarget, openForceDelete, closeForceDelete } = useForceDeleteModal()
 
   const handleClose = () => {
     setOpen(null)
@@ -69,9 +72,12 @@ export function IkuDialogs({ onSuccess }: { onSuccess: () => void }) {
               onSuccess()
               handleClose()
             }}
+            onForceDelete={openForceDelete}
           />
         </>
       )}
+
+      <ForceDeleteDialog target={forceDeleteTarget} onClose={closeForceDelete} />
     </>
   )
 }

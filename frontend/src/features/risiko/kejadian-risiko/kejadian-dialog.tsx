@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react'
+import { useState } from 'react'
 import { AlertOctagon, Loader2, Save } from 'lucide-react'
 import {
   Dialog,
@@ -50,36 +50,43 @@ export function KejadianDialog({
   opdId,
   periodeId,
 }: KejadianDialogProps) {
-  const [selectedRiskId, setSelectedRiskId] = useState<string>('')
-  const [selectedSource, setSelectedSource] = useState<RiskSourceType>('3b')
-  const [tanggalKejadian, setTanggalKejadian] = useState<string>('')
-  const [sebab, setSebab] = useState<string>('')
-  const [dampak, setDampak] = useState<string>('')
-  const [keterangan, setKeterangan] = useState<string>('')
-  const [realisasiWaktuRtp, setRealisasiWaktuRtp] = useState<string>('')
-  const [keteranganRtp, setKeteranganRtp] = useState<string>('')
+  return (
+    <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
+      {isOpen && (
+        <KejadianDialogContent
+          key={initialData?.id ?? 'create'}
+          onClose={onClose}
+          initialData={initialData}
+          riskOptions={riskOptions}
+          onSubmit={onSubmit}
+          isLoading={isLoading}
+          opdId={opdId}
+          periodeId={periodeId}
+        />
+      )}
+    </Dialog>
+  )
+}
 
-  useEffect(() => {
-    if (initialData) {
-      setSelectedRiskId(initialData.risk_item_id || '')
-      setSelectedSource(initialData.source_type)
-      setTanggalKejadian(initialData.tanggal_kejadian || '')
-      setSebab(initialData.sebab || '')
-      setDampak(initialData.dampak || '')
-      setKeterangan(initialData.keterangan || '')
-      setRealisasiWaktuRtp(initialData.realisasi_waktu_rtp || '')
-      setKeteranganRtp(initialData.keterangan_rtp || '')
-    } else {
-      setSelectedRiskId('')
-      setSelectedSource('3b')
-      setTanggalKejadian(new Date().toISOString().split('T')[0])
-      setSebab('')
-      setDampak('')
-      setKeterangan('')
-      setRealisasiWaktuRtp('')
-      setKeteranganRtp('')
-    }
-  }, [initialData, isOpen])
+function KejadianDialogContent({
+  onClose,
+  initialData,
+  riskOptions,
+  onSubmit,
+  isLoading,
+  opdId,
+  periodeId,
+}: Omit<KejadianDialogProps, 'isOpen'>) {
+  const [selectedRiskId, setSelectedRiskId] = useState<string>(() => initialData?.risk_item_id || '')
+  const [selectedSource, setSelectedSource] = useState<RiskSourceType>(() => initialData?.source_type ?? '3b')
+  const [tanggalKejadian, setTanggalKejadian] = useState<string>(
+    () => initialData?.tanggal_kejadian || new Date().toISOString().split('T')[0]
+  )
+  const [sebab, setSebab] = useState<string>(() => initialData?.sebab || '')
+  const [dampak, setDampak] = useState<string>(() => initialData?.dampak || '')
+  const [keterangan, setKeterangan] = useState<string>(() => initialData?.keterangan || '')
+  const [realisasiWaktuRtp, setRealisasiWaktuRtp] = useState<string>(() => initialData?.realisasi_waktu_rtp || '')
+  const [keteranganRtp, setKeteranganRtp] = useState<string>(() => initialData?.keterangan_rtp || '')
 
   const selectedRisk = riskOptions.find(
     (item) =>
@@ -113,8 +120,7 @@ export function KejadianDialog({
     Boolean(dampak.trim())
 
   return (
-    <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className='sm:max-w-2xl max-h-[90dvh] flex flex-col p-0 gap-0 overflow-hidden shadow-2xl'>
+    <DialogContent className='sm:max-w-2xl max-h-[90dvh] flex flex-col p-0 gap-0 overflow-hidden shadow-2xl'>
         <DialogHeader className='px-4 sm:px-6 py-4 border-b shrink-0'>
           <DialogTitle className='flex items-center gap-2 text-sm font-bold sm:text-base'>
             <AlertOctagon className='h-4 w-4 text-primary' />
@@ -352,8 +358,7 @@ export function KejadianDialog({
             )}
             <span>{isLoading ? 'Menyimpan...' : 'Simpan Kejadian Risiko'}</span>
           </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+      </DialogFooter>
+    </DialogContent>
   )
 }

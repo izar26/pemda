@@ -335,6 +335,7 @@ class MasterDataController extends Controller
         }
 
         $config = $this->getEntityConfig($entity);
+        $this->assertValidMasterUuid($config, $id);
         $query = $config['model']::query();
 
         if (isset($config['with'])) {
@@ -397,6 +398,7 @@ class MasterDataController extends Controller
         }
 
         $config = $this->getEntityConfig($entity);
+        $this->assertValidMasterUuid($config, $id);
         $item = $config['model']::findOrFail($id);
 
         $rules = $this->masterDataService->buildValidationRules($config, $entity, $id);
@@ -420,6 +422,7 @@ class MasterDataController extends Controller
         }
 
         $config = $this->getEntityConfig($entity);
+        $this->assertValidMasterUuid($config, $id);
         $item = $config['model']::findOrFail($id);
 
         $item = $this->masterDataService->toggleActive($config, $entity, $item, $request->user());
@@ -441,6 +444,7 @@ class MasterDataController extends Controller
         }
 
         $config = $this->getEntityConfig($entity);
+        $this->assertValidMasterUuid($config, $id);
         $item = $config['model']::findOrFail($id);
         $name = (string) $item->nama;
 
@@ -449,5 +453,17 @@ class MasterDataController extends Controller
         return response()->json([
             'message' => "Data {$config['label']} '{$name}' berhasil dihapus.",
         ]);
+    }
+
+    /**
+     * Reject malformed non-UUID master record identifiers cleanly with 404 after authorization checks.
+     *
+     * @param  array<string, mixed>  $config
+     */
+    protected function assertValidMasterUuid(array $config, string $id): void
+    {
+        if (! Str::isUuid($id)) {
+            abort(404, "Data {$config['label']} tidak ditemukan.");
+        }
     }
 }

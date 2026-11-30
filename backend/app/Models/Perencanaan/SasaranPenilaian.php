@@ -6,6 +6,7 @@ namespace App\Models\Perencanaan;
 
 use App\Models\Concerns\HasUuid7;
 use App\Models\Opd;
+use App\Models\Risiko\IdentifikasiRisikoOpdItem;
 use App\Models\Risiko\KonteksPenilaian;
 use App\Models\User;
 use App\Traits\Auditable;
@@ -105,6 +106,16 @@ class SasaranPenilaian extends Model
             'sasaran_penilaian_id',
             'konteks_penilaian_id'
         )->withTimestamps();
+    }
+
+    /**
+     * Relasi ke item Identifikasi Risiko Strategis OPD (Form 3B).
+     *
+     * @return HasMany<IdentifikasiRisikoOpdItem, $this>
+     */
+    public function identifikasiRisikoOpdItems(): HasMany
+    {
+        return $this->hasMany(IdentifikasiRisikoOpdItem::class, 'sasaran_penilaian_id');
     }
 
     /**

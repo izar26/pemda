@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react'
+import { useState } from 'react'
 import { Building2, Calendar, FileText, Landmark, Save, Loader2, CheckCircle2, Tag } from 'lucide-react'
 import { toast } from 'sonner'
 import { Card, CardContent } from '@/components/ui/card'
@@ -6,6 +6,7 @@ import { Label } from '@/components/ui/label'
 import { Input } from '@/components/ui/input'
 import { Button } from '@/components/ui/button'
 import { SearchableSelect } from '@/components/searchable-select'
+import { extractApiErrorMessage } from '@/lib/force-delete-helpers'
 import type { IdentifikasiRisikoOpd } from '@/types/risiko'
 import { risikoService } from '@/services/risiko-service'
 
@@ -32,14 +33,21 @@ export function IdentifikasiOpdIdentityCard({
   canEdit,
   onSaved,
 }: IdentifikasiOpdIdentityCardProps) {
-  const [singkatanOpd, setSingkatanOpd] = useState<string>('')
-  const [selectedUrusanId, setSelectedUrusanId] = useState<string>('')
+  const serverSingkatan = dokumen?.singkatan_opd || dokumen?.opd?.singkatan || ''
+  const serverUrusanId = dokumen?.master_urusan_pemerintahan_id || ''
+  const [singkatanOpd, setSingkatanOpd] = useState<string>(serverSingkatan)
+  const [selectedUrusanId, setSelectedUrusanId] = useState<string>(serverUrusanId)
+  const [prevSynced, setPrevSynced] = useState({
+    singkatan: serverSingkatan,
+    urusanId: serverUrusanId,
+  })
   const [isSaving, setIsSaving] = useState(false)
 
-  useEffect(() => {
-    setSingkatanOpd(dokumen?.singkatan_opd || dokumen?.opd?.singkatan || '')
-    setSelectedUrusanId(dokumen?.master_urusan_pemerintahan_id || '')
-  }, [dokumen?.singkatan_opd, dokumen?.opd?.singkatan, dokumen?.master_urusan_pemerintahan_id])
+  if (serverSingkatan !== prevSynced.singkatan || serverUrusanId !== prevSynced.urusanId) {
+    setPrevSynced({ singkatan: serverSingkatan, urusanId: serverUrusanId })
+    setSingkatanOpd(serverSingkatan)
+    setSelectedUrusanId(serverUrusanId)
+  }
 
   const hasChanged =
     singkatanOpd !== (dokumen?.singkatan_opd || '') ||
@@ -63,7 +71,7 @@ export function IdentifikasiOpdIdentityCard({
       toast.success('Identitas Form 3B berhasil disimpan.')
       onSaved()
     } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : 'Gagal menyimpan identitas dokumen.'
+      const msg = extractApiErrorMessage(err, 'Gagal menyimpan identitas dokumen.')
       toast.error(msg)
     } finally {
       setIsSaving(false)

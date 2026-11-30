@@ -18,11 +18,11 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { ConfirmDialog } from '@/components/confirm-dialog'
+import { ForceDeleteDialog } from '@/components/force-delete-dialog'
 import {
-  ForceDeleteDialog,
   isValidationBlockerError,
   useForceDeleteModal,
-} from '@/components/force-delete-dialog'
+} from '@/lib/force-delete-helpers'
 import {
   RiskItemDeleteDialog,
   extractRiskApiErrorMessage,

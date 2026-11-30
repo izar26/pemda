@@ -5,19 +5,18 @@ import { useQueryClient } from '@tanstack/react-query'
 import { masterDataService } from '@/services/master-data-service'
 import { usePermissions } from '@/hooks/use-permissions'
 import { ConfirmDialog } from '@/components/confirm-dialog'
+import { ForceDeleteDialog } from '@/components/force-delete-dialog'
 import {
-  ForceDeleteDialog,
   extractApiErrorMessage,
   isValidationBlockerError,
   useForceDeleteModal,
-} from '@/components/force-delete-dialog'
+} from '@/lib/force-delete-helpers'
 import type { ForceDeleteEntityType } from '@/services/force-delete-service'
 import { MasterActionDialog } from './master-action-dialog'
 import { useMasterData } from './master-data-provider'
 import type { MasterEntityKey } from '@/types/master-data'
 
 const MASTER_FORCE_DELETE_TYPES: Partial<Record<MasterEntityKey, ForceDeleteEntityType>> = {
-  opd: 'opd',
   'unsur-spip': 'unsur-spip',
   'sub-unsur-spip': 'sub-unsur-spip',
   'sumber-data': 'sumber-data',
@@ -46,9 +45,6 @@ export function MasterDataDialogs() {
     queryClient.invalidateQueries({ queryKey: ['master', selectedEntity.key] })
     if (selectedEntity.key === 'unsur-spip') {
       queryClient.invalidateQueries({ queryKey: ['master', 'sub-unsur-spip'] })
-    }
-    if (selectedEntity.key === 'opd') {
-      queryClient.invalidateQueries({ queryKey: ['opds'] })
     }
   }
 

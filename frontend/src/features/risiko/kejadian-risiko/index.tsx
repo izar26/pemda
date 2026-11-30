@@ -4,6 +4,7 @@ import { isAxiosError } from 'axios'
 import { Plus } from 'lucide-react'
 import { toast } from 'sonner'
 import { ConfigDrawer } from '@/components/config-drawer'
+import { ConfirmDialog } from '@/components/confirm-dialog'
 import { Header } from '@/components/layout/header'
 import { Main } from '@/components/layout/main'
 import { NavbarStatus } from '@/components/layout/navbar-status'
@@ -213,18 +214,24 @@ export function KejadianRisikoPage() {
     setIsDialogOpen(true)
   }
 
+  const [deleteTarget, setDeleteTarget] = useState<KejadianRisikoRow | null>(null)
+
   const handleOpenEditDialog = (incident: KejadianRisikoRow) => {
     setSelectedIncident(incident)
     setIsDialogOpen(true)
   }
 
   const handleDeleteIncident = (incident: KejadianRisikoRow) => {
-    if (
-      window.confirm(
-        `Apakah Anda yakin ingin menghapus catatan kejadian untuk risiko "${incident.kode_risiko}"?`
-      )
-    ) {
-      deleteMutation.mutate(incident.id)
+    setDeleteTarget(incident)
+  }
+
+  const handleConfirmDelete = async () => {
+    if (!deleteTarget) return
+    try {
+      await deleteMutation.mutateAsync(deleteTarget.id)
+      setDeleteTarget(null)
+    } catch {
+      // Toast error handled by deleteMutation.onError
     }
   }
 
@@ -414,6 +421,25 @@ export function KejadianRisikoPage() {
           isLoading={storeMutation.isPending || updateMutation.isPending}
           opdId={opdId}
           periodeId={periodeId!}
+        />
+
+        <ConfirmDialog
+          open={Boolean(deleteTarget)}
+          onOpenChange={(open) => {
+            if (!open && !deleteMutation.isPending) setDeleteTarget(null)
+          }}
+          title='Hapus Catatan Kejadian Risiko'
+          desc={
+            <>
+              Apakah Anda yakin ingin menghapus catatan kejadian untuk risiko{' '}
+              <strong className='text-foreground'>"{deleteTarget?.kode_risiko}"</strong>?
+            </>
+          }
+          confirmText='Hapus Kejadian'
+          cancelBtnText='Batal'
+          destructive
+          isLoading={deleteMutation.isPending}
+          handleConfirm={handleConfirmDelete}
         />
       </Main>
     </>

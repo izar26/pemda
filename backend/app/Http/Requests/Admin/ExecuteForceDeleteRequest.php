@@ -22,7 +22,7 @@ class ExecuteForceDeleteRequest extends FormRequest
     {
         return [
             'type' => ['required', 'string', Rule::in(ForceDeleteService::SUPPORTED_TYPES)],
-            'id' => ['required', 'string'],
+            'id' => ['required', 'uuid'],
             'confirmation_text' => ['required', 'string', 'in:'.ForceDeleteService::CONFIRM_PHRASE],
         ];
     }

@@ -18,12 +18,13 @@ import {
 } from '@/components/ui/dialog'
 import { usePermissions } from '@/hooks/use-permissions'
 import { ConfirmDialog } from '@/components/confirm-dialog'
+import { ForceDeleteDialog } from '@/components/force-delete-dialog'
 import {
-  ForceDeleteDialog,
   extractApiErrorMessage,
   isValidationBlockerError,
   useForceDeleteModal,
-} from '@/components/force-delete-dialog'
+  type ForceDeleteTarget,
+} from '@/lib/force-delete-helpers'
 import {
   Form,
   FormControl,
@@ -309,6 +310,7 @@ interface OpdDeleteDialogProps {
   onOpenChange: (open: boolean) => void
   currentRow: OpdItem | null
   onSuccess: () => void
+  onForceDelete: (target: ForceDeleteTarget) => void
 }
 
 export function OpdDeleteDialog({
@@ -316,14 +318,12 @@ export function OpdDeleteDialog({
   onOpenChange,
   currentRow,
   onSuccess,
+  onForceDelete,
 }: OpdDeleteDialogProps) {
   const [isDeleting, setIsDeleting] = useState(false)
   const { isSuperadmin } = usePermissions()
-  const { forceDeleteTarget, openForceDelete, closeForceDelete } = useForceDeleteModal()
 
-  if (!currentRow) return (
-    <ForceDeleteDialog target={forceDeleteTarget} onClose={closeForceDelete} />
-  )
+  if (!currentRow) return null
 
   const hasUsers = (currentRow.users_count ?? 0) > 0
 
@@ -332,7 +332,7 @@ export function OpdDeleteDialog({
     if (hasUsers) {
       if (isSuperadmin) {
         onOpenChange(false)
-        openForceDelete({
+        onForceDelete({
           type: 'opd',
           id: currentRow.id,
           blockerMessage: `Masih terdapat ${currentRow.users_count} pegawai yang ditugaskan di instansi ini.`,
@@ -351,7 +351,7 @@ export function OpdDeleteDialog({
       const msg = extractApiErrorMessage(error, 'Gagal menghapus perangkat daerah.')
       if (isSuperadmin && isValidationBlockerError(error)) {
         onOpenChange(false)
-        openForceDelete({
+        onForceDelete({
           type: 'opd',
           id: currentRow.id,
           blockerMessage: msg,
@@ -383,12 +383,22 @@ export function OpdDeleteDialog({
         <div className='p-2.5 rounded-md bg-amber-500/10 border border-amber-500/20 text-amber-800 dark:text-amber-300 text-[11px] leading-relaxed flex items-start gap-2'>
           <AlertTriangle className='h-4 w-4 shrink-0 mt-0.5' />
           <span>
-            <strong>Perhatian:</strong> Masih terdapat <strong>{currentRow.users_count} pegawai</strong> yang ditugaskan di instansi ini. Sistem menolak penghapusan untuk melindungi integritas data pegawai.
+            {isSuperadmin ? (
+              <>
+                <strong>Perhatian:</strong> Masih terdapat <strong>{currentRow.users_count} pegawai</strong> yang ditugaskan di instansi ini. Anda dapat melanjutkan ke proses <strong>Hapus Paksa</strong> untuk menghapus seluruh data terkait instansi ini secara permanen.
+              </>
+            ) : (
+              <>
+                <strong>Perhatian:</strong> Masih terdapat <strong>{currentRow.users_count} pegawai</strong> yang ditugaskan di instansi ini. Sistem menolak penghapusan untuk melindungi integritas data pegawai.
+              </>
+            )}
           </span>
         </div>
       ) : (
         <div className='rounded-md border border-amber-500/20 bg-amber-500/10 p-2.5 text-amber-800 dark:text-amber-300 text-[11px] leading-relaxed'>
-          Tindakan ini tidak dapat dibatalkan. Penghapusan akan ditolak oleh sistem jika OPD ini masih memiliki pegawai atau data perencanaan/risiko terkait (Tujuan, Sasaran, Indikator, Form 2B/2C). Bersihkan data dari bawah terlebih dahulu.
+          {isSuperadmin
+            ? 'Tindakan ini tidak dapat dibatalkan. Jika instansi ini masih memiliki data perencanaan atau risiko terkait, Anda akan diarahkan ke konfirmasi Hapus Paksa.'
+            : 'Tindakan ini tidak dapat dibatalkan. Penghapusan akan ditolak oleh sistem jika OPD ini masih memiliki pegawai atau data perencanaan/risiko terkait (Tujuan, Sasaran, Indikator, Form 2B/2C). Bersihkan data dari bawah terlebih dahulu.'}
         </div>
       )}
     </div>
@@ -416,13 +426,13 @@ export function OpdDeleteDialog({
         handleConfirm={handleDelete}
         className='sm:max-w-md'
       />
-      <ForceDeleteDialog target={forceDeleteTarget} onClose={closeForceDelete} />
     </>
   )
 }
 
 export function OpdDialogs({ onSuccess }: { onSuccess: () => void }) {
   const { open, setOpen, currentRow, setCurrentRow } = useOpd()
+  const { forceDeleteTarget, openForceDelete, closeForceDelete } = useForceDeleteModal()
 
   const handleClose = () => {
     setOpen(null)
@@ -469,9 +479,12 @@ export function OpdDialogs({ onSuccess }: { onSuccess: () => void }) {
               onSuccess()
               handleClose()
             }}
+            onForceDelete={openForceDelete}
           />
         </>
       )}
+
+      <ForceDeleteDialog target={forceDeleteTarget} onClose={closeForceDelete} />
     </>
   )
 }

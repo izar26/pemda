@@ -217,19 +217,21 @@ export function useLaporanIku() {
   const [activeDetailId, setActiveDetailId] = useState<string | null>(null)
   const [pendingSwitch, setPendingSwitch] =
     useState<PendingContextSwitch>(null)
+  const [prevServerData, setPrevServerData] = useState<typeof serverData>(undefined)
 
-  useEffect(() => {
+  if (serverData !== prevServerData) {
+    setPrevServerData(serverData)
     if (!serverData) {
       setDraftPenanggungJawab('')
       setDraftRows([])
       setIsDirty(false)
       setActiveDetailId(null)
-      return
+    } else {
+      setDraftPenanggungJawab(serverData.penanggung_jawab || '')
+      setDraftRows(serverData.items || [])
+      setIsDirty(false)
     }
-    setDraftPenanggungJawab(serverData.penanggung_jawab || '')
-    setDraftRows(serverData.items || [])
-    setIsDirty(false)
-  }, [serverData])
+  }
 
   const canEdit = Boolean(serverData?.permissions?.can_edit)
   const canExport = Boolean(serverData?.permissions?.can_export ?? true)

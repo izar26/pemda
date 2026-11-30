@@ -103,26 +103,26 @@ Route::middleware(['auth:sanctum', 'two_factor.fully_authenticated'])->group(fun
     Route::get('/opds/export', [OpdController::class, 'export']);
     Route::get('/roles/export', [RoleController::class, 'export']);
     Route::get('/audit-logs/export', [AuditLogController::class, 'export']);
-    Route::get('/exports/status/{jobId}', [ExportJobController::class, 'status']);
-    Route::get('/exports/download/{jobId}', [ExportJobController::class, 'download']);
+    Route::get('/exports/status/{jobId}', [ExportJobController::class, 'status'])->whereUuid('jobId');
+    Route::get('/exports/download/{jobId}', [ExportJobController::class, 'download'])->whereUuid('jobId');
 
     // RBAC
     Route::get('/permissions', [RoleController::class, 'permissions']);
-    Route::apiResource('/roles', RoleController::class);
+    Route::apiResource('/roles', RoleController::class)->whereUuid('role');
 
     // Manajemen Pegawai (Employee Directory without Account Credentials)
     Route::get('/pegawai/check-kepala/{opdId}', [PegawaiController::class, 'checkKepalaOpd'])->whereUuid('opdId');
-    Route::apiResource('/pegawai', PegawaiController::class)->parameters(['pegawai' => 'pegawai']);
+    Route::apiResource('/pegawai', PegawaiController::class)->parameters(['pegawai' => 'pegawai'])->whereUuid('pegawai');
 
     // Manajemen Users (Dedicated Login Account & Role Assignment)
     Route::post('/user-accounts/{user}/reset-2fa', [UserAccountController::class, 'resetTwoFactor'])->whereUuid('user');
-    Route::apiResource('/user-accounts', UserAccountController::class)->parameters(['user-accounts' => 'user'])->except(['show']);
+    Route::apiResource('/user-accounts', UserAccountController::class)->parameters(['user-accounts' => 'user'])->except(['show'])->whereUuid('user');
 
     // Legacy / Direct User Endpoints
     Route::post('/users/invite', [UserController::class, 'invite']);
-    Route::post('/users/{user}/resend-invitation', [UserController::class, 'resendInvitation']);
-    Route::post('/users/{user}/reset-2fa', [UserController::class, 'resetTwoFactor']);
-    Route::apiResource('/users', UserController::class);
+    Route::post('/users/{user}/resend-invitation', [UserController::class, 'resendInvitation'])->whereUuid('user');
+    Route::post('/users/{user}/reset-2fa', [UserController::class, 'resetTwoFactor'])->whereUuid('user');
+    Route::apiResource('/users', UserController::class)->whereUuid('user');
 
     // Audit Logs & Immutable Archive Vault
     Route::get('/audit-logs/stats', [AuditLogArchiveController::class, 'stats']);
@@ -145,9 +145,9 @@ Route::middleware(['auth:sanctum', 'two_factor.fully_authenticated'])->group(fun
     Route::get('/opds/stats', [OpdController::class, 'stats']);
     Route::post('/opds/reorder', [OpdController::class, 'reorder']);
     Route::post('/opds', [OpdController::class, 'store']);
-    Route::put('/opds/{opd}', [OpdController::class, 'update']);
-    Route::patch('/opds/{opd}/toggle', [OpdController::class, 'toggleActive']);
-    Route::delete('/opds/{opd}', [OpdController::class, 'destroy']);
+    Route::put('/opds/{opd}', [OpdController::class, 'update'])->whereUuid('opd');
+    Route::patch('/opds/{opd}/toggle', [OpdController::class, 'toggleActive'])->whereUuid('opd');
+    Route::delete('/opds/{opd}', [OpdController::class, 'destroy'])->whereUuid('opd');
 
     // Master Data (Manajemen Risiko & SPIP)
     Route::prefix('master')->group(function () {
@@ -164,8 +164,8 @@ Route::middleware(['auth:sanctum', 'two_factor.fully_authenticated'])->group(fun
     // Modul Manajemen Konten (CMS & Banners)
     Route::prefix('content')->group(function () {
         Route::post('/banners/reorder', [BannerController::class, 'reorder']);
-        Route::patch('/banners/{banner}/toggle-active', [BannerController::class, 'toggleActive']);
-        Route::apiResource('/banners', BannerController::class);
+        Route::patch('/banners/{banner}/toggle-active', [BannerController::class, 'toggleActive'])->whereUuid('banner');
+        Route::apiResource('/banners', BannerController::class)->whereUuid('banner');
     });
 
     // Modul Perencanaan Kinerja & Tata Kelola Risiko
@@ -173,35 +173,35 @@ Route::middleware(['auth:sanctum', 'two_factor.fully_authenticated'])->group(fun
         Route::get('/periode/active', [PeriodePenilaianController::class, 'active']);
         Route::get('/periode/stats', [PeriodePenilaianController::class, 'stats']);
         Route::get('/periode/export', [PeriodePenilaianController::class, 'export']);
-        Route::patch('/periode/{periode}/activate', [PeriodePenilaianController::class, 'activate']);
-        Route::patch('/periode/{periode}/switch-tahun', [PeriodePenilaianController::class, 'switchTahun']);
-        Route::apiResource('/periode', PeriodePenilaianController::class)->parameters(['periode' => 'periode']);
+        Route::patch('/periode/{periode}/activate', [PeriodePenilaianController::class, 'activate'])->whereUuid('periode');
+        Route::patch('/periode/{periode}/switch-tahun', [PeriodePenilaianController::class, 'switchTahun'])->whereUuid('periode');
+        Route::apiResource('/periode', PeriodePenilaianController::class)->parameters(['periode' => 'periode'])->whereUuid('periode');
 
         // Fitur 14: Data Tujuan Renstra OPD
         Route::get('/tujuan/stats', [TujuanPenilaianController::class, 'stats']);
         Route::get('/tujuan/export', [TujuanPenilaianController::class, 'export']);
         Route::post('/tujuan/copy', [TujuanPenilaianController::class, 'copy']);
         Route::post('/tujuan/reorder', [TujuanPenilaianController::class, 'reorder']);
-        Route::apiResource('/tujuan', TujuanPenilaianController::class)->parameters(['tujuan' => 'tujuan']);
-        Route::get('/tujuan/{tujuan}/indikators', [TujuanIndikatorController::class, 'index']);
-        Route::post('/tujuan/{tujuan}/indikators', [TujuanIndikatorController::class, 'store']);
-        Route::post('/tujuan/{tujuan}/indikators/reorder', [TujuanIndikatorController::class, 'reorder']);
-        Route::put('/tujuan/{tujuan}/indikators/{indikator}', [TujuanIndikatorController::class, 'update']);
-        Route::delete('/tujuan/{tujuan}/indikators/{indikator}', [TujuanIndikatorController::class, 'destroy']);
+        Route::apiResource('/tujuan', TujuanPenilaianController::class)->parameters(['tujuan' => 'tujuan'])->whereUuid('tujuan');
+        Route::get('/tujuan/{tujuan}/indikators', [TujuanIndikatorController::class, 'index'])->whereUuid('tujuan');
+        Route::post('/tujuan/{tujuan}/indikators', [TujuanIndikatorController::class, 'store'])->whereUuid('tujuan');
+        Route::post('/tujuan/{tujuan}/indikators/reorder', [TujuanIndikatorController::class, 'reorder'])->whereUuid('tujuan');
+        Route::put('/tujuan/{tujuan}/indikators/{indikator}', [TujuanIndikatorController::class, 'update'])->whereUuid(['tujuan', 'indikator']);
+        Route::delete('/tujuan/{tujuan}/indikators/{indikator}', [TujuanIndikatorController::class, 'destroy'])->whereUuid(['tujuan', 'indikator']);
 
         // Fitur 15: Data Sasaran Renstra OPD
         Route::get('/sasaran/stats', [SasaranPenilaianController::class, 'stats']);
         Route::get('/sasaran/export', [SasaranPenilaianController::class, 'export']);
         Route::post('/sasaran/copy', [SasaranPenilaianController::class, 'copy']);
         Route::post('/sasaran/reorder', [SasaranPenilaianController::class, 'reorder']);
-        Route::apiResource('/sasaran', SasaranPenilaianController::class)->parameters(['sasaran' => 'sasaran']);
+        Route::apiResource('/sasaran', SasaranPenilaianController::class)->parameters(['sasaran' => 'sasaran'])->whereUuid('sasaran');
 
         // Fitur 16 & 17: Data IKU & Indikator Renstra OPD
         Route::get('/iku/stats', [IndikatorPenilaianController::class, 'stats']);
         Route::get('/iku/export', [IndikatorPenilaianController::class, 'export']);
         Route::post('/iku/copy', [IndikatorPenilaianController::class, 'copy']);
         Route::post('/iku/reorder', [IndikatorPenilaianController::class, 'reorder']);
-        Route::apiResource('/iku', IndikatorPenilaianController::class)->parameters(['iku' => 'iku']);
+        Route::apiResource('/iku', IndikatorPenilaianController::class)->parameters(['iku' => 'iku'])->whereUuid('iku');
     });
 
     // Modul Pengelolaan Data Risiko (Fitur 26 - Form 2-10, RCA)
@@ -217,37 +217,37 @@ Route::middleware(['auth:sanctum', 'two_factor.fully_authenticated'])->group(fun
 
         // Form 2B: Penetapan Konteks Risiko Strategis OPD
         Route::get('/konteks-strategis/current', [KonteksPenilaianController::class, 'current']);
-        Route::get('/konteks-strategis/{konteks}/export', [KonteksPenilaianController::class, 'export']);
-        Route::apiResource('/konteks-strategis', KonteksPenilaianController::class)->parameters(['konteks-strategis' => 'konteks']);
+        Route::get('/konteks-strategis/{konteks}/export', [KonteksPenilaianController::class, 'export'])->whereUuid('konteks');
+        Route::apiResource('/konteks-strategis', KonteksPenilaianController::class)->parameters(['konteks-strategis' => 'konteks'])->whereUuid('konteks');
 
         // Form 2C: Penetapan Konteks Risiko Operasional OPD
         Route::get('/konteks-operasional/current', [KonteksOperasionalController::class, 'current']);
-        Route::get('/konteks-operasional/{konteks}/export', [KonteksOperasionalController::class, 'export']);
-        Route::post('/konteks-operasional/{konteks}/items/reorder', [KonteksOperasionalController::class, 'reorderItems']);
-        Route::post('/konteks-operasional/{konteks}/items', [KonteksOperasionalController::class, 'storeItem']);
-        Route::put('/konteks-operasional/{konteks}/items/{item}', [KonteksOperasionalController::class, 'updateItem']);
-        Route::delete('/konteks-operasional/{konteks}/items/{item}', [KonteksOperasionalController::class, 'destroyItem']);
-        Route::apiResource('/konteks-operasional', KonteksOperasionalController::class)->parameters(['konteks-operasional' => 'konteks']);
+        Route::get('/konteks-operasional/{konteks}/export', [KonteksOperasionalController::class, 'export'])->whereUuid('konteks');
+        Route::post('/konteks-operasional/{konteks}/items/reorder', [KonteksOperasionalController::class, 'reorderItems'])->whereUuid('konteks');
+        Route::post('/konteks-operasional/{konteks}/items', [KonteksOperasionalController::class, 'storeItem'])->whereUuid('konteks');
+        Route::put('/konteks-operasional/{konteks}/items/{item}', [KonteksOperasionalController::class, 'updateItem'])->whereUuid(['konteks', 'item']);
+        Route::delete('/konteks-operasional/{konteks}/items/{item}', [KonteksOperasionalController::class, 'destroyItem'])->whereUuid(['konteks', 'item']);
+        Route::apiResource('/konteks-operasional', KonteksOperasionalController::class)->parameters(['konteks-operasional' => 'konteks'])->whereUuid('konteks');
 
         // Form 3B: Identifikasi Risiko Strategis OPD
         Route::get('/identifikasi-opd/current', [IdentifikasiRisikoOpdController::class, 'current']);
         Route::post('/identifikasi-opd/header', [IdentifikasiRisikoOpdController::class, 'saveHeader']);
-        Route::post('/identifikasi-opd/{dokumen}/items/reorder', [IdentifikasiRisikoOpdController::class, 'reorderItems']);
-        Route::post('/identifikasi-opd/{dokumen}/items', [IdentifikasiRisikoOpdController::class, 'storeItem']);
-        Route::put('/identifikasi-opd/{dokumen}/items/{item}', [IdentifikasiRisikoOpdController::class, 'updateItem']);
-        Route::delete('/identifikasi-opd/{dokumen}/items/{item}', [IdentifikasiRisikoOpdController::class, 'destroyItem']);
+        Route::post('/identifikasi-opd/{dokumen}/items/reorder', [IdentifikasiRisikoOpdController::class, 'reorderItems'])->whereUuid('dokumen');
+        Route::post('/identifikasi-opd/{dokumen}/items', [IdentifikasiRisikoOpdController::class, 'storeItem'])->whereUuid('dokumen');
+        Route::put('/identifikasi-opd/{dokumen}/items/{item}', [IdentifikasiRisikoOpdController::class, 'updateItem'])->whereUuid(['dokumen', 'item']);
+        Route::delete('/identifikasi-opd/{dokumen}/items/{item}', [IdentifikasiRisikoOpdController::class, 'destroyItem'])->whereUuid(['dokumen', 'item']);
 
         // Form 3C: Identifikasi Risiko Operasional OPD
         Route::get('/identifikasi-operasional/current', [IdentifikasiRisikoOpdOperasionalController::class, 'current']);
         Route::post('/identifikasi-operasional/header', [IdentifikasiRisikoOpdOperasionalController::class, 'saveHeader']);
-        Route::post('/identifikasi-operasional/{dokumen}/konteks-items/reorder', [IdentifikasiRisikoOpdOperasionalController::class, 'reorderKonteksItems']);
-        Route::post('/identifikasi-operasional/{dokumen}/konteks-items', [IdentifikasiRisikoOpdOperasionalController::class, 'storeKonteksItem']);
-        Route::put('/identifikasi-operasional/{dokumen}/konteks-items/{konteksItem}', [IdentifikasiRisikoOpdOperasionalController::class, 'updateKonteksItem']);
-        Route::delete('/identifikasi-operasional/{dokumen}/konteks-items/{konteksItem}', [IdentifikasiRisikoOpdOperasionalController::class, 'destroyKonteksItem']);
-        Route::post('/identifikasi-operasional/{dokumen}/items/reorder', [IdentifikasiRisikoOpdOperasionalController::class, 'reorderItems']);
-        Route::post('/identifikasi-operasional/{dokumen}/items', [IdentifikasiRisikoOpdOperasionalController::class, 'storeItem']);
-        Route::put('/identifikasi-operasional/{dokumen}/items/{item}', [IdentifikasiRisikoOpdOperasionalController::class, 'updateItem']);
-        Route::delete('/identifikasi-operasional/{dokumen}/items/{item}', [IdentifikasiRisikoOpdOperasionalController::class, 'destroyItem']);
+        Route::post('/identifikasi-operasional/{dokumen}/konteks-items/reorder', [IdentifikasiRisikoOpdOperasionalController::class, 'reorderKonteksItems'])->whereUuid('dokumen');
+        Route::post('/identifikasi-operasional/{dokumen}/konteks-items', [IdentifikasiRisikoOpdOperasionalController::class, 'storeKonteksItem'])->whereUuid('dokumen');
+        Route::put('/identifikasi-operasional/{dokumen}/konteks-items/{konteksItem}', [IdentifikasiRisikoOpdOperasionalController::class, 'updateKonteksItem'])->whereUuid(['dokumen', 'konteksItem']);
+        Route::delete('/identifikasi-operasional/{dokumen}/konteks-items/{konteksItem}', [IdentifikasiRisikoOpdOperasionalController::class, 'destroyKonteksItem'])->whereUuid(['dokumen', 'konteksItem']);
+        Route::post('/identifikasi-operasional/{dokumen}/items/reorder', [IdentifikasiRisikoOpdOperasionalController::class, 'reorderItems'])->whereUuid('dokumen');
+        Route::post('/identifikasi-operasional/{dokumen}/items', [IdentifikasiRisikoOpdOperasionalController::class, 'storeItem'])->whereUuid('dokumen');
+        Route::put('/identifikasi-operasional/{dokumen}/items/{item}', [IdentifikasiRisikoOpdOperasionalController::class, 'updateItem'])->whereUuid(['dokumen', 'item']);
+        Route::delete('/identifikasi-operasional/{dokumen}/items/{item}', [IdentifikasiRisikoOpdOperasionalController::class, 'destroyItem'])->whereUuid(['dokumen', 'item']);
 
         Route::get('/analisis-risiko', [AnalisisRisikoController::class, 'index']);
         Route::put('/analisis-risiko/{source}/{item}', [AnalisisRisikoController::class, 'save'])->whereIn('source', ['3b', '3c'])->whereUuid('item');
@@ -277,16 +277,16 @@ Route::middleware(['auth:sanctum', 'two_factor.fully_authenticated'])->group(fun
 
         // Form RCA: Root Cause Analysis (5-Whys)
         Route::get('/rca', [RootCauseAnalysisController::class, 'index']);
-        Route::get('/rca/item/{item}', [RootCauseAnalysisController::class, 'show']);
-        Route::put('/rca/{rca}', [RootCauseAnalysisController::class, 'update']);
+        Route::get('/rca/item/{item}', [RootCauseAnalysisController::class, 'show'])->whereUuid('item');
+        Route::put('/rca/{rca}', [RootCauseAnalysisController::class, 'update'])->whereUuid('rca');
 
         // Alur Pengajuan & Pemeriksaan Risiko (OPD & Kepala OPD)
         Route::get('/pengajuan/status', [PengajuanRisikoController::class, 'status']);
         Route::get('/pengajuan/pending-counts', [PengajuanRisikoController::class, 'pendingCounts']);
         Route::post('/pengajuan/submit', [PengajuanRisikoController::class, 'submit']);
-        Route::post('/pengajuan/{id}/review-kepala', [PengajuanRisikoController::class, 'reviewKepalaOpd']);
-        Route::post('/pengajuan/{id}/forward-auditor', [PengajuanRisikoController::class, 'forwardToAuditor']);
-        Route::post('/pengajuan/{id}/delegate-operator', [PengajuanRisikoController::class, 'delegateOperator']);
+        Route::post('/pengajuan/{id}/review-kepala', [PengajuanRisikoController::class, 'reviewKepalaOpd'])->whereUuid('id');
+        Route::post('/pengajuan/{id}/forward-auditor', [PengajuanRisikoController::class, 'forwardToAuditor'])->whereUuid('id');
+        Route::post('/pengajuan/{id}/delegate-operator', [PengajuanRisikoController::class, 'delegateOperator'])->whereUuid('id');
     });
 
     // Modul Pengawasan & Pembinaan (Inspektorat / Penugasan Evaluator & Review Risiko)
@@ -295,32 +295,32 @@ Route::middleware(['auth:sanctum', 'two_factor.fully_authenticated'])->group(fun
         Route::get('/penugasan-evaluator/stats', [AuditorAssignmentController::class, 'stats']);
         Route::get('/penugasan-evaluator/evaluators', [AuditorAssignmentController::class, 'auditors']);
         Route::get('/penugasan-evaluator/auditors', [AuditorAssignmentController::class, 'auditors']);
-        Route::delete('/penugasan-evaluator/evaluator/{auditorId}', [AuditorAssignmentController::class, 'destroyAuditor']);
-        Route::delete('/penugasan-evaluator/auditor/{auditorId}', [AuditorAssignmentController::class, 'destroyAuditor']);
+        Route::delete('/penugasan-evaluator/evaluator/{auditorId}', [AuditorAssignmentController::class, 'destroyAuditor'])->whereUuid('auditorId');
+        Route::delete('/penugasan-evaluator/auditor/{auditorId}', [AuditorAssignmentController::class, 'destroyAuditor'])->whereUuid('auditorId');
         Route::get('/penugasan-evaluator', [AuditorAssignmentController::class, 'index']);
         Route::post('/penugasan-evaluator', [AuditorAssignmentController::class, 'store']);
-        Route::put('/penugasan-evaluator/{auditorId}', [AuditorAssignmentController::class, 'update']);
-        Route::delete('/penugasan-evaluator/{id}', [AuditorAssignmentController::class, 'destroy']);
+        Route::put('/penugasan-evaluator/{auditorId}', [AuditorAssignmentController::class, 'update'])->whereUuid('auditorId');
+        Route::delete('/penugasan-evaluator/{id}', [AuditorAssignmentController::class, 'destroy'])->whereUuid('id');
 
         // Penugasan Auditor (Backward-compatible alias)
         Route::get('/penugasan-auditor/stats', [AuditorAssignmentController::class, 'stats']);
         Route::get('/penugasan-auditor/auditors', [AuditorAssignmentController::class, 'auditors']);
-        Route::delete('/penugasan-auditor/auditor/{auditorId}', [AuditorAssignmentController::class, 'destroyAuditor']);
+        Route::delete('/penugasan-auditor/auditor/{auditorId}', [AuditorAssignmentController::class, 'destroyAuditor'])->whereUuid('auditorId');
         Route::get('/penugasan-auditor', [AuditorAssignmentController::class, 'index']);
         Route::post('/penugasan-auditor', [AuditorAssignmentController::class, 'store']);
-        Route::put('/penugasan-auditor/{auditorId}', [AuditorAssignmentController::class, 'update']);
-        Route::delete('/penugasan-auditor/{id}', [AuditorAssignmentController::class, 'destroy']);
+        Route::put('/penugasan-auditor/{auditorId}', [AuditorAssignmentController::class, 'update'])->whereUuid('auditorId');
+        Route::delete('/penugasan-auditor/{id}', [AuditorAssignmentController::class, 'destroy'])->whereUuid('id');
 
         // Review & Persetujuan Lembar Kerja Risiko OPD (Auditor & Pengawas APIP)
         Route::get('/review-risiko', [PengajuanRisikoController::class, 'indexReviews']);
-        Route::get('/review-risiko/{id}', [PengajuanRisikoController::class, 'showReview']);
-        Route::get('/review-risiko/{id}/forms/{form}', [PengajuanRisikoController::class, 'reviewForm'])->where('form', '[a-zA-Z0-9_-]+');
-        Route::post('/review-risiko/{id}/start', [PengajuanRisikoController::class, 'startReview']);
-        Route::post('/review-risiko/{id}/item', [PengajuanRisikoController::class, 'reviewItem']);
-        Route::post('/review-risiko/{id}/forward-pengawas', [PengajuanRisikoController::class, 'forwardToPengawas']);
-        Route::post('/review-risiko/{id}/forward-revision', [PengajuanRisikoController::class, 'forwardRevisionAuditor']);
-        Route::post('/review-risiko/{id}/resubmit-pengawas', [PengajuanRisikoController::class, 'resubmitPengawas']);
-        Route::post('/review-risiko/{id}/review-pengawas', [PengajuanRisikoController::class, 'reviewPengawas']);
-        Route::post('/review-risiko/{id}/finalize-pengawas', [PengajuanRisikoController::class, 'finalizePengawas']);
+        Route::get('/review-risiko/{id}', [PengajuanRisikoController::class, 'showReview'])->whereUuid('id');
+        Route::get('/review-risiko/{id}/forms/{form}', [PengajuanRisikoController::class, 'reviewForm'])->whereUuid('id')->where('form', '[a-zA-Z0-9_-]+');
+        Route::post('/review-risiko/{id}/start', [PengajuanRisikoController::class, 'startReview'])->whereUuid('id');
+        Route::post('/review-risiko/{id}/item', [PengajuanRisikoController::class, 'reviewItem'])->whereUuid('id');
+        Route::post('/review-risiko/{id}/forward-pengawas', [PengajuanRisikoController::class, 'forwardToPengawas'])->whereUuid('id');
+        Route::post('/review-risiko/{id}/forward-revision', [PengajuanRisikoController::class, 'forwardRevisionAuditor'])->whereUuid('id');
+        Route::post('/review-risiko/{id}/resubmit-pengawas', [PengajuanRisikoController::class, 'resubmitPengawas'])->whereUuid('id');
+        Route::post('/review-risiko/{id}/review-pengawas', [PengajuanRisikoController::class, 'reviewPengawas'])->whereUuid('id');
+        Route::post('/review-risiko/{id}/finalize-pengawas', [PengajuanRisikoController::class, 'finalizePengawas'])->whereUuid('id');
     });
 });

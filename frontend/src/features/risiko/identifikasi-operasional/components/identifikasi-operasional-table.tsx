@@ -24,11 +24,11 @@ import {
   extractRiskApiErrorMessage,
 } from '@/features/risiko/shared/modal/risk-item-delete-dialog'
 import { usePermissions } from '@/hooks/use-permissions'
+import { ForceDeleteDialog } from '@/components/force-delete-dialog'
 import {
-  ForceDeleteDialog,
   isValidationBlockerError,
   useForceDeleteModal,
-} from '@/components/force-delete-dialog'
+} from '@/lib/force-delete-helpers'
 import type { IdentifikasiRisikoOpdOperasionalItem } from '@/types/risiko'
 import { risikoService } from '@/services/risiko-service'
 

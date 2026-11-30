@@ -31,10 +31,7 @@ export function useActiveReviewForm<T = unknown>(
       'review-form',
       submissionId,
       normalizedCode,
-      params.page ?? 1,
-      params.search ?? '',
-      params.source ?? '',
-      params.status ?? '',
+      params,
     ],
     queryFn: () =>
       pengajuanRisikoService.getReviewFormData<T>(

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { Loader2, Plus, Save } from 'lucide-react'
 import { toast } from 'sonner'
 import {
@@ -83,32 +83,37 @@ export function IdentifikasiOpdItemDialog({
   const [uraianDampak, setUraianDampak] = useState<string>('')
   const [pihakTerkena, setPihakTerkena] = useState<string>('')
 
-  // Reset or populate on open
-  useEffect(() => {
-    if (itemToEdit) {
-      setSelectedSasaranId(itemToEdit.sasaran_penilaian_id || '')
-      setSelectedIndikatorId(itemToEdit.indikator_penilaian_id || '')
-      setKategoriRisiko(itemToEdit.kategori_risiko)
-      setPernyataanRisiko(itemToEdit.pernyataan_risiko)
-      setPemilikRisiko(itemToEdit.pemilik_risiko || '')
-      setSifatRisiko(itemToEdit.sifat_risiko || 'C')
-      setUraianSebab(itemToEdit.uraian_sebab || '')
-      setSumberRisiko(itemToEdit.sumber_risiko || '')
-      setUraianDampak(itemToEdit.uraian_dampak || '')
-      setPihakTerkena(itemToEdit.pihak_terkena || '')
-    } else {
-      setSelectedSasaranId(meta?.sasarans_from_2b?.[0]?.id || '')
-      setSelectedIndikatorId(meta?.sasarans_from_2b?.[0]?.indikators?.[0]?.id || '')
-      setKategoriRisiko('Risiko Strategis')
-      setPernyataanRisiko('')
-      setPemilikRisiko(meta?.pemilik_risiko_options?.[0]?.nama || '')
-      setSifatRisiko('C')
-      setUraianSebab('')
-      setSumberRisiko('')
-      setUraianDampak('')
-      setPihakTerkena('')
+  const syncKey = open ? `${itemToEdit?.id ?? 'new'}:${meta ? '1' : '0'}` : 'closed'
+  const [prevSyncKey, setPrevSyncKey] = useState('closed')
+
+  if (syncKey !== prevSyncKey) {
+    setPrevSyncKey(syncKey)
+    if (open) {
+      if (itemToEdit) {
+        setSelectedSasaranId(itemToEdit.sasaran_penilaian_id || '')
+        setSelectedIndikatorId(itemToEdit.indikator_penilaian_id || '')
+        setKategoriRisiko(itemToEdit.kategori_risiko)
+        setPernyataanRisiko(itemToEdit.pernyataan_risiko)
+        setPemilikRisiko(itemToEdit.pemilik_risiko || '')
+        setSifatRisiko(itemToEdit.sifat_risiko || 'C')
+        setUraianSebab(itemToEdit.uraian_sebab || '')
+        setSumberRisiko(itemToEdit.sumber_risiko || '')
+        setUraianDampak(itemToEdit.uraian_dampak || '')
+        setPihakTerkena(itemToEdit.pihak_terkena || '')
+      } else {
+        setSelectedSasaranId(meta?.sasarans_from_2b?.[0]?.id || '')
+        setSelectedIndikatorId(meta?.sasarans_from_2b?.[0]?.indikators?.[0]?.id || '')
+        setKategoriRisiko('Risiko Strategis')
+        setPernyataanRisiko('')
+        setPemilikRisiko(meta?.pemilik_risiko_options?.[0]?.nama || '')
+        setSifatRisiko('C')
+        setUraianSebab('')
+        setSumberRisiko('')
+        setUraianDampak('')
+        setPihakTerkena('')
+      }
     }
-  }, [itemToEdit, open, meta])
+  }
 
   // Sasarans options from Form 2B
   const sasaranOptions = (meta?.sasarans_from_2b || []).map((s) => ({

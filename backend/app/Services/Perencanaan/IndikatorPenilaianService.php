@@ -258,16 +258,20 @@ class IndikatorPenilaianService
     {
         $konteksCount = $indikator->konteksPenilaians()->count();
         $laporanIkuCount = $indikator->laporanIkuItems()->count();
+        $risiko3bCount = $indikator->identifikasiRisikoOpdItems()->count();
 
-        if ($konteksCount > 0 || $laporanIkuCount > 0) {
+        if ($konteksCount > 0 || $laporanIkuCount > 0 || $risiko3bCount > 0) {
             $usages = [];
             if ($konteksCount > 0) {
                 $usages[] = "{$konteksCount} Konteks Penilaian Strategis (Form 2B)";
             }
+            if ($risiko3bCount > 0) {
+                $usages[] = "{$risiko3bCount} Identifikasi Risiko Strategis OPD (Form 3B)";
+            }
             if ($laporanIkuCount > 0) {
                 $usages[] = "{$laporanIkuCount} Laporan Monitoring IKU";
             }
-            $usageText = implode(' dan ', $usages);
+            $usageText = implode(', ', $usages);
 
             throw ValidationException::withMessages([
                 'indikator' => "Tidak dapat menghapus Indikator/IKU ini karena sedang digunakan pada {$usageText}. Bersihkan penggunaannya terlebih dahulu.",

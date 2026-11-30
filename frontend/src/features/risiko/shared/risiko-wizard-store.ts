@@ -419,59 +419,61 @@ export function useRisikoWizardProgress(enabled = true) {
 
   const isDraftSubmission = !readiness || readiness.status === 'draft'
   const backendUnlockedForms = readiness?.unlocked_forms
-  let allPreviousCompleted = Boolean(activePeriode)
-
-  const steps: ResolvedWizardStep[] = RISIKO_WIZARD_STEPS.map((step, index) => {
-    const isInRevision = Boolean(
-      readiness &&
-        readiness.status !== 'draft' &&
-        readiness.editable_forms?.includes(step.id)
-    )
-
-    let isCompleted = false
-    if (step.id === '2b') {
-      isCompleted = isStep2BCompleted
-    } else if (step.id === '2c') {
-      isCompleted = isStep2CCompleted
-    } else if (step.id === '3b') {
-      isCompleted = isStep3BCompleted
-    } else if (step.id === '3c') {
-      isCompleted = isStep3CCompleted
-    } else if (step.id === 'rca') {
-      isCompleted = isStepRCACompleted
-    } else {
-      const formCode = step.id.toLowerCase()
-      isCompleted = Boolean(
-        readFormCompleteness(formCode) ??
-        (readiness as Record<string, unknown> | undefined)?.[
-          `is_${formCode}_complete`
-        ]
+  const steps: ResolvedWizardStep[] = RISIKO_WIZARD_STEPS.reduce<ResolvedWizardStep[]>(
+    (acc, step, index) => {
+      const isInRevision = Boolean(
+        readiness &&
+          readiness.status !== 'draft' &&
+          readiness.editable_forms?.includes(step.id)
       )
-    }
 
-    // Strict sequential prefix locking in draft mode; post-submit stays navigable for review/revision
-    const isUnlocked = !activePeriode
-      ? false
-      : !isDraftSubmission
-        ? true
-        : backendUnlockedForms
-          ? backendUnlockedForms.includes(step.id)
-          : index === 0
-            ? true
-            : allPreviousCompleted
+      let isCompleted: boolean
+      if (step.id === '2b') {
+        isCompleted = isStep2BCompleted
+      } else if (step.id === '2c') {
+        isCompleted = isStep2CCompleted
+      } else if (step.id === '3b') {
+        isCompleted = isStep3BCompleted
+      } else if (step.id === '3c') {
+        isCompleted = isStep3CCompleted
+      } else if (step.id === 'rca') {
+        isCompleted = isStepRCACompleted
+      } else {
+        const formCode = step.id.toLowerCase()
+        isCompleted = Boolean(
+          readFormCompleteness(formCode) ??
+          (readiness as Record<string, unknown> | undefined)?.[
+            `is_${formCode}_complete`
+          ]
+        )
+      }
 
-    if (!isCompleted) {
-      allPreviousCompleted = false
-    }
+      const prevAllCompleted =
+        Boolean(activePeriode) && acc.every((prevStep) => prevStep.isCompleted)
 
-    return {
-      ...step,
-      isCompleted,
-      isUnlocked,
-      isInRevision,
-      status: !isUnlocked ? 'locked' : isCompleted ? 'completed' : 'available',
-    }
-  })
+      // Strict sequential prefix locking in draft mode; post-submit stays navigable for review/revision
+      const isUnlocked = !activePeriode
+        ? false
+        : !isDraftSubmission
+          ? true
+          : backendUnlockedForms
+            ? backendUnlockedForms.includes(step.id)
+            : index === 0
+              ? true
+              : prevAllCompleted
+
+      acc.push({
+        ...step,
+        isCompleted,
+        isUnlocked,
+        isInRevision,
+        status: !isUnlocked ? 'locked' : isCompleted ? 'completed' : 'available',
+      })
+
+      return acc
+    },
+    []
+  )
 
   const activeRouteStep = RISIKO_WIZARD_STEPS.find((s) =>
     pathname.startsWith(s.url)

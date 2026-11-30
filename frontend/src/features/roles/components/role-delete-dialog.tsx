@@ -6,17 +6,17 @@ import { rbacService } from '@/services/rbac-service'
 import { usePermissions } from '@/hooks/use-permissions'
 import { ConfirmDialog } from '@/components/confirm-dialog'
 import {
-  ForceDeleteDialog,
   extractApiErrorMessage,
   isValidationBlockerError,
-  useForceDeleteModal,
-} from '@/components/force-delete-dialog'
+  type ForceDeleteTarget,
+} from '@/lib/force-delete-helpers'
 
 interface RoleDeleteDialogProps {
   open: boolean
   onOpenChange: (open: boolean) => void
   role: Role | null
   onSuccess: () => void
+  onForceDelete: (target: ForceDeleteTarget) => void
 }
 
 export function RoleDeleteDialog({
@@ -24,14 +24,12 @@ export function RoleDeleteDialog({
   onOpenChange,
   role,
   onSuccess,
+  onForceDelete,
 }: RoleDeleteDialogProps) {
   const [isDeleting, setIsDeleting] = useState(false)
   const { isSuperadmin } = usePermissions()
-  const { forceDeleteTarget, openForceDelete, closeForceDelete } = useForceDeleteModal()
 
-  if (!role) return (
-    <ForceDeleteDialog target={forceDeleteTarget} onClose={closeForceDelete} />
-  )
+  if (!role) return null
 
   const isSystemRole = Boolean(role.is_system)
   const hasUsers = role.users_count > 0
@@ -40,7 +38,7 @@ export function RoleDeleteDialog({
     if (!role) return
     if (!isSystemRole && hasUsers && isSuperadmin) {
       onOpenChange(false)
-      openForceDelete({
+      onForceDelete({
         type: 'role',
         id: role.id,
         blockerMessage: `Peran "${role.name}" masih digunakan oleh ${role.users_count} pegawai.`,
@@ -59,7 +57,7 @@ export function RoleDeleteDialog({
       const msg = extractApiErrorMessage(error, 'Gagal menghapus peran.')
       if (!isSystemRole && isSuperadmin && isValidationBlockerError(error)) {
         onOpenChange(false)
-        openForceDelete({
+        onForceDelete({
           type: 'role',
           id: role.id,
           blockerMessage: msg,
@@ -97,8 +95,18 @@ export function RoleDeleteDialog({
     descContent = (
       <div className='space-y-2 text-xs'>
         <div className='rounded-md border border-amber-500/20 bg-amber-500/10 p-3 text-amber-800 dark:text-amber-300 font-medium'>
-          Peran <strong>"{role.name}"</strong> saat ini masih digunakan oleh{' '}
-          <strong>{role.users_count} pegawai</strong>. Anda harus mengalihkan peran pegawai tersebut terlebih dahulu sebelum dapat menghapus peran ini.
+          {isSuperadmin ? (
+            <>
+              Peran <strong>"{role.name}"</strong> saat ini masih digunakan oleh{' '}
+              <strong>{role.users_count} pegawai</strong>. Anda dapat melanjutkan ke proses{' '}
+              <strong>Hapus Paksa</strong> untuk melepaskan peran ini dari pegawai terkait dan menghapusnya secara permanen.
+            </>
+          ) : (
+            <>
+              Peran <strong>"{role.name}"</strong> saat ini masih digunakan oleh{' '}
+              <strong>{role.users_count} pegawai</strong>. Anda harus mengalihkan peran pegawai tersebut terlebih dahulu sebelum dapat menghapus peran ini.
+            </>
+          )}
         </div>
       </div>
     )
@@ -131,7 +139,6 @@ export function RoleDeleteDialog({
         handleConfirm={handleDelete}
         className='sm:max-w-md'
       />
-      <ForceDeleteDialog target={forceDeleteTarget} onClose={closeForceDelete} />
     </>
   )
 }

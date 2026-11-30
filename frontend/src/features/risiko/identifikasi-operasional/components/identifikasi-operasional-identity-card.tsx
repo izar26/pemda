@@ -5,6 +5,7 @@ import { Card, CardContent } from '@/components/ui/card'
 import { Label } from '@/components/ui/label'
 import { Input } from '@/components/ui/input'
 import type { IdentifikasiRisikoOpdOperasional } from '@/types/risiko'
+import { extractApiErrorMessage } from '@/lib/force-delete-helpers'
 import { risikoService } from '@/services/risiko-service'
 
 interface IdentifikasiOperasionalIdentityCardProps {
@@ -31,14 +32,17 @@ export function IdentifikasiOperasionalIdentityCard({
   onSaved,
 }: IdentifikasiOperasionalIdentityCardProps) {
   const initialized = useRef('')
-  const [singkatanOpd, setSingkatanOpd] = useState<string>('')
+  const serverSingkatan = dokumen?.singkatan_opd || ''
+  const [singkatanOpd, setSingkatanOpd] = useState<string>(serverSingkatan)
+  const [prevServerSingkatan, setPrevServerSingkatan] = useState<string>(serverSingkatan)
   const [isSaving, setIsSaving] = useState(false)
 
-  useEffect(() => {
-    if (dokumen?.singkatan_opd) {
-      setSingkatanOpd(dokumen.singkatan_opd)
+  if (serverSingkatan !== prevServerSingkatan) {
+    setPrevServerSingkatan(serverSingkatan)
+    if (serverSingkatan) {
+      setSingkatanOpd(serverSingkatan)
     }
-  }, [dokumen?.singkatan_opd])
+  }
 
   useEffect(() => {
     const key = `${opdId}:${periodeId}`
@@ -47,7 +51,7 @@ export function IdentifikasiOperasionalIdentityCard({
     void risikoService.saveIdentifikasiOperasionalHeader({ opd_id: opdId, periode_penilaian_id: periodeId })
       .then(() => onSaved())
       .catch((err: unknown) => {
-        toast.error(err instanceof Error ? err.message : 'Gagal menyiapkan identitas dokumen.')
+        toast.error(extractApiErrorMessage(err, 'Gagal menyiapkan identitas dokumen.'))
       })
   }, [dokumen, canEdit, urusan, opdId, periodeId, onSaved])
 
@@ -72,7 +76,7 @@ export function IdentifikasiOperasionalIdentityCard({
       await onSaved()
     } catch (err: unknown) {
       setSingkatanOpd(dokumen.singkatan_opd || '')
-      const msg = err instanceof Error ? err.message : 'Gagal menyimpan singkatan OPD.'
+      const msg = extractApiErrorMessage(err, 'Gagal menyimpan singkatan OPD.')
       toast.error(msg)
     } finally {
       setIsSaving(false)

@@ -6,17 +6,17 @@ import type { IndikatorPenilaianItem } from '@/types/perencanaan'
 import { usePermissions } from '@/hooks/use-permissions'
 import { ConfirmDialog } from '@/components/confirm-dialog'
 import {
-  ForceDeleteDialog,
   extractApiErrorMessage,
   isValidationBlockerError,
-  useForceDeleteModal,
-} from '@/components/force-delete-dialog'
+  type ForceDeleteTarget,
+} from '@/lib/force-delete-helpers'
 
 export interface IkuDeleteDialogProps {
   open: boolean
   onOpenChange: (open: boolean) => void
   currentRow: IndikatorPenilaianItem
   onSuccess: () => void
+  onForceDelete: (target: ForceDeleteTarget) => void
 }
 
 export function IkuDeleteDialog({
@@ -24,10 +24,10 @@ export function IkuDeleteDialog({
   onOpenChange,
   currentRow,
   onSuccess,
+  onForceDelete,
 }: IkuDeleteDialogProps) {
   const [isSubmitting, setIsSubmitting] = useState(false)
   const { isSuperadmin } = usePermissions()
-  const { forceDeleteTarget, openForceDelete, closeForceDelete } = useForceDeleteModal()
   const isIku = currentRow.jenis === 'IKU'
   const label = isIku ? 'IKU' : 'Indikator'
 
@@ -42,7 +42,7 @@ export function IkuDeleteDialog({
       const msg = extractApiErrorMessage(error, 'Gagal menghapus data indikator.')
       if (isSuperadmin && isValidationBlockerError(error)) {
         onOpenChange(false)
-        openForceDelete({
+        onForceDelete({
           type: 'indikator',
           id: currentRow.id,
           blockerMessage: msg,
@@ -91,7 +91,6 @@ export function IkuDeleteDialog({
         handleConfirm={handleDelete}
         className='sm:max-w-md'
       />
-      <ForceDeleteDialog target={forceDeleteTarget} onClose={closeForceDelete} />
     </>
   )
 }

@@ -28,10 +28,15 @@ class PengajuanReadinessService
         $resolvedPeriodeId = $this->queryService->resolvePeriodeId($periodeId);
         $submission = $this->queryService->getOrCreateSubmission($opdId, $resolvedPeriodeId);
 
-        // 1. Check Auditor Assignment
+        // 1. Check Auditor Assignment (must point to an active, credentialed user account)
         $assignment = AuditorOpdAssignment::where('opd_id', $opdId)
             ->where('is_active', true)
-            ->whereHas('auditor')
+            ->whereHas('auditor', function ($q) {
+                $q->whereNotNull('password')
+                    ->where(function ($statusQ) {
+                        $statusQ->whereNull('status')->orWhere('status', 'active');
+                    });
+            })
             ->with(['auditor:id,name,nip,email,jabatan'])
             ->first();
 
@@ -280,10 +285,15 @@ class PengajuanReadinessService
             }
         }
 
-        // 1. Check if OPD has an assigned auditor (Strict: No role can bypass if OPD has no auditor)
+        // 1. Check if OPD has an active, credentialed assigned auditor (Strict: No role can bypass if OPD has no active auditor)
         $hasAuditor = AuditorOpdAssignment::where('opd_id', $opdId)
             ->where('is_active', true)
-            ->whereHas('auditor')
+            ->whereHas('auditor', function ($q) {
+                $q->whereNotNull('password')
+                    ->where(function ($statusQ) {
+                        $statusQ->whereNull('status')->orWhere('status', 'active');
+                    });
+            })
             ->exists();
 
         if (! $hasAuditor) {

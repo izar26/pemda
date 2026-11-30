@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { BrainCircuit, CheckCircle2, Loader2, Save, Trash2 } from 'lucide-react'
 import { toast } from 'sonner'
 import {
@@ -42,8 +42,12 @@ export function RcaDialog({ open, onOpenChange, rca, onSuccess, canEdit }: RcaDi
   const [jenisPenyebab, setJenisPenyebab] = useState<JenisPenyebabRca | ''>('')
   const [kegiatanPengendalian, setKegiatanPengendalian] = useState('')
 
-  useEffect(() => {
-    if (rca) {
+  const syncKey = open && rca ? `${rca.id}:${canEdit ? '1' : '0'}` : 'closed'
+  const [prevSyncKey, setPrevSyncKey] = useState('closed')
+
+  if (syncKey !== prevSyncKey) {
+    setPrevSyncKey(syncKey)
+    if (open && rca) {
       setWhy1(rca.why_1 || '')
       setWhy2(rca.why_2 || '')
       setWhy3(rca.why_3 || '')
@@ -52,7 +56,7 @@ export function RcaDialog({ open, onOpenChange, rca, onSuccess, canEdit }: RcaDi
       setJenisPenyebab(rca.jenis_penyebab || (canEdit ? 'Method' : ''))
       setKegiatanPengendalian(rca.kegiatan_pengendalian || '')
     }
-  }, [rca, open, canEdit])
+  }
 
   // Real-time calculation of Root Cause (Deepest non-empty Why) matching Excel formula
   const computedAkarPenyebab = (() => {

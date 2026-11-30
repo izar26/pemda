@@ -30,6 +30,7 @@ use App\Services\Risiko\IdentifikasiRisikoOpdService;
 use App\Services\Risiko\IdentifikasiRisikoPemdaService;
 use App\Services\Risiko\KonteksOperasionalService;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Spatie\Permission\PermissionRegistrar;
 
@@ -260,6 +261,14 @@ class ForceDeleteService
             ->where('opd_id', $opdId)
             ->where('periode_penilaian_id', $periodeId)
             ->count();
+        $counts['Konfirmasi Nihil (Form 10 / FRA)'] = DB::table('status_kejadian_risiko_opds')
+            ->where('opd_id', $opdId)
+            ->where('periode_penilaian_id', $periodeId)
+            ->count()
+            + DB::table('status_fraud_risk_assessment_opds')
+                ->where('opd_id', $opdId)
+                ->where('periode_penilaian_id', $periodeId)
+                ->count();
 
         $opdItemIds = $startFromForm === '2b'
             ? DB::table('identifikasi_risiko_opd_items')
@@ -427,7 +436,7 @@ class ForceDeleteService
                 ->pluck('id');
             if ($konteks2cItemIds->isNotEmpty()) {
                 DB::table('konteks_operasional_indikators')
-                    ->whereIn('konteks_operasional_item_id', $konteks2cItemIds)
+                    ->whereIn('item_id', $konteks2cItemIds)
                     ->delete();
                 DB::table('konteks_operasional_items')->whereIn('id', $konteks2cItemIds)->delete();
             }
@@ -544,6 +553,175 @@ class ForceDeleteService
     }
 
     /**
+     * Collect all distinct OPD IDs having any planning/risk transaction in a period.
+     *
+     * @return list<string>
+     */
+    protected function collectOpdIdsForPeriode(string $periodeId): array
+    {
+        $opdIds = collect();
+        foreach ([
+            'konteks_penilaians',
+            'konteks_operasionals',
+            'identifikasi_risiko_opds',
+            'identifikasi_risiko_opd_operasionals',
+            'pengajuan_penilaian_risikos',
+            'laporan_iku_monitors',
+            'fraud_risk_assessments',
+            'status_fraud_risk_assessment_opds',
+            'pencatatan_kejadian_risikos',
+            'status_kejadian_risiko_opds',
+        ] as $table) {
+            $opdIds = $opdIds->merge(DB::table($table)->where('periode_penilaian_id', $periodeId)->pluck('opd_id'));
+        }
+
+        return $opdIds->filter()->map(fn ($v) => (string) $v)->unique()->values()->all();
+    }
+
+    /**
+     * Collect all distinct Period IDs having any risk transaction for an OPD.
+     *
+     * @return list<string>
+     */
+    protected function collectPeriodeIdsForOpd(string $opdId): array
+    {
+        $periodeIds = collect();
+        foreach ([
+            'konteks_penilaians',
+            'konteks_operasionals',
+            'identifikasi_risiko_opds',
+            'identifikasi_risiko_opd_operasionals',
+            'pengajuan_penilaian_risikos',
+            'laporan_iku_monitors',
+            'fraud_risk_assessments',
+            'status_fraud_risk_assessment_opds',
+            'pencatatan_kejadian_risikos',
+            'status_kejadian_risiko_opds',
+        ] as $table) {
+            $periodeIds = $periodeIds->merge(DB::table($table)->where('opd_id', $opdId)->pluck('periode_penilaian_id'));
+        }
+
+        return $periodeIds->filter()->map(fn ($v) => (string) $v)->unique()->values()->all();
+    }
+
+    /**
+     * Inspect downstream impact counts for standalone Form 3B items (outside Form 2B scope).
+     *
+     * @param  list<string>  $opdItemIds
+     * @return array<string, int>
+     */
+    protected function inspectStandaloneOpdRiskItems(array $opdItemIds): array
+    {
+        if ($opdItemIds === []) {
+            return [];
+        }
+
+        $analisisIds = $this->findAnalisisIdsByRiskItems($opdItemIds, []);
+
+        return [
+            'Butir Risiko Strategis (Form 3B)' => count($opdItemIds),
+            'Analisis Sebab / RCA (Form 4)' => DB::table('root_cause_analyses')->whereIn('identifikasi_risiko_opd_item_id', $opdItemIds)->count(),
+            'Analisis Risiko (Form 5)' => count($analisisIds),
+            'Rencana Tindak Pengendalian / RTP (Form 6)' => $analisisIds !== [] ? DB::table('tindak_pengendalian_risikos')->whereIn('analisis_risiko_id', $analisisIds)->count() : 0,
+            'Komunikasi Pengendalian (Form 8)' => $analisisIds !== [] ? DB::table('komunikasi_pengendalian_risikos')->whereIn('analisis_risiko_id', $analisisIds)->count() : 0,
+            'Pemantauan Pengendalian (Form 9)' => $analisisIds !== [] ? DB::table('pemantauan_pengendalian_risikos')->whereIn('analisis_risiko_id', $analisisIds)->count() : 0,
+            'Pencatatan Kejadian Risiko (Form 10)' => DB::table('pencatatan_kejadian_risikos')->whereIn('identifikasi_risiko_opd_item_id', $opdItemIds)->count(),
+            'Baris Laporan IKU Terkait' => DB::table('laporan_iku_items')->whereIn('risiko_opd_item_id', $opdItemIds)->count(),
+        ];
+    }
+
+    /**
+     * Invalidate non-draft submission items when underlying risk/context/analysis rows are force-deleted.
+     *
+     * @param  list<string>  $formCodes
+     */
+    protected function invalidatePengajuanForms(string $opdId, string $periodeId, array $formCodes, string $reason): void
+    {
+        $submission = DB::table('pengajuan_penilaian_risikos')
+            ->where('opd_id', $opdId)
+            ->where('periode_penilaian_id', $periodeId)
+            ->first();
+
+        if (! $submission || $formCodes === []) {
+            return;
+        }
+
+        $affectedItems = DB::table('pengajuan_penilaian_risiko_items')
+            ->where('pengajuan_id', $submission->id)
+            ->whereIn('form_code', $formCodes)
+            ->where(function ($q) {
+                $q->where('status', '!=', 'draft')
+                    ->orWhere('status_kepala_opd', '!=', 'draft')
+                    ->orWhere('status_auditor', '!=', 'draft')
+                    ->orWhere('status_pengawas', '!=', 'draft');
+            })
+            ->get(['id', 'form_code']);
+
+        if ($affectedItems->isEmpty()) {
+            return;
+        }
+
+        $now = now();
+        DB::table('pengajuan_penilaian_risiko_items')
+            ->whereIn('id', $affectedItems->pluck('id')->all())
+            ->update([
+                'status' => 'draft',
+                'status_kepala_opd' => 'draft',
+                'status_auditor' => 'draft',
+                'status_pengawas' => 'draft',
+                'reviewed_at' => null,
+                'reviewed_by' => null,
+                'updated_at' => $now,
+            ]);
+
+        foreach ($affectedItems as $item) {
+            DB::table('pengajuan_penilaian_risiko_histories')->insert([
+                'id' => (string) Str::uuid7(),
+                'pengajuan_id' => $submission->id,
+                'form_code' => $item->form_code,
+                'action' => 'derived_form_invalidated',
+                'catatan' => $reason,
+                'user_id' => auth()->id(),
+                'created_at' => $now,
+            ]);
+        }
+    }
+
+    /**
+     * Collect distinct (opd_id, periode_penilaian_id) scopes for a list of AnalisisRisiko IDs.
+     *
+     * @param  list<string>  $analisisIds
+     * @return list<array{opd_id: string, periode_penilaian_id: string}>
+     */
+    protected function resolveScopesFromAnalisisIds(array $analisisIds): array
+    {
+        if ($analisisIds === []) {
+            return [];
+        }
+
+        $scopes = collect();
+        $rows3b = DB::table('analisis_risikos as ar')
+            ->join('identifikasi_risiko_opd_items as i3b', 'i3b.id', '=', 'ar.risiko_opd_item_id')
+            ->join('identifikasi_risiko_opds as d3b', 'd3b.id', '=', 'i3b.identifikasi_risiko_opd_id')
+            ->whereIn('ar.id', $analisisIds)
+            ->get(['d3b.opd_id', 'd3b.periode_penilaian_id']);
+        $scopes = $scopes->merge($rows3b);
+
+        $rows3c = DB::table('analisis_risikos as ar')
+            ->join('identifikasi_risiko_opd_operasional_items as i3c', 'i3c.id', '=', 'ar.risiko_operasional_item_id')
+            ->join('identifikasi_risiko_opd_operasionals as d3c', 'd3c.id', '=', 'i3c.identifikasi_risiko_opd_operasional_id')
+            ->whereIn('ar.id', $analisisIds)
+            ->get(['d3c.opd_id', 'd3c.periode_penilaian_id']);
+        $scopes = $scopes->merge($rows3c);
+
+        return $scopes
+            ->map(fn ($r) => ['opd_id' => (string) $r->opd_id, 'periode_penilaian_id' => (string) $r->periode_penilaian_id])
+            ->unique(fn ($s) => $s['opd_id'].'|'.$s['periode_penilaian_id'])
+            ->values()
+            ->all();
+    }
+
+    /**
      * Collect distinct (opd_id, periode_penilaian_id) pairs for impacted Form 2B scopes.
      *
      * @param  list<string>  $konteksIds
@@ -584,17 +762,8 @@ class ForceDeleteService
                 ->count(),
         ];
 
-        $opdIds = collect()
-            ->merge(DB::table('konteks_penilaians')->where('periode_penilaian_id', $id)->pluck('opd_id'))
-            ->merge(DB::table('konteks_operasionals')->where('periode_penilaian_id', $id)->pluck('opd_id'))
-            ->merge(DB::table('pengajuan_penilaian_risikos')->where('periode_penilaian_id', $id)->pluck('opd_id'))
-            ->merge(DB::table('laporan_iku_monitors')->where('periode_penilaian_id', $id)->pluck('opd_id'))
-            ->merge(DB::table('fraud_risk_assessments')->where('periode_penilaian_id', $id)->pluck('opd_id'))
-            ->merge(DB::table('pencatatan_kejadian_risikos')->where('periode_penilaian_id', $id)->pluck('opd_id'))
-            ->unique();
-
-        foreach ($opdIds as $opdId) {
-            $this->mergeBuckets($counts, $this->inspectRiskChainForScope((string) $opdId, $id, '2b'));
+        foreach ($this->collectOpdIdsForPeriode($id) as $opdId) {
+            $this->mergeBuckets($counts, $this->inspectRiskChainForScope($opdId, $id, '2b'));
         }
 
         $warnings = [];
@@ -613,19 +782,8 @@ class ForceDeleteService
 
     protected function deletePeriodeCascade(string $id): void
     {
-        $opdIds = collect()
-            ->merge(DB::table('konteks_penilaians')->where('periode_penilaian_id', $id)->pluck('opd_id'))
-            ->merge(DB::table('konteks_operasionals')->where('periode_penilaian_id', $id)->pluck('opd_id'))
-            ->merge(DB::table('identifikasi_risiko_opds')->where('periode_penilaian_id', $id)->pluck('opd_id'))
-            ->merge(DB::table('identifikasi_risiko_opd_operasionals')->where('periode_penilaian_id', $id)->pluck('opd_id'))
-            ->merge(DB::table('pengajuan_penilaian_risikos')->where('periode_penilaian_id', $id)->pluck('opd_id'))
-            ->merge(DB::table('laporan_iku_monitors')->where('periode_penilaian_id', $id)->pluck('opd_id'))
-            ->merge(DB::table('fraud_risk_assessments')->where('periode_penilaian_id', $id)->pluck('opd_id'))
-            ->merge(DB::table('pencatatan_kejadian_risikos')->where('periode_penilaian_id', $id)->pluck('opd_id'))
-            ->unique();
-
-        foreach ($opdIds as $opdId) {
-            $this->purgeRiskChainForScope((string) $opdId, $id, '2b');
+        foreach ($this->collectOpdIdsForPeriode($id) as $opdId) {
+            $this->purgeRiskChainForScope($opdId, $id, '2b');
         }
 
         $pemdaDocIds = DB::table('identifikasi_risiko_pemdas')->where('periode_penilaian_id', $id)->pluck('id');
@@ -676,17 +834,8 @@ class ForceDeleteService
             'Indikator / IKU' => DB::table('indikator_penilaians')->where('opd_id', $id)->count(),
         ];
 
-        $periodeIds = collect()
-            ->merge(DB::table('konteks_penilaians')->where('opd_id', $id)->pluck('periode_penilaian_id'))
-            ->merge(DB::table('konteks_operasionals')->where('opd_id', $id)->pluck('periode_penilaian_id'))
-            ->merge(DB::table('pengajuan_penilaian_risikos')->where('opd_id', $id)->pluck('periode_penilaian_id'))
-            ->merge(DB::table('laporan_iku_monitors')->where('opd_id', $id)->pluck('periode_penilaian_id'))
-            ->merge(DB::table('fraud_risk_assessments')->where('opd_id', $id)->pluck('periode_penilaian_id'))
-            ->merge(DB::table('pencatatan_kejadian_risikos')->where('opd_id', $id)->pluck('periode_penilaian_id'))
-            ->unique();
-
-        foreach ($periodeIds as $periodeId) {
-            $this->mergeBuckets($counts, $this->inspectRiskChainForScope($id, (string) $periodeId, '2b'));
+        foreach ($this->collectPeriodeIdsForOpd($id) as $periodeId) {
+            $this->mergeBuckets($counts, $this->inspectRiskChainForScope($id, $periodeId, '2b'));
         }
 
         return $this->buildImpactResponse(
@@ -702,19 +851,8 @@ class ForceDeleteService
 
     protected function deleteOpdCascade(string $id): void
     {
-        $periodeIds = collect()
-            ->merge(DB::table('konteks_penilaians')->where('opd_id', $id)->pluck('periode_penilaian_id'))
-            ->merge(DB::table('konteks_operasionals')->where('opd_id', $id)->pluck('periode_penilaian_id'))
-            ->merge(DB::table('identifikasi_risiko_opds')->where('opd_id', $id)->pluck('periode_penilaian_id'))
-            ->merge(DB::table('identifikasi_risiko_opd_operasionals')->where('opd_id', $id)->pluck('periode_penilaian_id'))
-            ->merge(DB::table('pengajuan_penilaian_risikos')->where('opd_id', $id)->pluck('periode_penilaian_id'))
-            ->merge(DB::table('laporan_iku_monitors')->where('opd_id', $id)->pluck('periode_penilaian_id'))
-            ->merge(DB::table('fraud_risk_assessments')->where('opd_id', $id)->pluck('periode_penilaian_id'))
-            ->merge(DB::table('pencatatan_kejadian_risikos')->where('opd_id', $id)->pluck('periode_penilaian_id'))
-            ->unique();
-
-        foreach ($periodeIds as $periodeId) {
-            $this->purgeRiskChainForScope($id, (string) $periodeId, '2b');
+        foreach ($this->collectPeriodeIdsForOpd($id) as $periodeId) {
+            $this->purgeRiskChainForScope($id, $periodeId, '2b');
         }
 
         $pemdaDocIds = DB::table('identifikasi_risiko_pemdas')->where('opd_id', $id)->pluck('id');
@@ -763,6 +901,14 @@ class ForceDeleteService
             $this->mergeBuckets($counts, $this->inspectRiskChainForScope($scope['opd_id'], $scope['periode_penilaian_id'], '2b'));
         }
 
+        if ($scopes === []) {
+            $standaloneOpdIds = DB::table('identifikasi_risiko_opd_items')
+                ->where('indikator_penilaian_id', $id)
+                ->pluck('id')
+                ->all();
+            $this->mergeBuckets($counts, $this->inspectStandaloneOpdRiskItems($standaloneOpdIds));
+        }
+
         if ($sasaranIds !== [] || $indikatorIds !== []) {
             $counts['Butir Risiko Pemda (Form 3A)'] = DB::table('identifikasi_risiko_pemda_items')
                 ->where(function ($q) use ($sasaranIds, $indikatorIds) {
@@ -774,6 +920,21 @@ class ForceDeleteService
                     }
                 })
                 ->count();
+
+            if ($scopes === []) {
+                $standaloneOpdIds = DB::table('identifikasi_risiko_opd_items')
+                    ->where(function ($q) use ($sasaranIds, $indikatorIds) {
+                        if ($sasaranIds !== []) {
+                            $q->orWhereIn('sasaran_penilaian_id', $sasaranIds);
+                        }
+                        if ($indikatorIds !== []) {
+                            $q->orWhereIn('indikator_penilaian_id', $indikatorIds);
+                        }
+                    })
+                    ->pluck('id')
+                    ->all();
+                $this->mergeBuckets($counts, $this->inspectStandaloneOpdRiskItems($standaloneOpdIds));
+            }
         }
 
         $warnings = $scopes !== []
@@ -852,6 +1013,14 @@ class ForceDeleteService
             $this->mergeBuckets($counts, $this->inspectRiskChainForScope($scope['opd_id'], $scope['periode_penilaian_id'], '2b'));
         }
 
+        if ($scopes === []) {
+            $standaloneOpdIds = DB::table('identifikasi_risiko_opd_items')
+                ->where('indikator_penilaian_id', $id)
+                ->pluck('id')
+                ->all();
+            $this->mergeBuckets($counts, $this->inspectStandaloneOpdRiskItems($standaloneOpdIds));
+        }
+
         $warnings = $scopes !== []
             ? ['Indikator Tujuan ini terpakai di Form 2B; menghapus paksa akan mereset seluruh form lanjutan (Form 2B s.d. FRA, Laporan IKU, dan Pengajuan Review) pada OPD & periode tersebut.']
             : [];
@@ -891,10 +1060,27 @@ class ForceDeleteService
             $this->mergeBuckets($counts, $this->inspectRiskChainForScope($scope['opd_id'], $scope['periode_penilaian_id'], '2b'));
         }
 
+        if ($scopes === []) {
+            $standaloneOpdIds = DB::table('identifikasi_risiko_opd_items')
+                ->where('indikator_penilaian_id', $id)
+                ->pluck('id')
+                ->all();
+            $this->mergeBuckets($counts, $this->inspectStandaloneOpdRiskItems($standaloneOpdIds));
+        }
+
         $counts['Butir Risiko Pemda (Form 3A)'] = DB::table('identifikasi_risiko_pemda_items')
             ->where('sasaran_penilaian_id', $id)
             ->when($indikatorIds !== [], fn ($q) => $q->orWhereIn('indikator_penilaian_id', $indikatorIds))
             ->count();
+
+        if ($scopes === []) {
+            $standaloneOpdIds = DB::table('identifikasi_risiko_opd_items')
+                ->where('sasaran_penilaian_id', $id)
+                ->when($indikatorIds !== [], fn ($q) => $q->orWhereIn('indikator_penilaian_id', $indikatorIds))
+                ->pluck('id')
+                ->all();
+            $this->mergeBuckets($counts, $this->inspectStandaloneOpdRiskItems($standaloneOpdIds));
+        }
 
         $warnings = $scopes !== []
             ? ['Sasaran ini terpakai di Form 2B; menghapus paksa akan mereset seluruh rantai risiko (Form 2B s.d. FRA, Laporan IKU, dan Pengajuan Review) pada OPD & periode tersebut.']
@@ -957,6 +1143,14 @@ class ForceDeleteService
         $scopes = $this->resolveScopesFromKonteksIds($konteksIds);
         foreach ($scopes as $scope) {
             $this->mergeBuckets($counts, $this->inspectRiskChainForScope($scope['opd_id'], $scope['periode_penilaian_id'], '2b'));
+        }
+
+        if ($scopes === []) {
+            $standaloneOpdIds = DB::table('identifikasi_risiko_opd_items')
+                ->where('indikator_penilaian_id', $id)
+                ->pluck('id')
+                ->all();
+            $this->mergeBuckets($counts, $this->inspectStandaloneOpdRiskItems($standaloneOpdIds));
         }
 
         $warnings = $scopes !== []
@@ -1074,7 +1268,7 @@ class ForceDeleteService
 
         $counts = [
             'Sub-Rincian (Kegiatan / Sub-Kegiatan)' => $childNodesCount,
-            'Indikator Keluaran (Form 2C)' => DB::table('konteks_operasional_indikators')->whereIn('konteks_operasional_item_id', $treeIds)->count(),
+            'Indikator Keluaran (Form 2C)' => DB::table('konteks_operasional_indikators')->whereIn('item_id', $treeIds)->count(),
             'Butir Risiko Operasional (Form 3C)' => count($risk3cIds),
             'Analisis Sebab / RCA (Form 4)' => $risk3cIds !== [] ? DB::table('root_cause_analyses')->whereIn('identifikasi_risiko_opd_operasional_item_id', $risk3cIds)->count() : 0,
             'Analisis Risiko (Form 5)' => count($analisisIds),
@@ -1110,12 +1304,32 @@ class ForceDeleteService
             }
         }
 
-        DB::table('konteks_operasional_indikators')->whereIn('konteks_operasional_item_id', $treeIds)->delete();
+        DB::table('konteks_operasional_indikators')->whereIn('item_id', $treeIds)->delete();
         foreach ($treeIds as $nodeId) {
             DB::table('konteks_operasional_items')->where('id', $nodeId)->delete();
         }
 
         $this->konteksOperasionalService->recalculateTreeCodes($konteks);
+
+        $remainingNodes = DB::table('konteks_operasional_items')
+            ->where('konteks_operasional_id', $konteks->id)
+            ->count();
+
+        if ($remainingNodes === 0) {
+            $this->invalidatePengajuanForms(
+                (string) $konteks->opd_id,
+                (string) $konteks->periode_penilaian_id,
+                ['2c', '3b', '3c', 'rca', '4', '5', '6', '7', '8', '9', '10', 'fra'],
+                'Persetujuan diulang karena rincian Form 2C menjadi kosong setelah Superadmin Force Delete.'
+            );
+        } elseif ($risk3cItems->isNotEmpty()) {
+            $this->invalidatePengajuanForms(
+                (string) $konteks->opd_id,
+                (string) $konteks->periode_penilaian_id,
+                ['2c', '3c', 'rca', '4', '5', '6', '7', '8', '9', '10'],
+                'Persetujuan diulang karena rincian Form 2C & risiko 3C dihapus paksa oleh Superadmin.'
+            );
+        }
     }
 
     protected function inspectPemdaItem(string $id): array
@@ -1145,6 +1359,13 @@ class ForceDeleteService
                 $rem->kode_risiko = $this->pemdaRiskService->generateKodeRisiko($tahun, (string) $rem->kategori_risiko, $newNo);
                 $rem->saveQuietly();
             }
+
+            $this->invalidatePengajuanForms(
+                (string) $dokumen->opd_id,
+                (string) $dokumen->periode_penilaian_id,
+                ['3a', 'rca', '10'],
+                'Persetujuan diulang karena butir risiko Form 3A dihapus paksa oleh Superadmin.'
+            );
         }
     }
 
@@ -1183,6 +1404,13 @@ class ForceDeleteService
                 $rem->kode_risiko = $this->opdRiskService->generateKodeRisiko($tahun, $singkatan, (string) $rem->kategori_risiko, $newNo);
                 $rem->saveQuietly();
             }
+
+            $this->invalidatePengajuanForms(
+                (string) $dokumen->opd_id,
+                (string) $dokumen->periode_penilaian_id,
+                ['3b', 'rca', '4', '5', '6', '7', '8', '9', '10'],
+                'Persetujuan diulang karena butir risiko Form 3B dihapus paksa oleh Superadmin.'
+            );
         }
     }
 
@@ -1212,6 +1440,12 @@ class ForceDeleteService
 
         if ($dokumen) {
             $this->resequenceOperasionalDoc($dokumen);
+            $this->invalidatePengajuanForms(
+                (string) $dokumen->opd_id,
+                (string) $dokumen->periode_penilaian_id,
+                ['3c', 'rca', '4', '5', '6', '7', '8', '9', '10'],
+                'Persetujuan diulang karena butir risiko Form 3C dihapus paksa oleh Superadmin.'
+            );
         }
     }
 
@@ -1257,6 +1491,14 @@ class ForceDeleteService
         $subIds = DB::table('master_sub_unsur_spips')->where('unsur_spip_id', $id)->pluck('id')->all();
         if ($subIds !== []) {
             $analisisIds = DB::table('analisis_risikos')->whereIn('sub_unsur_spip_id', $subIds)->pluck('id')->all();
+            foreach ($this->resolveScopesFromAnalisisIds($analisisIds) as $scope) {
+                $this->invalidatePengajuanForms(
+                    $scope['opd_id'],
+                    $scope['periode_penilaian_id'],
+                    ['4', '5', '6', '7', '8', '9'],
+                    'Persetujuan diulang karena Unsur SPIP dihapus paksa oleh Superadmin.'
+                );
+            }
             $this->deleteAnalisisRecordsByIds($analisisIds);
             DB::table('master_sub_unsur_spips')->whereIn('id', $subIds)->delete();
         }
@@ -1281,6 +1523,14 @@ class ForceDeleteService
     protected function deleteSubUnsurSpipCascade(string $id): void
     {
         $analisisIds = DB::table('analisis_risikos')->where('sub_unsur_spip_id', $id)->pluck('id')->all();
+        foreach ($this->resolveScopesFromAnalisisIds($analisisIds) as $scope) {
+            $this->invalidatePengajuanForms(
+                $scope['opd_id'],
+                $scope['periode_penilaian_id'],
+                ['4', '5', '6', '7', '8', '9'],
+                'Persetujuan diulang karena Sub-Unsur SPIP dihapus paksa oleh Superadmin.'
+            );
+        }
         $this->deleteAnalisisRecordsByIds($analisisIds);
         DB::table('master_sub_unsur_spips')->where('id', $id)->delete();
     }

@@ -71,6 +71,7 @@ class IdentifikasiRisikoOpdOperasionalService
         ?User $user = null
     ): KonteksOperasionalItem {
         $this->readinessService->assertOpdCanEdit((string) $dokumen->opd_id, (string) $dokumen->periode_penilaian_id, $user, '3c');
+        $this->readinessService->assertOpdCanEdit((string) $dokumen->opd_id, (string) $dokumen->periode_penilaian_id, $user, '2c', enforcePrerequisites: false);
         $konteks = $this->resolveKonteksForDocument($dokumen);
 
         return $this->konteksService->saveItem($konteks, $data, $konteksItemId);
@@ -82,6 +83,7 @@ class IdentifikasiRisikoOpdOperasionalService
         ?User $user = null
     ): void {
         $this->readinessService->assertOpdCanEdit((string) $dokumen->opd_id, (string) $dokumen->periode_penilaian_id, $user, '3c');
+        $this->readinessService->assertOpdCanEdit((string) $dokumen->opd_id, (string) $dokumen->periode_penilaian_id, $user, '2c', enforcePrerequisites: false);
         $konteks = $this->resolveKonteksForDocument($dokumen);
 
         $this->konteksService->deleteItem($konteks, $konteksItemId);
@@ -98,6 +100,7 @@ class IdentifikasiRisikoOpdOperasionalService
         ?User $user = null
     ): void {
         $this->readinessService->assertOpdCanEdit((string) $dokumen->opd_id, (string) $dokumen->periode_penilaian_id, $user, '3c');
+        $this->readinessService->assertOpdCanEdit((string) $dokumen->opd_id, (string) $dokumen->periode_penilaian_id, $user, '2c', enforcePrerequisites: false);
         $konteks = $this->resolveKonteksForDocument($dokumen);
 
         $this->konteksService->reorderItems($konteks, $orderedIds);

@@ -246,14 +246,18 @@ class SasaranPenilaianService
     {
         $indikatorCount = $sasaran->indikators()->count();
         $konteksCount = $sasaran->konteksPenilaians()->count();
+        $risiko3bCount = $sasaran->identifikasiRisikoOpdItems()->count();
 
-        if ($indikatorCount > 0 || $konteksCount > 0) {
+        if ($indikatorCount > 0 || $konteksCount > 0 || $risiko3bCount > 0) {
             $usages = [];
             if ($indikatorCount > 0) {
                 $usages[] = "{$indikatorCount} Indikator/IKU";
             }
             if ($konteksCount > 0) {
                 $usages[] = "{$konteksCount} Konteks Penilaian Strategis (Form 2B)";
+            }
+            if ($risiko3bCount > 0) {
+                $usages[] = "{$risiko3bCount} Identifikasi Risiko Strategis OPD (Form 3B)";
             }
             $usageText = implode(', ', $usages);
 

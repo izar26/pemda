@@ -7,10 +7,13 @@ namespace App\Services\Risiko;
 use App\Models\Opd;
 use App\Models\Perencanaan\PeriodePenilaian;
 use App\Models\Risiko\KonteksOperasional;
+use App\Models\Risiko\KonteksOperasionalIndikator;
 use App\Models\Risiko\KonteksOperasionalItem;
 use App\Models\Risiko\KonteksPenilaian;
 use App\Models\User;
 use App\Services\Export\ExcelExportService;
+use App\Services\Risiko\Concerns\GuardsRiskItemDeletion;
+use App\Services\Risiko\Pengajuan\PengajuanReadinessService;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -22,6 +25,8 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class KonteksPenilaianService
 {
+    use GuardsRiskItemDeletion;
+
     /**
      * Resolve target evaluation period ID (default to active period).
      */
@@ -161,7 +166,7 @@ class KonteksPenilaianService
         $opdId = $data['opd_id'];
         $userId = $user?->id ?? auth('sanctum')->id();
 
-        return DB::transaction(function () use ($data, $periodeId, $opdId, $userId) {
+        return DB::transaction(function () use ($data, $periodeId, $opdId, $userId, $user) {
             $opd = Opd::find($opdId);
             $kepalaPegawai = User::where('opd_id', $opdId)
                 ->where('jabatan', 'Kepala OPD')
@@ -249,7 +254,27 @@ class KonteksPenilaianService
 
             if ($operasional) {
                 if (! empty($data['reset_operasional_items'])) {
+                    app(PengajuanReadinessService::class)->assertOpdCanEdit(
+                        (string) $opdId,
+                        (string) $periodeId,
+                        $user,
+                        '2c',
+                        enforcePrerequisites: false
+                    );
+
+                    $downstreamUsages = $this->collectDownstreamScopeUsages((string) $opdId, (string) $periodeId);
+                    if ($downstreamUsages !== []) {
+                        $usageText = implode(', ', $downstreamUsages);
+                        throw ValidationException::withMessages([
+                            'reset_operasional_items' => "Tidak dapat mereset rincian Form 2C karena masih terdapat data lanjutan ({$usageText}). Bersihkan data turunan terlebih dahulu dari bawah.",
+                        ]);
+                    }
+
                     // Safe bottom-up deletion to avoid self-referencing foreign key constraint violations
+                    KonteksOperasionalIndikator::whereIn(
+                        'item_id',
+                        KonteksOperasionalItem::where('konteks_operasional_id', $operasional->id)->select('id')
+                    )->delete();
                     KonteksOperasionalItem::where('konteks_operasional_id', $operasional->id)
                         ->where('jenis', 'sub_kegiatan')
                         ->delete();
@@ -282,20 +307,34 @@ class KonteksPenilaianService
      */
     public function deleteKonteks(KonteksPenilaian $konteks): void
     {
+        $opdId = (string) $konteks->opd_id;
+        $periodeId = (string) $konteks->periode_penilaian_id;
+
         $operasional = KonteksOperasional::where('konteks_penilaian_id', $konteks->id)
-            ->orWhere(function ($q) use ($konteks) {
-                $q->where('periode_penilaian_id', $konteks->periode_penilaian_id)
-                    ->where('opd_id', $konteks->opd_id);
+            ->orWhere(function ($q) use ($opdId, $periodeId) {
+                $q->where('periode_penilaian_id', $periodeId)
+                    ->where('opd_id', $opdId);
             })
             ->first();
 
+        $usages = [];
         if ($operasional) {
             $itemCount = $operasional->items()->count();
             if ($itemCount > 0) {
-                throw ValidationException::withMessages([
-                    'konteks' => "Tidak dapat menghapus Konteks Risiko Strategis (Form 2B) ini karena masih terdapat {$itemCount} rincian Program/Kegiatan/Sub-Kegiatan pada Konteks Operasional (Form 2C). Bersihkan data Form 2C terlebih dahulu dari bawah.",
-                ]);
+                $usages[] = "{$itemCount} rincian Program/Kegiatan/Sub-Kegiatan pada Form 2C";
             }
+        }
+
+        $usages = array_merge($usages, $this->collectDownstreamScopeUsages($opdId, $periodeId));
+
+        if ($usages !== []) {
+            $usageText = implode(', ', $usages);
+            throw ValidationException::withMessages([
+                'konteks' => "Tidak dapat menghapus Konteks Risiko Strategis (Form 2B) ini karena masih terdapat data lanjutan ({$usageText}). Bersihkan data turunan terlebih dahulu dari bawah.",
+            ]);
+        }
+
+        if ($operasional) {
             $operasional->delete();
         }
 

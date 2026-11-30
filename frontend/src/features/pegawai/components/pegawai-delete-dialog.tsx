@@ -9,29 +9,29 @@ import { useAuthStore } from '@/stores/auth-store'
 import { usePermissions } from '@/hooks/use-permissions'
 import { ConfirmDialog } from '@/components/confirm-dialog'
 import {
-  ForceDeleteDialog,
   extractApiErrorMessage,
   isValidationBlockerError,
-  useForceDeleteModal,
-} from '@/components/force-delete-dialog'
+  type ForceDeleteTarget,
+} from '@/lib/force-delete-helpers'
 import { type User } from '@/features/users/data/schema'
 
 interface PegawaiDeleteDialogProps {
   open: boolean
   onOpenChange: (open: boolean) => void
   currentRow: User
+  onForceDelete: (target: ForceDeleteTarget) => void
 }
 
 export function PegawaiDeleteDialog({
   open,
   onOpenChange,
   currentRow,
+  onForceDelete,
 }: PegawaiDeleteDialogProps) {
   const queryClient = useQueryClient()
   const currentUser = useAuthStore((s) => s.auth.user)
   const [isDeleting, setIsDeleting] = useState(false)
   const { isSuperadmin } = usePermissions()
-  const { forceDeleteTarget, openForceDelete, closeForceDelete } = useForceDeleteModal()
 
   const isSelf = currentUser?.id === currentRow.id
 
@@ -57,9 +57,9 @@ export function PegawaiDeleteDialog({
       const msg = extractApiErrorMessage(error, 'Terjadi kesalahan saat menghapus data pegawai.')
       if (isSuperadmin && isValidationBlockerError(error)) {
         onOpenChange(false)
-        openForceDelete({
+        onForceDelete({
           type: 'pegawai',
-          id: currentRow.id,
+          id: String(currentRow.id),
           blockerMessage: msg,
           onSuccess: invalidatePegawaiQueries,
         })
@@ -121,7 +121,6 @@ export function PegawaiDeleteDialog({
         handleConfirm={handleDelete}
         className='sm:max-w-md'
       />
-      <ForceDeleteDialog target={forceDeleteTarget} onClose={closeForceDelete} />
     </>
   )
 }

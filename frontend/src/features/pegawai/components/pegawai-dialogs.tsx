@@ -1,9 +1,12 @@
+import { ForceDeleteDialog } from '@/components/force-delete-dialog'
+import { useForceDeleteModal } from '@/lib/force-delete-helpers'
 import { PegawaiActionDialog } from './pegawai-action-dialog'
 import { PegawaiDeleteDialog } from './pegawai-delete-dialog'
 import { usePegawai } from './pegawai-provider'
 
 export function PegawaiDialogs() {
   const { open, setOpen, currentRow, setCurrentRow } = usePegawai()
+  const { forceDeleteTarget, openForceDelete, closeForceDelete } = useForceDeleteModal()
 
   return (
     <>
@@ -39,9 +42,12 @@ export function PegawaiDialogs() {
               }
             }}
             currentRow={currentRow}
+            onForceDelete={openForceDelete}
           />
         </>
       )}
+
+      <ForceDeleteDialog target={forceDeleteTarget} onClose={closeForceDelete} />
     </>
   )
 }

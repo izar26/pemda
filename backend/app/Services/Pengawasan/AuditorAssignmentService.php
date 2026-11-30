@@ -6,6 +6,7 @@ namespace App\Services\Pengawasan;
 
 use App\Models\Opd;
 use App\Models\Pengawasan\AuditorOpdAssignment;
+use App\Models\Risiko\PengajuanPenilaianRisiko;
 use App\Models\User;
 use App\Services\Audit\AuditLogService;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
@@ -357,12 +358,14 @@ class AuditorAssignmentService
      */
     public function deleteAssignment(string $id, ?User $currentUser = null): bool
     {
-        $assignment = AuditorOpdAssignment::findOrFail($id);
+        $assignment = AuditorOpdAssignment::with('opd:id,nama')->findOrFail($id);
 
         $isRegionalAdmin = $currentUser?->isRegionalAdmin() ?? false;
         if (! $isRegionalAdmin && $currentUser && $assignment->assigned_by && $assignment->assigned_by !== $currentUser->id) {
             abort(403, 'Anda tidak memiliki hak untuk menghapus penugasan yang dibuat oleh pengawas lain.');
         }
+
+        $this->assertOpdsWithoutInFlightSubmission([(string) $assignment->opd_id], [$assignment->id]);
 
         return (bool) $assignment->delete();
     }
@@ -391,6 +394,13 @@ class AuditorAssignmentService
         }
 
         $assignments = $query->get();
+        if ($assignments->isNotEmpty()) {
+            $this->assertOpdsWithoutInFlightSubmission(
+                $assignments->pluck('opd_id')->map(fn ($id) => (string) $id)->unique()->all(),
+                $assignments->pluck('id')->map(fn ($id) => (string) $id)->all()
+            );
+        }
+
         $count = 0;
         foreach ($assignments as $assignment) {
             $assignment->delete();
@@ -398,6 +408,46 @@ class AuditorAssignmentService
         }
 
         return $count;
+    }
+
+    /**
+     * Prevent removing evaluator assignments for OPDs with an active in-flight submission and no fallback evaluator.
+     *
+     * @param  list<string>  $opdIds
+     * @param  list<string>  $excludingAssignmentIds
+     *
+     * @throws ValidationException
+     */
+    private function assertOpdsWithoutInFlightSubmission(array $opdIds, array $excludingAssignmentIds): void
+    {
+        if ($opdIds === []) {
+            return;
+        }
+
+        $blockedSubmissions = PengajuanPenilaianRisiko::query()
+            ->with('opd:id,nama')
+            ->whereIn('opd_id', $opdIds)
+            ->whereNotIn('status', [
+                PengajuanPenilaianRisiko::STATUS_DRAFT,
+                PengajuanPenilaianRisiko::STATUS_APPROVED,
+            ])
+            ->get();
+
+        foreach ($blockedSubmissions as $submission) {
+            $hasFallbackAssignment = AuditorOpdAssignment::where('opd_id', $submission->opd_id)
+                ->where('is_active', true)
+                ->whereNotIn('id', $excludingAssignmentIds)
+                ->exists();
+
+            if (! $hasFallbackAssignment) {
+                $opdName = $submission->opd?->nama ?? (string) $submission->opd_id;
+                throw ValidationException::withMessages([
+                    'penugasan' => [
+                        "Penugasan evaluator pada OPD \"{$opdName}\" tidak dapat dicabut karena masih terdapat pengajuan penilaian risiko yang sedang berjalan di tahap pemeriksaan. Alihkan OPD ke evaluator pengganti melalui menu Ubah Penugasan terlebih dahulu.",
+                    ],
+                ]);
+            }
+        }
     }
 
     /**

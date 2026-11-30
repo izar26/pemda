@@ -13,6 +13,7 @@ use App\Models\Risiko\KonteksOperasionalItem;
 use App\Models\Risiko\KonteksPenilaian;
 use App\Models\User;
 use App\Services\Export\ExcelExportService;
+use App\Services\Risiko\Concerns\GuardsRiskItemDeletion;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -24,6 +25,8 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class KonteksOperasionalService
 {
+    use GuardsRiskItemDeletion;
+
     /**
      * Standard relations to load for Form 2C.
      */
@@ -248,7 +251,19 @@ class KonteksOperasionalService
      */
     public function syncBatchItems(KonteksOperasional $konteks, array $itemsData): void
     {
-        // Delete existing items safely from bottom up to avoid FK constraint issues
+        $usages = $this->collectDownstreamScopeUsages((string) $konteks->opd_id, (string) $konteks->periode_penilaian_id);
+        if ($usages !== []) {
+            $usageText = implode(', ', $usages);
+            throw ValidationException::withMessages([
+                'items' => "Tidak dapat mengganti seluruh rincian Program/Kegiatan/Sub-Kegiatan Form 2C secara massal karena masih terdapat data lanjutan ({$usageText}). Bersihkan data turunan terlebih dahulu dari bawah.",
+            ]);
+        }
+
+        // Delete existing indicators and items safely from bottom up to avoid FK constraint issues
+        KonteksOperasionalIndikator::whereIn(
+            'item_id',
+            KonteksOperasionalItem::where('konteks_operasional_id', $konteks->id)->select('id')
+        )->delete();
         KonteksOperasionalItem::where('konteks_operasional_id', $konteks->id)
             ->where('jenis', 'sub_kegiatan')
             ->delete();
@@ -543,10 +558,21 @@ class KonteksOperasionalService
      */
     public function deleteKonteks(KonteksOperasional $konteks): void
     {
+        $opdId = (string) $konteks->opd_id;
+        $periodeId = (string) $konteks->periode_penilaian_id;
+
+        $usages = [];
         $itemCount = $konteks->items()->count();
         if ($itemCount > 0) {
+            $usages[] = "{$itemCount} rincian Program/Kegiatan/Sub-Kegiatan";
+        }
+
+        $usages = array_merge($usages, $this->collectDownstreamScopeUsages($opdId, $periodeId));
+
+        if ($usages !== []) {
+            $usageText = implode(', ', $usages);
             throw ValidationException::withMessages([
-                'konteks' => "Tidak dapat menghapus dokumen Konteks Operasional (Form 2C) ini karena masih memiliki {$itemCount} rincian Program/Kegiatan/Sub-Kegiatan. Bersihkan rincian terlebih dahulu dari bawah.",
+                'konteks' => "Tidak dapat menghapus dokumen Konteks Operasional (Form 2C) ini karena masih memiliki data terkait ({$usageText}). Bersihkan data turunan terlebih dahulu dari bawah.",
             ]);
         }
 

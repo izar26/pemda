@@ -6,17 +6,17 @@ import type { PeriodePenilaianItem } from '@/types/perencanaan'
 import { usePermissions } from '@/hooks/use-permissions'
 import { ConfirmDialog } from '@/components/confirm-dialog'
 import {
-  ForceDeleteDialog,
   extractApiErrorMessage,
   isValidationBlockerError,
-  useForceDeleteModal,
-} from '@/components/force-delete-dialog'
+  type ForceDeleteTarget,
+} from '@/lib/force-delete-helpers'
 
 export interface PeriodeDeleteDialogProps {
   open: boolean
   onOpenChange: (open: boolean) => void
   currentRow?: PeriodePenilaianItem | null
   onSuccess: () => void
+  onForceDelete: (target: ForceDeleteTarget) => void
 }
 
 export function PeriodeDeleteDialog({
@@ -24,14 +24,12 @@ export function PeriodeDeleteDialog({
   onOpenChange,
   currentRow,
   onSuccess,
+  onForceDelete,
 }: PeriodeDeleteDialogProps) {
   const [isSubmitting, setIsSubmitting] = useState(false)
   const { isSuperadmin } = usePermissions()
-  const { forceDeleteTarget, openForceDelete, closeForceDelete } = useForceDeleteModal()
 
-  if (!currentRow) return (
-    <ForceDeleteDialog target={forceDeleteTarget} onClose={closeForceDelete} />
-  )
+  if (!currentRow) return null
 
   const hasData = Boolean(
     currentRow.transaction_counts?.has_any_data ??
@@ -45,7 +43,7 @@ export function PeriodeDeleteDialog({
       const msg = `Periode '${currentRow.nama_periode}' masih memiliki data terkait (Tujuan, Sasaran, atau Dokumen Risiko).`
       if (isSuperadmin) {
         onOpenChange(false)
-        openForceDelete({
+        onForceDelete({
           type: 'periode',
           id: currentRow.id,
           blockerMessage: msg,
@@ -68,7 +66,7 @@ export function PeriodeDeleteDialog({
       const msg = extractApiErrorMessage(error, 'Gagal menghapus periode penilaian.')
       if (isSuperadmin && isValidationBlockerError(error)) {
         onOpenChange(false)
-        openForceDelete({
+        onForceDelete({
           type: 'periode',
           id: currentRow.id,
           blockerMessage: msg,
@@ -95,7 +93,9 @@ export function PeriodeDeleteDialog({
         Tindakan ini akan menghapus data periode <strong className='text-foreground'>{currentRow.nama_periode} (Tahun {currentRow.tahun_penilaian})</strong> dari sistem secara permanen.
       </p>
       <div className='p-2.5 rounded-md bg-amber-500/10 border border-amber-500/20 text-amber-800 dark:text-amber-300 text-[11px] leading-relaxed'>
-        Catatan: Periode yang sedang aktif tidak dapat dihapus. Anda dapat mengubah statusnya menjadi Arsip bila data ingin disimpan untuk rekam jejak.
+        {isSuperadmin
+          ? 'Catatan: Periode yang sedang aktif tidak disarankan dihapus langsung. Anda dapat mengubah statusnya menjadi Arsip atau melanjutkan dengan Hapus Paksa (Superadmin).'
+          : 'Catatan: Periode yang sedang aktif tidak dapat dihapus. Anda dapat mengubah statusnya menjadi Arsip bila data ingin disimpan untuk rekam jejak.'}
       </div>
       {Boolean(
         currentRow.transaction_counts?.has_any_data ??
@@ -105,7 +105,15 @@ export function PeriodeDeleteDialog({
         <div className='p-2.5 rounded-md bg-destructive/10 border border-destructive/20 text-destructive text-[11px] leading-relaxed flex items-start gap-2'>
           <Lock className='h-4 w-4 shrink-0 mt-0.5' />
           <span>
-            <strong>Tidak Dapat Dihapus:</strong> Periode ini sudah memiliki data turunan terkait (data Renstra atau Dokumen Risiko). Penghapusan diblokir demi menjaga integritas data dan jejak audit pengawasan.
+            {isSuperadmin ? (
+              <>
+                <strong>Memiliki Data Turunan:</strong> Periode ini sudah memiliki data Renstra atau Dokumen Risiko. Lanjutkan ke proses <strong>Hapus Paksa</strong> jika Anda yakin ingin menghapus periode beserta seluruh turunannya.
+              </>
+            ) : (
+              <>
+                <strong>Tidak Dapat Dihapus:</strong> Periode ini sudah memiliki data turunan terkait (data Renstra atau Dokumen Risiko). Penghapusan diblokir demi menjaga integritas data dan jejak audit pengawasan.
+              </>
+            )}
           </span>
         </div>
       )}
@@ -133,7 +141,6 @@ export function PeriodeDeleteDialog({
         handleConfirm={handleDelete}
         className='sm:max-w-md'
       />
-      <ForceDeleteDialog target={forceDeleteTarget} onClose={closeForceDelete} />
     </>
   )
 }
