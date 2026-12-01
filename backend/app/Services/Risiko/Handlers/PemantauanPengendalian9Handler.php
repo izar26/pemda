@@ -138,20 +138,22 @@ class PemantauanPengendalian9Handler implements LaporanFormHandlerInterface, Ris
 
         foreach ($items as $item) {
             $rowArr = (array) $item;
+            $valOrDash = static fn (mixed $v): string => is_string($v) ? (trim($v) !== '' ? $v : '-') : (filled($v) ? (string) $v : '-');
+
             $rows[] = [
                 (string) ($no++),
                 ($rowArr['source'] ?? '') === '3b' ? 'Strategis OPD (3B)' : 'Operasional OPD (3C)',
-                $rowArr['kode_risiko'] ?? '',
-                $rowArr['pernyataan_risiko'] ?? '',
-                $rowArr['kategori_risiko'] ?? '',
-                $rowArr['pemilik_risiko'] ?? '',
-                $rowArr['uraian_dampak'] ?? '',
-                $rowArr['rencana_tindak'] ?? '',
-                $rowArr['bentuk_pemantauan'] ?? '',
-                $rowArr['penanggung_jawab_pemantauan'] ?? '',
-                $rowArr['rencana_waktu_pemantauan'] ?? '',
-                $rowArr['realisasi_waktu_pemantauan'] ?? '',
-                $rowArr['keterangan'] ?? '',
+                $valOrDash($rowArr['kode_risiko'] ?? null),
+                $valOrDash($rowArr['pernyataan_risiko'] ?? null),
+                $valOrDash($rowArr['kategori_risiko'] ?? null),
+                $valOrDash($rowArr['pemilik_risiko'] ?? null),
+                $valOrDash($rowArr['uraian_dampak'] ?? null),
+                $valOrDash($rowArr['rencana_tindak'] ?? null),
+                $valOrDash($rowArr['bentuk_pemantauan'] ?? null),
+                $valOrDash($rowArr['penanggung_jawab_pemantauan'] ?? null),
+                $valOrDash($rowArr['rencana_waktu_pemantauan'] ?? null),
+                $valOrDash($rowArr['realisasi_waktu_pemantauan'] ?? null),
+                $valOrDash($rowArr['keterangan'] ?? null),
                 ! empty($rowArr['complete']) ? 'Lengkap' : 'Belum Lengkap',
             ];
         }
