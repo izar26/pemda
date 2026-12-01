@@ -25,11 +25,11 @@ import { SearchableSelect } from '@/components/searchable-select'
 import type {
   IdentifikasiRisikoOpdItem,
   IdentifikasiRisikoOpdMeta,
-  JenisPenyebabRca,
   KategoriRisikoOpd,
   SifatRisiko,
 } from '@/types/risiko'
 import { risikoService } from '@/services/risiko-service'
+import { buildSumberRisikoOptions } from '../../shared/sumber-risiko-options'
 
 interface IdentifikasiOpdItemDialogProps {
   open: boolean
@@ -49,15 +49,6 @@ const KATEGORI_OPTIONS: KategoriRisikoOpd[] = [
   'Risiko Kepatuhan',
   'Risiko Operasional',
   'Risiko Reputasi',
-]
-
-const SUMBER_RISIKO_OPTIONS: JenisPenyebabRca[] = [
-  'Man',
-  'Money',
-  'Method',
-  'Machine',
-  'Material',
-  'Eksternal',
 ]
 
 export function IdentifikasiOpdItemDialog({
@@ -330,9 +321,12 @@ export function IdentifikasiOpdItemDialog({
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value='__empty' className='text-xs'>-- Belum dipilih --</SelectItem>
-                  {(meta?.penyebab_risiko_options || SUMBER_RISIKO_OPTIONS).map((src) => (
-                    <SelectItem key={src} value={src} className='text-xs'>
-                      {src}
+                  {buildSumberRisikoOptions(
+                    meta?.penyebab_risiko_options,
+                    itemToEdit?.sumber_risiko
+                  ).map((opt) => (
+                    <SelectItem key={opt.value} value={opt.value} className='text-xs'>
+                      {opt.label}
                     </SelectItem>
                   ))}
                 </SelectContent>

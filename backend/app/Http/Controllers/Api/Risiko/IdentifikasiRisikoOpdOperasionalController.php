@@ -10,10 +10,10 @@ use App\Http\Requests\Risiko\ReorderKonteksOperasionalItemRequest;
 use App\Http\Requests\Risiko\SaveIdentifikasiRisikoOpdOperasionalHeaderRequest;
 use App\Http\Requests\Risiko\SaveIdentifikasiRisikoOpdOperasionalItemRequest;
 use App\Http\Requests\Risiko\SaveKonteksOperasionalItemRequest;
-use App\Http\Requests\Risiko\SaveRootCauseAnalysisRequest;
 use App\Http\Resources\Risiko\IdentifikasiRisikoOpdOperasionalItemResource;
 use App\Http\Resources\Risiko\IdentifikasiRisikoOpdOperasionalResource;
 use App\Http\Resources\Risiko\KonteksOperasionalItemResource;
+use App\Models\Master\MasterPenyebabRisiko;
 use App\Models\Master\MasterUrusanPemerintahan;
 use App\Models\Risiko\IdentifikasiRisikoOpd;
 use App\Models\Risiko\IdentifikasiRisikoOpdOperasional;
@@ -137,7 +137,7 @@ class IdentifikasiRisikoOpdOperasionalController extends Controller
                 ] : null,
                 'urusan_pemerintahans' => $urusanList,
                 'kategori_options' => array_keys(IdentifikasiRisikoOpdOperasionalService::KATEGORI_KODE_MAP),
-                'penyebab_risiko_options' => SaveRootCauseAnalysisRequest::VALID_JENIS_PENYEBAB,
+                'penyebab_risiko_options' => MasterPenyebabRisiko::activeNames(),
             ],
         ]);
     }

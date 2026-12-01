@@ -20,18 +20,27 @@ import {
   SelectValue,
 } from '@/components/ui/select'
 import { Badge } from '@/components/ui/badge'
-import type { JenisPenyebabRca, RootCauseAnalysis } from '@/types/risiko'
+import type { RootCauseAnalysis } from '@/types/risiko'
 import { risikoService } from '@/services/risiko-service'
+import { buildSumberRisikoOptions } from '../../shared/sumber-risiko-options'
 
 interface RcaDialogProps {
   open: boolean
   onOpenChange: (open: boolean) => void
   rca: RootCauseAnalysis | null
+  penyebabOptions?: string[]
   onSuccess: () => void
   canEdit: boolean
 }
 
-export function RcaDialog({ open, onOpenChange, rca, onSuccess, canEdit }: RcaDialogProps) {
+export function RcaDialog({
+  open,
+  onOpenChange,
+  rca,
+  penyebabOptions = [],
+  onSuccess,
+  canEdit,
+}: RcaDialogProps) {
   const [isSubmitting, setIsSubmitting] = useState(false)
 
   const [why1, setWhy1] = useState('')
@@ -39,10 +48,10 @@ export function RcaDialog({ open, onOpenChange, rca, onSuccess, canEdit }: RcaDi
   const [why3, setWhy3] = useState('')
   const [why4, setWhy4] = useState('')
   const [why5, setWhy5] = useState('')
-  const [jenisPenyebab, setJenisPenyebab] = useState<JenisPenyebabRca | ''>('')
+  const [jenisPenyebab, setJenisPenyebab] = useState<string>('')
   const [kegiatanPengendalian, setKegiatanPengendalian] = useState('')
 
-  const syncKey = open && rca ? `${rca.id}:${canEdit ? '1' : '0'}` : 'closed'
+  const syncKey = open && rca ? `${rca.id}:${canEdit ? '1' : '0'}:${penyebabOptions.length}` : 'closed'
   const [prevSyncKey, setPrevSyncKey] = useState('closed')
 
   if (syncKey !== prevSyncKey) {
@@ -53,7 +62,7 @@ export function RcaDialog({ open, onOpenChange, rca, onSuccess, canEdit }: RcaDi
       setWhy3(rca.why_3 || '')
       setWhy4(rca.why_4 || '')
       setWhy5(rca.why_5 || '')
-      setJenisPenyebab(rca.jenis_penyebab || (canEdit ? 'Method' : ''))
+      setJenisPenyebab(rca.jenis_penyebab || (canEdit ? (penyebabOptions[0] || '') : ''))
       setKegiatanPengendalian(rca.kegiatan_pengendalian || '')
     }
   }
@@ -138,14 +147,10 @@ export function RcaDialog({ open, onOpenChange, rca, onSuccess, canEdit }: RcaDi
     }
   }
 
-  const jenisPenyebabOptions: JenisPenyebabRca[] = [
-    'Man',
-    'Money',
-    'Method',
-    'Machine',
-    'Material',
-    'Eksternal',
-  ]
+  const jenisPenyebabOptions = buildSumberRisikoOptions(
+    penyebabOptions,
+    rca?.jenis_penyebab
+  )
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -390,15 +395,15 @@ export function RcaDialog({ open, onOpenChange, rca, onSuccess, canEdit }: RcaDi
                 </Label>
                 <Select
                   value={jenisPenyebab}
-                  onValueChange={(val) => setJenisPenyebab(val as JenisPenyebabRca)}
+                  onValueChange={(val) => setJenisPenyebab(val)}
                 >
                   <SelectTrigger id='jenis-penyebab' className='text-xs'>
                     <SelectValue placeholder='Pilih Jenis...' />
                   </SelectTrigger>
                   <SelectContent>
                     {jenisPenyebabOptions.map((opt) => (
-                      <SelectItem key={opt} value={opt} className='text-xs'>
-                        {opt}
+                      <SelectItem key={opt.value} value={opt.value} className='text-xs'>
+                        {opt.label}
                       </SelectItem>
                     ))}
                   </SelectContent>

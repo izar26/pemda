@@ -255,13 +255,7 @@ export type KategoriRisikoOpd = KategoriRisikoPemda
 
 export type SifatRisiko = 'C' | 'UC'
 
-export type JenisPenyebabRca =
-  | 'Man'
-  | 'Money'
-  | 'Method'
-  | 'Machine'
-  | 'Material'
-  | 'Eksternal'
+export type JenisPenyebabRca = string
 
 export interface RootCauseAnalysis {
   id: string

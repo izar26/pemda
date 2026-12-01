@@ -48,20 +48,22 @@ export function RcaPage() {
     !isLocked &&
     !isRcaApproved
 
-  // Query RCA items for the active OPD
+  // Query RCA items & dynamic Sumber/Penyebab Risiko options for the active OPD
   const {
-    data: rcaList = [],
+    data: rcaResponse,
     isLoading: isLoadingRca,
     refetch: refetchRca,
   } = useQuery({
     queryKey: ['risiko-rca-list', effectiveOpdId, activePeriode?.id],
     queryFn: () =>
-      risikoService.getRcaList({
+      risikoService.getRcaListWithMeta({
         opd_id: effectiveOpdId,
         periode_penilaian_id: activePeriode?.id,
       }),
     enabled: Boolean(user) && Boolean(effectiveOpdId) && Boolean(activePeriode?.id),
   })
+  const rcaList = rcaResponse?.data || []
+  const penyebabOptions = rcaResponse?.meta?.penyebab_risiko_options || []
 
   // Modal dialog states
   const [isDialogOpen, setIsDialogOpen] = useState(false)
@@ -146,6 +148,7 @@ export function RcaPage() {
           open={isDialogOpen}
           onOpenChange={setIsDialogOpen}
           rca={selectedRca}
+          penyebabOptions={penyebabOptions}
           canEdit={canEdit}
           onSuccess={handleRefreshAll}
         />

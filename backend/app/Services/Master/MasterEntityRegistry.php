@@ -41,7 +41,7 @@ class MasterEntityRegistry
         ],
         'penyebab-risiko' => [
             'model' => MasterPenyebabRisiko::class,
-            'label' => 'Penyebab Risiko',
+            'label' => 'Sumber / Penyebab Risiko',
             'table' => 'master_penyebab_risikos',
         ],
         'tingkat-risiko' => [

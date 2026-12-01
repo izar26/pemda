@@ -94,7 +94,7 @@ export const MASTER_ENTITIES: MasterEntityMeta[] = [
   },
   {
     key: 'penyebab-risiko',
-    label: 'Penyebab Risiko (5M+1E)',
+    label: 'Sumber / Penyebab Risiko (5M+1E)',
     category: 'risiko',
   },
   {

@@ -4,21 +4,13 @@ declare(strict_types=1);
 
 namespace App\Http\Requests\Risiko;
 
+use App\Models\Master\MasterPenyebabRisiko;
 use App\Models\Risiko\RootCauseAnalysis;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 
 class SaveRootCauseAnalysisRequest extends FormRequest
 {
-    public const VALID_JENIS_PENYEBAB = [
-        'Man',
-        'Money',
-        'Method',
-        'Machine',
-        'Material',
-        'Eksternal',
-    ];
-
     /**
      * Determine if the user is authorized to make this request.
      */
@@ -59,13 +51,18 @@ class SaveRootCauseAnalysisRequest extends FormRequest
      */
     public function rules(): array
     {
+        $routeRca = $this->route('rca');
+        $existingJenisPenyebab = $routeRca instanceof RootCauseAnalysis
+            ? $routeRca->jenis_penyebab
+            : (is_string($routeRca) ? RootCauseAnalysis::find($routeRca)?->jenis_penyebab : null);
+
         return [
             'why_1' => ['nullable', 'string', 'max:2000'],
             'why_2' => ['nullable', 'string', 'max:2000'],
             'why_3' => ['nullable', 'string', 'max:2000'],
             'why_4' => ['nullable', 'string', 'max:2000'],
             'why_5' => ['nullable', 'string', 'max:2000'],
-            'jenis_penyebab' => ['nullable', 'string', 'in:'.implode(',', self::VALID_JENIS_PENYEBAB)],
+            'jenis_penyebab' => MasterPenyebabRisiko::validationRule($existingJenisPenyebab),
             'kegiatan_pengendalian' => ['nullable', 'string', 'max:3000'],
         ];
     }

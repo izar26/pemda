@@ -119,7 +119,7 @@ class MasterDataService
             unset($validated['urutan']);
         }
 
-        return DB::transaction(function () use ($config, $entity, $item, $validated, $user) {
+        return DB::transaction(function () use ($config, $entity, $item, $validated, $user, $rule) {
             $oldData = $item->toArray();
 
             $changes = [];
@@ -134,6 +134,7 @@ class MasterDataService
             }
 
             $item->update($validated);
+            $rule->afterUpdate($item, $oldData, $validated);
 
             $this->auditLogService->log(
                 action: 'MASTER_DATA_UPDATE',

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Feature\Risiko;
 
 use App\Models\Master\MasterPemilikRisiko;
+use App\Models\Master\MasterPenyebabRisiko;
 use App\Models\Master\MasterSubUnsurSpip;
 use App\Models\Master\MasterSumberData;
 use App\Models\Master\MasterUnsurSpip;
@@ -98,6 +99,9 @@ class SuperiorRevisionWorkflowTest extends TestCase
 
         MasterPemilikRisiko::firstOrCreate(['nama' => 'Kepala Dinas'], ['is_active' => true, 'urutan' => 1]);
         MasterPemilikRisiko::firstOrCreate(['nama' => 'Kepala Bidang'], ['is_active' => true, 'urutan' => 2]);
+        foreach (['Man', 'Money', 'Method', 'Machine', 'Material', 'Eksternal'] as $idx => $namaPenyebab) {
+            MasterPenyebabRisiko::firstOrCreate(['nama' => $namaPenyebab], ['is_active' => true, 'urutan' => $idx + 1]);
+        }
 
         $sumber = MasterSumberData::firstOrCreate(['nama' => 'Renstra DPUPR'], ['is_active' => true, 'urutan' => 1]);
         $tujuan = TujuanPenilaian::create([

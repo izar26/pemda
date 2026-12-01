@@ -40,4 +40,10 @@ interface MasterEntityRuleContract
      * @param  array<string, mixed>  $validated
      */
     public function scopeMaxUrutanQuery(Builder $query, array $validated): void;
+
+    /**
+     * @param  array<string, mixed>  $oldData
+     * @param  array<string, mixed>  $validated
+     */
+    public function afterUpdate(object $item, array $oldData, array $validated): void;
 }

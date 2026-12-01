@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace App\Http\Requests\Risiko;
 
+use App\Models\Master\MasterPenyebabRisiko;
 use App\Models\Risiko\IdentifikasiRisikoOpd;
+use App\Models\Risiko\IdentifikasiRisikoOpdItem;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
@@ -58,6 +60,11 @@ class SaveIdentifikasiRisikoOpdItemRequest extends FormRequest
      */
     public function rules(): array
     {
+        $routeItem = $this->route('item');
+        $existingSumberRisiko = $routeItem instanceof IdentifikasiRisikoOpdItem
+            ? $routeItem->sumber_risiko
+            : (is_string($routeItem) ? IdentifikasiRisikoOpdItem::find($routeItem)?->sumber_risiko : null);
+
         return [
             'sasaran_penilaian_id' => ['required', 'uuid', 'exists:sasaran_penilaians,id'],
             'sasaran_kustom' => ['prohibited'],
@@ -68,7 +75,7 @@ class SaveIdentifikasiRisikoOpdItemRequest extends FormRequest
             'pemilik_risiko' => ['required', 'string', 'max:150', Rule::exists('master_pemilik_risikos', 'nama')->where('is_active', true)],
             'sifat_risiko' => ['required', 'string', 'in:C,UC'],
             'uraian_sebab' => ['nullable', 'string', 'max:2000'],
-            'sumber_risiko' => ['nullable', 'string', 'in:'.implode(',', SaveRootCauseAnalysisRequest::VALID_JENIS_PENYEBAB)],
+            'sumber_risiko' => MasterPenyebabRisiko::validationRule($existingSumberRisiko),
             'uraian_dampak' => ['nullable', 'string', 'max:2000'],
             'pihak_terkena' => ['nullable', 'string', 'max:255'],
             'urutan' => ['nullable', 'integer', 'min:1'],

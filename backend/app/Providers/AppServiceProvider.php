@@ -19,6 +19,7 @@ use App\Services\Master\MasterEntityPolicyResolver;
 use App\Services\Master\Rules\DefaultMasterEntityRule;
 use App\Services\Master\Rules\JenisFraudRule;
 use App\Services\Master\Rules\OpdMasterRule;
+use App\Services\Master\Rules\PenyebabRisikoRule;
 use App\Services\Master\Rules\SubUnsurSpipRule;
 use App\Services\Master\Rules\SumberDataRule;
 use App\Services\Master\Rules\UnsurSpipRule;
@@ -58,6 +59,7 @@ class AppServiceProvider extends ServiceProvider
             JenisFraudRule::class,
             UrusanPemerintahanRule::class,
             SumberDataRule::class,
+            PenyebabRisikoRule::class,
         ], MasterEntityRuleContract::class);
 
         $this->app->singleton(MasterEntityPolicyResolver::class, function ($app) {

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Feature\Risiko;
 
 use App\Models\Master\MasterPemilikRisiko;
+use App\Models\Master\MasterPenyebabRisiko;
 use App\Models\Master\MasterSumberData;
 use App\Models\Master\MasterUrusanPemerintahan;
 use App\Models\Opd;
@@ -141,6 +142,9 @@ class IdentifikasiRisikoOpdDanRcaTest extends TestCase
             'urutan' => 3,
         ]);
         MasterPemilikRisiko::create(['nama' => 'Kadis PUTR', 'is_active' => true, 'urutan' => 1]);
+        foreach (['Man', 'Money', 'Method', 'Machine', 'Material', 'Eksternal'] as $idx => $nama) {
+            MasterPenyebabRisiko::firstOrCreate(['nama' => $nama], ['is_active' => true, 'urutan' => $idx + 1]);
+        }
 
         $this->seedPrerequisitesBefore((string) $this->opd->id, (string) $this->activePeriode->id, '3b');
     }

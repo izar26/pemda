@@ -30,4 +30,6 @@ abstract class AbstractMasterEntityRule implements MasterEntityRuleContract
      * @param  Builder<Model>  $query
      */
     public function scopeMaxUrutanQuery(Builder $query, array $validated): void {}
+
+    public function afterUpdate(object $item, array $oldData, array $validated): void {}
 }

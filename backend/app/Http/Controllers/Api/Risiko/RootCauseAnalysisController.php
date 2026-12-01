@@ -7,6 +7,7 @@ namespace App\Http\Controllers\Api\Risiko;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Risiko\SaveRootCauseAnalysisRequest;
 use App\Http\Resources\Risiko\RootCauseAnalysisResource;
+use App\Models\Master\MasterPenyebabRisiko;
 use App\Models\Risiko\RootCauseAnalysis;
 use App\Services\Risiko\RootCauseAnalysisService;
 use Illuminate\Http\JsonResponse;
@@ -57,6 +58,9 @@ class RootCauseAnalysisController extends Controller
 
         return response()->json([
             'data' => RootCauseAnalysisResource::collection($rcaList),
+            'meta' => [
+                'penyebab_risiko_options' => MasterPenyebabRisiko::activeNames(),
+            ],
         ]);
     }
 

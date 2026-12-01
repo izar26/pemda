@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Feature\Risiko;
 
 use App\Models\Master\MasterPemilikRisiko;
+use App\Models\Master\MasterPenyebabRisiko;
 use App\Models\Master\MasterSumberData;
 use App\Models\Master\MasterUrusanPemerintahan;
 use App\Models\Opd;
@@ -104,6 +105,9 @@ class IdentifikasiRisikoOpdOperasionalDanRcaTest extends TestCase
         ]);
 
         MasterPemilikRisiko::create(['nama' => 'Sekretaris', 'is_active' => true, 'urutan' => 1]);
+        foreach (['Man', 'Money', 'Method', 'Machine', 'Material', 'Eksternal'] as $idx => $nama) {
+            MasterPenyebabRisiko::firstOrCreate(['nama' => $nama], ['is_active' => true, 'urutan' => $idx + 1]);
+        }
 
         // Form 2C Konteks Operasional setup
         $this->konteks2c = KonteksOperasional::create([

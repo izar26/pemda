@@ -258,7 +258,7 @@ export const identifikasiRisikoService = {
     return response.data
   },
 
-  async getRcaList(
+  async getRcaListWithMeta(
     params: {
       opd_id?: string
       periode_penilaian_id?: string
@@ -267,8 +267,22 @@ export const identifikasiRisikoService = {
   ) {
     const response = await apiClient.get<{
       data: RootCauseAnalysis[]
+      meta?: {
+        penyebab_risiko_options?: string[]
+      }
     }>('/risiko/rca', { params })
-    return response.data.data
+    return response.data
+  },
+
+  async getRcaList(
+    params: {
+      opd_id?: string
+      periode_penilaian_id?: string
+      source_type?: '3b' | '3c'
+    } = {}
+  ) {
+    const result = await this.getRcaListWithMeta(params)
+    return result.data
   },
 
   async getRcaByItem(itemId: string) {
