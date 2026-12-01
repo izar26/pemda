@@ -183,4 +183,45 @@ class ExcelExportTest extends TestCase
         $smallContent = ob_get_clean();
         $this->assertNotEmpty($smallContent);
     }
+
+    public function test_dynamic_row_height_expands_for_long_narrative_text_and_preserves_standalone_dash(): void
+    {
+        /** @var ExcelExportService $service */
+        $service = app(ExcelExportService::class);
+
+        $longStatement = str_repeat('Risiko gangguan layanan digital lintas perangkat daerah akibat kurangnya keandalan sistem ', 2);
+        $tempPath = storage_path('app/test_dynamic_row_height.xlsx');
+        if (file_exists($tempPath)) {
+            unlink($tempPath);
+        }
+
+        $service->exportToFile(
+            destinationPath: $tempPath,
+            title: 'Uji Tinggi Baris Dinamis',
+            headers: ['No', 'Program / Kegiatan / Sub-Kegiatan', 'Pernyataan Risiko', 'Formula Check'],
+            rows: [
+                ['1', '-', 'Risiko singkat', '-1+1'],
+                ['2', '1.03.01.01 Pengelolaan Sistem Informasi', $longStatement, '-'],
+            ],
+            metadata: ['Unit' => 'Diskominfo']
+        );
+
+        $zip = new ZipArchive;
+        $this->assertTrue($zip->open($tempPath));
+        $sheetXml = (string) $zip->getFromName('xl/worksheets/sheet1.xml');
+        $stylesXml = (string) $zip->getFromName('xl/styles.xml');
+        $zip->close();
+        unlink($tempPath);
+
+        // Standalone '-' tidak diberi awalan apostrof, namun '-1+1' tetap dinetralkan
+        $this->assertStringNotContainsString('>-&#039;-<', $sheetXml);
+        $this->assertStringNotContainsString('>&#039;-<', $sheetXml);
+        $this->assertTrue(
+            str_contains($sheetXml, '&#039;-1+1') || str_contains($sheetXml, "'-1+1")
+        );
+
+        // Baris teks panjang wajib mendapat tinggi baris > 22pt dan gaya wrapText
+        $this->assertMatchesRegularExpression('/ht="(?:[3-9]\d|[1-3]\d\d)(?:\.\d+)?"/', $sheetXml);
+        $this->assertStringContainsString('wrapText="1"', $stylesXml);
+    }
 }

@@ -2,10 +2,12 @@ import { describe, expect, it, vi } from 'vitest'
 import { render } from 'vitest-browser-react'
 import { userEvent } from 'vitest/browser'
 import '@/styles/index.css'
+import { SkipToMain } from '@/components/skip-to-main'
 import type { LaporanData } from '@/services/laporan-service'
 import { LaporanDocumentWrapper } from './components/laporan-document-wrapper'
 import { LaporanFilterBar } from './components/laporan-filter-bar'
 import { LaporanFormNavigator } from './components/laporan-form-navigator'
+import { LaporanTable3C } from './components/laporan-table-3c'
 
 function makeSampleLaporan(overrides?: Partial<LaporanData>): LaporanData {
   return {
@@ -130,5 +132,59 @@ describe('Laporan UI Components', () => {
     )
 
     await expect.element(screen.getByText('Perangkat Daerah (OPD)')).toBeVisible()
+  })
+
+  it('hides SkipToMain on print and sets proportional print widths for PROBIS and Pemilik Risiko on Form 3C', async () => {
+    const skipScreen = await render(<SkipToMain />)
+    const skipLink = skipScreen.getByRole('link', { name: 'Skip to Main' })
+    await expect.element(skipLink).toHaveClass('print:hidden')
+
+    const form3cScreen = await render(
+      <LaporanTable3C
+        data={{
+          id: 'doc-3c',
+          periode_penilaian_id: 'per-1',
+          opd_id: 'opd-1',
+          nama_pemda: 'Kab. Cianjur',
+          singkatan_opd: 'DPUTR',
+          status: 'approved',
+          urusan_pemerintahan: { id: 'u1', kode: '16', nama: 'Komunikasi dan Informatika' },
+          items: [
+            {
+              id: 'item-1',
+              identifikasi_risiko_opd_operasional_id: 'doc-3c',
+              probis: 'Perencanaan',
+              kategori_risiko: 'Risiko Operasional',
+              nomor_urut: 1,
+              pernyataan_risiko: 'Risiko Akurasi dan Ketepatan waktu',
+              kode_risiko: 'ROO.25.PUTR.RO.001',
+              pemilik_risiko: 'Kepala SKPD',
+              sifat_risiko: 'C',
+              urutan: 1,
+              has_rca: false,
+              konteks_item_nama: 'Pengelolaan Informasi',
+              resolved_sub_kegiatan: 'Pengelolaan Informasi',
+              resolved_indikator: null,
+            },
+          ],
+          items_count: 1,
+        }}
+      />
+    )
+
+    const table = document.querySelector('table')
+    expect(table).not.toBeNull()
+    expect(table?.className).toContain('print:table-fixed')
+
+    const probisHeader = Array.from(document.querySelectorAll('th')).find(
+      (th) => th.textContent?.trim() === 'PROBIS'
+    )
+    const pemilikHeader = Array.from(document.querySelectorAll('th')).find(
+      (th) => th.textContent?.trim() === 'Pemilik Risiko'
+    )
+    expect(probisHeader?.className).toContain('print:w-[9%]')
+    expect(pemilikHeader?.className).toContain('print:w-[10%]')
+    await expect.element(form3cScreen.getByText('Perencanaan')).toBeVisible()
+    await expect.element(form3cScreen.getByText('Kepala SKPD')).toBeVisible()
   })
 })

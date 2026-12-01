@@ -135,7 +135,8 @@ class LaporanRisikoService
 
         if ($handler instanceof LaporanFormHandlerInterface) {
             $headers = $handler->getExcelHeaders();
-            $rows = $handler->getExcelRows($laporanData['content'] ?? []);
+            $normalizedContent = json_decode(json_encode($laporanData['content'] ?? []), true);
+            $rows = $handler->getExcelRows(is_array($normalizedContent) ? $normalizedContent : []);
         } else {
             $headers = ['Informasi', 'Keterangan'];
             $rows = [

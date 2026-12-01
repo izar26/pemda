@@ -139,69 +139,47 @@ class KonteksOperasional2CHandler implements LaporanFormHandlerInterface, RiskFo
         $rows = [];
 
         foreach ($raw['programs'] as $prog) {
-            $progName = sprintf('Program: %s', $prog['nama_program'] ?? '-');
-            $pIndikators = $prog['indikators'] ?? [];
+            $this->appendNodeRows($rows, $prog, 'Program', 'Program: ', $no);
 
-            if (empty($pIndikators)) {
-                $rows[] = [(string) $no++, $progName, 'Program', '-', '-', '-'];
-            } else {
-                foreach ($pIndikators as $idx => $ind) {
-                    $rows[] = [
-                        $idx === 0 ? (string) $no++ : '',
-                        $idx === 0 ? $progName : '',
-                        'Program',
-                        $ind['nama_indikator'] ?? '-',
-                        (string) ($ind['target'] ?? '-'),
-                        $ind['satuan'] ?? '-',
-                    ];
-                }
-            }
+            foreach ($prog['children'] ?? [] as $keg) {
+                $this->appendNodeRows($rows, $keg, 'Kegiatan', '  Kegiatan: ');
 
-            // Kegiatan (Children)
-            $kegiatans = $prog['children'] ?? [];
-            foreach ($kegiatans as $keg) {
-                $kegName = sprintf('  Kegiatan: %s', $keg['nama_program'] ?? '-');
-                $kIndikators = $keg['indikators'] ?? [];
-
-                if (empty($kIndikators)) {
-                    $rows[] = ['', $kegName, 'Kegiatan', '-', '-', '-'];
-                } else {
-                    foreach ($kIndikators as $ind) {
-                        $rows[] = [
-                            '',
-                            $kegName,
-                            'Kegiatan',
-                            $ind['nama_indikator'] ?? '-',
-                            (string) ($ind['target'] ?? '-'),
-                            $ind['satuan'] ?? '-',
-                        ];
-                    }
-                }
-
-                // Sub-Kegiatan (Children of Kegiatan)
-                $subKegiatans = $keg['children'] ?? [];
-                foreach ($subKegiatans as $sub) {
-                    $subName = sprintf('    Sub-Kegiatan: %s', $sub['nama_program'] ?? '-');
-                    $sIndikators = $sub['indikators'] ?? [];
-
-                    if (empty($sIndikators)) {
-                        $rows[] = ['', $subName, 'Sub-Kegiatan', '-', '-', '-'];
-                    } else {
-                        foreach ($sIndikators as $ind) {
-                            $rows[] = [
-                                '',
-                                $subName,
-                                'Sub-Kegiatan',
-                                $ind['nama_indikator'] ?? '-',
-                                (string) ($ind['target'] ?? '-'),
-                                $ind['satuan'] ?? '-',
-                            ];
-                        }
-                    }
+                foreach ($keg['children'] ?? [] as $sub) {
+                    $this->appendNodeRows($rows, $sub, 'Sub-Kegiatan', '    Sub-Kegiatan: ');
                 }
             }
         }
 
         return $rows;
+    }
+
+    /**
+     * @param  array<int, array<int, string>>  $rows
+     * @param  array<string, mixed>  $node
+     */
+    private function appendNodeRows(array &$rows, array $node, string $level, string $prefix, ?int &$no = null): void
+    {
+        $kode = trim((string) ($node['kode'] ?? ''));
+        $nama = trim((string) ($node['nama'] ?? ($node['nama_program'] ?? '')));
+        $label = $prefix.($nama !== '' ? ($kode !== '' ? "{$kode} {$nama}" : $nama) : '-');
+        $indikators = $node['indikators'] ?? [];
+
+        if (empty($indikators)) {
+            $rows[] = [$no !== null ? (string) $no++ : '', $label, $level, '-', '-', '-'];
+
+            return;
+        }
+
+        $numberPrefix = $no !== null ? (string) $no++ : '';
+        foreach ($indikators as $idx => $ind) {
+            $rows[] = [
+                $idx === 0 ? $numberPrefix : '',
+                $idx === 0 || $no === null ? $label : '',
+                $level,
+                (string) ($ind['indikator'] ?? ($ind['nama_indikator'] ?? '-')),
+                (string) ($ind['target'] ?? '-'),
+                (string) ($ind['satuan'] ?? '-'),
+            ];
+        }
     }
 }

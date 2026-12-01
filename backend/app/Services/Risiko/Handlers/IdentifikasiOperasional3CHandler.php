@@ -176,7 +176,16 @@ class IdentifikasiOperasional3CHandler implements LaporanFormHandlerInterface, R
         foreach ($items as $item) {
             $kode = trim((string) ($item['konteks_item_kode'] ?? ($item['sub_kegiatan']['kode'] ?? '')));
             $nama = trim((string) ($item['konteks_item_nama'] ?? ($item['sub_kegiatan']['nama'] ?? '')));
-            $subKegiatanName = $nama !== '' ? ($kode !== '' ? "{$kode} {$nama}" : $nama) : '-';
+            if ($nama !== '') {
+                $subKegiatanName = $kode !== '' ? "{$kode} {$nama}" : $nama;
+            } else {
+                $resolved = trim((string) ($item['resolved_sub_kegiatan'] ?? ''));
+                if ($resolved === '' || $resolved === '-') {
+                    $resolved = trim((string) ($item['resolved_kegiatan'] ?? ''))
+                        ?: trim((string) ($item['resolved_program'] ?? ''));
+                }
+                $subKegiatanName = $resolved !== '' ? $resolved : '-';
+            }
             $rows[] = [
                 (string) ($item['nomor_urut'] ?? $no++),
                 $subKegiatanName,

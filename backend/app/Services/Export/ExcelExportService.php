@@ -41,12 +41,12 @@ class ExcelExportService
         $fullFilename = sprintf('%s_%s.xlsx', $cleanFilename, date('Ymd_His'));
 
         return new StreamedResponse(function () use ($title, $headers, $rows, $metadata) {
-            [$options, $preparedRows] = $this->prepareOptionsAndRows($headers, $rows, $metadata);
+            [$options, $preparedRows, $columnWidths] = $this->prepareOptionsAndRows($headers, $rows, $metadata);
 
             $writer = new Writer($options);
             $writer->openToFile('php://output');
 
-            $this->writeWorkbook($writer, $options, $title, $headers, $preparedRows, $metadata);
+            $this->writeWorkbook($writer, $options, $title, $headers, $preparedRows, $metadata, $columnWidths);
 
             $writer->close();
         }, 200, [
@@ -74,12 +74,12 @@ class ExcelExportService
         iterable $rows,
         array $metadata = []
     ): int {
-        [$options, $preparedRows] = $this->prepareOptionsAndRows($headers, $rows, $metadata);
+        [$options, $preparedRows, $columnWidths] = $this->prepareOptionsAndRows($headers, $rows, $metadata);
 
         $writer = new Writer($options);
         $writer->openToFile($destinationPath);
 
-        $rowCount = $this->writeWorkbook($writer, $options, $title, $headers, $preparedRows, $metadata);
+        $rowCount = $this->writeWorkbook($writer, $options, $title, $headers, $preparedRows, $metadata, $columnWidths);
 
         $writer->close();
 
@@ -92,7 +92,7 @@ class ExcelExportService
      * @param  array<int, string>  $headers
      * @param  iterable<array<int, mixed>>  $rows
      * @param  array<string, string>  $metadata
-     * @return array{0: Options, 1: iterable<array<int, mixed>>}
+     * @return array{0: Options, 1: iterable<array<int, mixed>>, 2: array<int, float>}
      */
     private function prepareOptionsAndRows(array $headers, iterable $rows, array $metadata): array
     {
@@ -131,6 +131,7 @@ class ExcelExportService
 
         $options = new Options;
         $numCols = max(1, count($headers));
+        $columnWidths = [];
 
         // 1. Calculate smart, proportional column widths
         foreach ($headers as $colIdx => $header) {
@@ -164,12 +165,13 @@ class ExcelExportService
                 $width = max(32.0, min(48.0, $maxLen + 4));
             } elseif (str_contains($hLower, 'jabatan') || str_contains($hLower, 'pangkat') || str_contains($hLower, 'kategori') || str_contains($hLower, 'kepala')) {
                 $width = max(24.0, min(36.0, $maxLen + 4));
-            } elseif (str_contains($hLower, 'deskripsi') || str_contains($hLower, 'izin') || str_contains($hLower, 'keterangan') || str_contains($hLower, 'detail') || str_contains($hLower, 'user agent')) {
-                $width = max(40.0, min(58.0, $maxLen + 4));
+            } elseif ($this->isNarrativeHeader($hLower)) {
+                $width = max(34.0, min(56.0, $maxLen + 4));
             } else {
                 $width = max(15.0, min(42.0, $maxLen + 4));
             }
 
+            $columnWidths[$colIdx] = (float) $width;
             $options->setColumnWidth((float) $width, $colOneBased);
         }
 
@@ -189,7 +191,7 @@ class ExcelExportService
             }
         }
 
-        return [$options, $continuousRows()];
+        return [$options, $continuousRows(), $columnWidths];
     }
 
     /**
@@ -198,6 +200,7 @@ class ExcelExportService
      * @param  array<int, string>  $headers
      * @param  iterable<array<int, mixed>>  $rows
      * @param  array<string, string>  $metadata
+     * @param  array<int, float>  $columnWidths
      */
     private function writeWorkbook(
         Writer $writer,
@@ -205,7 +208,8 @@ class ExcelExportService
         string $title,
         array $headers,
         iterable $rows,
-        array $metadata
+        array $metadata,
+        array $columnWidths
     ): int {
         $numCols = max(1, count($headers));
 
@@ -324,11 +328,13 @@ class ExcelExportService
         }
         $writer->addRow(new Row($headerCells, 26.0));
 
-        // 4. Stream Data Rows (Efficient Memory Chunking, Auto Alignment & Formula Injection Prevention)
+        // 4. Stream Data Rows (Efficient Memory Chunking, Auto Alignment, Dynamic Height & Formula Injection Prevention)
         $rowCount = 0;
         foreach ($rows as $rowData) {
             $isZebra = ($rowCount % 2 === 1);
             $cells = [];
+            $rowTexts = [];
+            $wrapFlags = [];
 
             $colIdx = 0;
             foreach ($rowData as $val) {
@@ -348,26 +354,33 @@ class ExcelExportService
                     cellWrap: $cellWrap,
                     cellWrapZebra: $cellWrapZebra
                 );
+                $wrapFlags[$colIdx] = $resolvedStyle === $cellWrap || $resolvedStyle === $cellWrapZebra;
 
                 if (is_int($val) || is_float($val)) {
+                    $rowTexts[$colIdx] = (string) $val;
                     $cells[] = Cell::fromValue($val, $resolvedStyle);
                 } elseif (is_bool($val)) {
-                    $cells[] = Cell::fromValue($val ? 'YA' : 'TIDAK', $resolvedStyle);
+                    $label = $val ? 'YA' : 'TIDAK';
+                    $rowTexts[$colIdx] = $label;
+                    $cells[] = Cell::fromValue($label, $resolvedStyle);
                 } elseif (is_null($val)) {
+                    $rowTexts[$colIdx] = '-';
                     $cells[] = Cell::fromValue('-', $resolvedStyle);
                 } else {
                     $stringVal = (string) $val;
-                    // Neutralize spreadsheet formula injection characters (=, +, -, @, tab, newline)
-                    if (! is_numeric($stringVal) && preg_match('/^[=\+\-@\t\r]/', $stringVal)) {
+                    // Neutralize formula injection while preserving standalone '-' placeholders
+                    if ($stringVal !== '-' && ! is_numeric($stringVal) && preg_match('/^[=\+\-@\t\r]/', $stringVal)) {
                         $stringVal = "'".$stringVal;
                     }
+                    $rowTexts[$colIdx] = $stringVal;
                     $cells[] = Cell::fromValue($stringVal, $resolvedStyle);
                 }
 
                 $colIdx++;
             }
 
-            $writer->addRow(new Row($cells, 22.0));
+            $rowHeight = $this->calculateRowHeight($rowTexts, $columnWidths, $wrapFlags);
+            $writer->addRow(new Row($cells, $rowHeight));
             $rowCount++;
         }
 
@@ -460,19 +473,91 @@ class ExcelExportService
             return $isZebra ? $cellCenterZebra : $cellCenter;
         }
 
-        // 6. Long descriptions, permissions, user agent
+        // 6. Long descriptions, narrative columns, or multi-line values
         if (
-            mb_strlen($stringVal) > 40 ||
-            str_contains($hLower, 'deskripsi') ||
-            str_contains($hLower, 'izin') ||
-            str_contains($hLower, 'keterangan') ||
-            str_contains($hLower, 'detail') ||
-            str_contains($hLower, 'user agent')
+            mb_strlen($stringVal) > 30 ||
+            str_contains($stringVal, "\n") ||
+            $this->isNarrativeHeader($hLower)
         ) {
             return $isZebra ? $cellWrapZebra : $cellWrap;
         }
 
         return $isZebra ? $cellTextZebra : $cellText;
+    }
+
+    private function isNarrativeHeader(string $headerLower): bool
+    {
+        foreach ([
+            'deskripsi',
+            'izin',
+            'keterangan',
+            'detail',
+            'user agent',
+            'pernyataan',
+            'program',
+            'kegiatan',
+            'sasaran',
+            'indikator',
+            'uraian',
+            'sebab',
+            'dampak',
+            'rencana',
+            'akar',
+            'why',
+            'pengendalian',
+            'pemantauan',
+            'mitigasi',
+            'catatan',
+            'komunikasi',
+            'penyedia',
+            'penerima',
+            'celah',
+            'pihak',
+            'kriteria',
+        ] as $keyword) {
+            if (str_contains($headerLower, $keyword)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * Estimates sufficient row height in points so wrapped multi-line cells never clip vertically.
+     *
+     * @param  array<int, string>  $rowTexts
+     * @param  array<int, float>  $columnWidths
+     * @param  array<int, bool>  $wrapFlags
+     */
+    private function calculateRowHeight(array $rowTexts, array $columnWidths, array $wrapFlags): float
+    {
+        $maxLines = 1;
+
+        foreach ($rowTexts as $colIdx => $text) {
+            if ($text === '' || (! ($wrapFlags[$colIdx] ?? false) && ! str_contains($text, "\n"))) {
+                continue;
+            }
+
+            $colWidth = max(12.0, $columnWidths[$colIdx] ?? 24.0);
+            $effectiveCharsPerLine = max(8, (int) floor(($colWidth - 3.0) * 0.85));
+
+            $colLines = 0;
+            foreach (explode("\n", $text) as $paragraph) {
+                $len = mb_strlen(trim($paragraph));
+                $colLines += max(1, (int) ceil($len / $effectiveCharsPerLine));
+            }
+
+            if ($colLines > $maxLines) {
+                $maxLines = $colLines;
+            }
+        }
+
+        if ($maxLines <= 1) {
+            return 22.0;
+        }
+
+        return min(409.0, round(($maxLines * 15.5) + 8.0, 1));
     }
 
     /**

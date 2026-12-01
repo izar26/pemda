@@ -4,13 +4,20 @@ declare(strict_types=1);
 
 namespace Tests\Feature\Risiko;
 
+use App\Models\Master\MasterSumberData;
 use App\Models\Opd;
 use App\Models\Perencanaan\PeriodePenilaian;
+use App\Models\Risiko\IdentifikasiRisikoOpdOperasional;
+use App\Models\Risiko\IdentifikasiRisikoOpdOperasionalItem;
+use App\Models\Risiko\KonteksOperasional;
+use App\Models\Risiko\KonteksOperasionalIndikator;
+use App\Models\Risiko\KonteksOperasionalItem;
 use App\Models\Risiko\PengajuanPenilaianRisiko;
 use App\Models\User;
 use Database\Seeders\RbacSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
+use ZipArchive;
 
 class LaporanRisikoUnifiedTest extends TestCase
 {
@@ -401,5 +408,125 @@ class LaporanRisikoUnifiedTest extends TestCase
             ->assertJsonPath('data.penandatangan.jabatan', 'Kepala Dinas Kesehatan Kab. Cianjur')
             ->assertJsonPath('data.penandatangan.tempat', 'Cianjur')
             ->assertJsonPath('data.penandatangan.ttd_data', $fakePng);
+    }
+
+    public function test_export_excel_form_2c_and_3c_include_program_kegiatan_sub_kegiatan_and_long_risk_statement(): void
+    {
+        $sumberData = MasterSumberData::create([
+            'kode' => 'RENJA',
+            'nama' => 'Renja OPD 2026',
+            'is_active' => true,
+            'urutan' => 1,
+        ]);
+
+        $konteks2c = KonteksOperasional::create([
+            'opd_id' => $this->opd->id,
+            'periode_penilaian_id' => $this->periode->id,
+            'sumber_data_id' => $sumberData->id,
+            'nama_pemda' => 'Pemerintah Kabupaten Cianjur',
+            'status' => 'draft',
+        ]);
+
+        $program = KonteksOperasionalItem::create([
+            'konteks_operasional_id' => $konteks2c->id,
+            'jenis' => 'program',
+            'kode' => '1.02.01',
+            'nama' => 'Program Pemenuhan Upaya Kesehatan',
+            'urutan' => 1,
+        ]);
+
+        $kegiatan = KonteksOperasionalItem::create([
+            'konteks_operasional_id' => $konteks2c->id,
+            'parent_id' => $program->id,
+            'jenis' => 'kegiatan',
+            'kode' => '1.02.01.2.01',
+            'nama' => 'Penyediaan Layanan Kesehatan Masyarakat',
+            'urutan' => 1,
+        ]);
+
+        $subKegiatan = KonteksOperasionalItem::create([
+            'konteks_operasional_id' => $konteks2c->id,
+            'parent_id' => $kegiatan->id,
+            'jenis' => 'sub_kegiatan',
+            'kode' => '1.02.01.2.01.03',
+            'nama' => 'Pengelolaan Layanan Kesehatan Ibu dan Anak',
+            'urutan' => 1,
+        ]);
+
+        KonteksOperasionalIndikator::create([
+            'item_id' => $subKegiatan->id,
+            'indikator' => 'Cakupan layanan KIA terstandar',
+            'target' => '95%',
+            'satuan' => 'Persen',
+            'urutan' => 1,
+        ]);
+
+        $doc3c = IdentifikasiRisikoOpdOperasional::create([
+            'opd_id' => $this->opd->id,
+            'periode_penilaian_id' => $this->periode->id,
+            'nama_pemda' => 'Pemerintah Kabupaten Cianjur',
+            'singkatan_opd' => 'DINKES',
+            'status' => 'draft',
+        ]);
+
+        $longStatement = 'Tingkat penggunaan persentase pengelolaan layanan kesehatan digital terpadu yang masih rendah dan belum merata di puskesmas terpencil';
+        IdentifikasiRisikoOpdOperasionalItem::create([
+            'identifikasi_risiko_opd_operasional_id' => $doc3c->id,
+            'operasional_sub_kegiatan_id' => $subKegiatan->id,
+            'probis' => 'Pelaksanaan',
+            'kategori_risiko' => 'Risiko Operasional',
+            'nomor_urut' => 1,
+            'kode_risiko' => 'ROO.26.DINKES.RO.001',
+            'pernyataan_risiko' => $longStatement,
+            'pemilik_risiko' => 'Kepala SKPD',
+            'sifat_risiko' => 'C',
+            'uraian_sebab' => 'Kurangnya integrasi data operasional puskesmas secara berkala',
+            'sumber_risiko' => 'Method',
+            'uraian_dampak' => 'Keterlambatan pelaporan capaian kinerja kesehatan',
+            'pihak_terkena' => 'Puskesmas dan Masyarakat',
+            'urutan' => 1,
+        ]);
+
+        PengajuanPenilaianRisiko::create([
+            'opd_id' => $this->opd->id,
+            'periode_penilaian_id' => $this->periode->id,
+            'status' => PengajuanPenilaianRisiko::STATUS_APPROVED,
+            'current_tier' => PengajuanPenilaianRisiko::TIER_COMPLETED,
+            'approved_at' => now(),
+            'approved_by' => $this->superadmin->id,
+        ]);
+
+        // Verify Form 2C Excel content
+        $res2c = $this->actingAs($this->superadmin, 'sanctum')
+            ->get("/api/risiko/laporan/2c/export?opd_id={$this->opd->id}&tahun=2026");
+        $res2c->assertOk();
+        $xml2c = $this->extractXlsxSheetXml($res2c->streamedContent());
+        $this->assertStringContainsString('1.02.01 Program Pemenuhan Upaya Kesehatan', $xml2c);
+        $this->assertStringContainsString('1.02.01.2.01.03 Pengelolaan Layanan Kesehatan Ibu dan Anak', $xml2c);
+        $this->assertStringContainsString('Cakupan layanan KIA terstandar', $xml2c);
+
+        // Verify Form 3C Excel content & expanded row height
+        $res3c = $this->actingAs($this->superadmin, 'sanctum')
+            ->get("/api/risiko/laporan/3c/export?opd_id={$this->opd->id}&tahun=2026");
+        $res3c->assertOk();
+        $xml3c = $this->extractXlsxSheetXml($res3c->streamedContent());
+        $this->assertStringContainsString('1.02.01.2.01.03 Pengelolaan Layanan Kesehatan Ibu dan Anak', $xml3c);
+        $this->assertStringContainsString($longStatement, $xml3c);
+        $this->assertMatchesRegularExpression('/ht="(?:[3-9]\d|[1-3]\d\d)(?:\.\d+)?"/', $xml3c);
+    }
+
+    private function extractXlsxSheetXml(string $binary): string
+    {
+        $tempPath = tempnam(sys_get_temp_dir(), 'xlsx_test_');
+        $this->assertNotFalse($tempPath);
+        file_put_contents($tempPath, $binary);
+
+        $zip = new ZipArchive;
+        $this->assertTrue($zip->open($tempPath));
+        $sheetXml = (string) $zip->getFromName('xl/worksheets/sheet1.xml');
+        $zip->close();
+        @unlink($tempPath);
+
+        return $sheetXml;
     }
 }
