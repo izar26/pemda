@@ -106,14 +106,6 @@ class ExcelExportTest extends TestCase
         $this->assertNotEmpty($response->streamedContent());
     }
 
-    public function test_dashboard_export_route_streams_valid_spreadsheet(): void
-    {
-        $response = $this->actingAs($this->admin)->get('/api/dashboard/export');
-
-        $response->assertStatus(200);
-        $this->assertNotEmpty($response->streamedContent());
-    }
-
     public function test_roles_export_route_streams_valid_spreadsheet(): void
     {
         $response = $this->actingAs($this->admin)->get('/api/roles/export');

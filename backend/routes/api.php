@@ -96,7 +96,6 @@ Route::middleware(['auth:sanctum', 'two_factor.fully_authenticated'])->group(fun
     Route::get('/dashboard/recent-activities', [DashboardController::class, 'recentActivities']);
 
     // Excel Export Endpoints (High Performance Streaming & Async Job Downloads)
-    Route::get('/dashboard/export', [DashboardController::class, 'export']);
     Route::get('/pegawai/export', [PegawaiController::class, 'export']);
     Route::get('/user-accounts/export', [UserAccountController::class, 'export']);
     Route::get('/users/export', [UserController::class, 'export']);

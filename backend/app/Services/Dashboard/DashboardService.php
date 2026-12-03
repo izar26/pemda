@@ -6,77 +6,117 @@ namespace App\Services\Dashboard;
 
 use App\Models\Opd;
 use App\Models\Perencanaan\IndikatorPenilaian;
+use App\Models\Perencanaan\PeriodePenilaian;
 use App\Models\User;
-use App\Services\Export\ExcelExportService;
-use Symfony\Component\HttpFoundation\StreamedResponse;
+use App\Services\Risiko\SkalaRisikoService;
+use Illuminate\Support\Facades\DB;
 
 class DashboardService
 {
+    private const ZONE_DESCRIPTIONS = [
+        SkalaRisikoService::ZONA_MERAH => 'Perlu mitigasi prioritas pimpinan daerah',
+        SkalaRisikoService::ZONA_ORANYE => 'Perlu pengendalian dan monitoring ketat OPD',
+        SkalaRisikoService::ZONA_KUNING => 'Perlu rencana tindak pengendalian terukur',
+        SkalaRisikoService::ZONA_HIJAU_MUDA => 'Pemantauan pengendalian berkala',
+        SkalaRisikoService::ZONA_HIJAU_TUA => 'Tingkat risiko sangat rendah / terkendali',
+    ];
+
+    public function __construct(
+        protected SkalaRisikoService $skala
+    ) {}
+
     /**
-     * @return array<string, int|float>
+     * @return array<string, mixed>
      */
     public function getSummaryStats(User $viewer): array
     {
+        $activePeriode = PeriodePenilaian::aktif()
+            ->orderByDesc('tahun_penilaian')
+            ->first(['id', 'nama_periode', 'tahun_penilaian']);
+
+        $zoneCounts = $this->aggregateResidualRiskZones($activePeriode?->id);
+        $highRiskCount = ($zoneCounts[SkalaRisikoService::ZONA_MERAH] ?? 0)
+            + ($zoneCounts[SkalaRisikoService::ZONA_ORANYE] ?? 0);
+
         return [
             'total_instansi' => Opd::count(),
             'active_instansi' => Opd::where('is_active', true)->count(),
             'total_pegawai' => $this->countNonGhostUsers($viewer),
-            'total_iku' => IndikatorPenilaian::where('jenis', 'IKU')->count(),
-            'mitigation_rate' => 82,
-            'high_risk_count' => 18,
-            'spip_score' => 3.24,
+            'total_iku' => $activePeriode
+                ? IndikatorPenilaian::where('jenis', 'IKU')
+                    ->where('periode_penilaian_id', $activePeriode->id)
+                    ->count()
+                : 0,
+            'high_risk_count' => $highRiskCount,
+            'active_periode' => $activePeriode ? [
+                'id' => (string) $activePeriode->id,
+                'nama_periode' => (string) $activePeriode->nama_periode,
+                'tahun_penilaian' => (int) $activePeriode->tahun_penilaian,
+            ] : null,
+            'risk_distribution' => $this->formatRiskDistribution($zoneCounts),
         ];
     }
 
-    public function streamExport(User $viewer, ExcelExportService $exportService): StreamedResponse
+    /**
+     * Aggregate Form 3b and 3c residual risk score counts by SkalaRisikoService zone.
+     *
+     * @return array<string, int>
+     */
+    private function aggregateResidualRiskZones(?string $periodeId): array
     {
-        $totalOpd = Opd::count();
-        $activeOpd = Opd::where('is_active', true)->count();
-        $totalUsers = $this->countNonGhostUsers($viewer);
+        $zoneCounts = array_fill_keys(array_keys(SkalaRisikoService::ZONA_CONFIG), 0);
+        if (! $periodeId) {
+            return $zoneCounts;
+        }
 
-        $metadata = [
-            'Tahun Anggaran' => (string) date('Y'),
-            'Total Profil Risiko Pemda' => '148 Risiko (82% Memiliki Rencana Mitigasi)',
-            'Risiko Kritis & Prioritas' => '18 Rekomendasi Pengawasan Khusus Pimpinan',
-            'Indeks Maturitas SPIP' => '3.24 (Predikat Terintegrasi Sangat Baik)',
-            'Kepatuhan Instansi OPD' => sprintf('%d dari %d OPD Aktif (%d%%)', $activeOpd, $totalOpd, $totalOpd > 0 ? (int) round(($activeOpd / $totalOpd) * 100) : 100),
-            'Total Pegawai Terdaftar' => sprintf('%d Pegawai', $totalUsers),
+        $sources = [
+            ['identifikasi_risiko_opd_items', 'identifikasi_risiko_opds', 'identifikasi_risiko_opd_id', 'risiko_opd_item_id'],
+            ['identifikasi_risiko_opd_operasional_items', 'identifikasi_risiko_opd_operasionals', 'identifikasi_risiko_opd_operasional_id', 'risiko_operasional_item_id'],
         ];
 
-        $headers = [
-            'No',
-            'Kode Instansi',
-            'Nama Perangkat Daerah (OPD)',
-            'Kategori / Jenis',
-            'Kepala / Pimpinan OPD',
-            'Jumlah Pegawai Terdaftar',
-            'Status Operasional',
-        ];
+        foreach ($sources as [$itemTable, $docTable, $docKey, $analysisKey]) {
+            $grouped = DB::table($itemTable.' as i')
+                ->join($docTable.' as d', 'd.id', '=', 'i.'.$docKey)
+                ->join('analisis_risikos as a', 'a.'.$analysisKey, '=', 'i.id')
+                ->where('d.periode_penilaian_id', $periodeId)
+                ->whereBetween('a.residual_kemungkinan', [1, 5])
+                ->whereBetween('a.residual_dampak', [1, 5])
+                ->select('a.residual_kemungkinan', 'a.residual_dampak', DB::raw('COUNT(*) as total'))
+                ->groupBy('a.residual_kemungkinan', 'a.residual_dampak')
+                ->get();
 
-        $query = Opd::withCount('users')->orderBy('urutan', 'asc')->orderBy('nama', 'asc');
-
-        $generator = function () use ($query) {
-            $no = 1;
-            foreach ($query->lazy(200) as $opd) {
-                yield [
-                    $no++,
-                    $opd->kode,
-                    $opd->nama,
-                    $opd->kategori,
-                    $opd->kepala ?? '-',
-                    $opd->users_count ?? 0,
-                    $opd->is_active ? 'Aktif' : 'Nonaktif',
-                ];
+            foreach ($grouped as $row) {
+                $score = $this->skala->hitung((int) $row->residual_kemungkinan, (int) $row->residual_dampak);
+                $zona = $this->skala->zona($score);
+                if ($zona !== null && isset($zoneCounts[$zona])) {
+                    $zoneCounts[$zona] += (int) $row->total;
+                }
             }
-        };
+        }
 
-        return $exportService->streamExport(
-            filename: 'Laporan_Ringkasan_Eksekutif_PEMDA',
-            title: 'LAPORAN RINGKASAN EKSEKUTIF TATA KELOLA PEMERINTAH DAERAH',
-            headers: $headers,
-            rows: $generator(),
-            metadata: $metadata
-        );
+        return $zoneCounts;
+    }
+
+    /**
+     * @param  array<string, int>  $zoneCounts
+     * @return list<array<string, int|string>>
+     */
+    private function formatRiskDistribution(array $zoneCounts): array
+    {
+        $distribution = [];
+        foreach (SkalaRisikoService::ZONA_CONFIG as $id => $config) {
+            $distribution[] = [
+                'id' => $config['id'],
+                'name' => $config['short_label'],
+                'label' => $config['label'],
+                'range' => $config['range'],
+                'color' => $config['color'],
+                'desc' => self::ZONE_DESCRIPTIONS[$id] ?? $config['label'],
+                'value' => $zoneCounts[$id] ?? 0,
+            ];
+        }
+
+        return $distribution;
     }
 
     private function countNonGhostUsers(User $viewer): int

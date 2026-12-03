@@ -35,7 +35,7 @@ export function Dashboard() {
 
   function handleRefresh() {
     refetch()
-    queryClient.invalidateQueries({ queryKey: ['dashboard-audit-logs'] })
+    queryClient.invalidateQueries({ queryKey: ['dashboard-recent-activities'] })
     queryClient.invalidateQueries({ queryKey: ['risiko-pending-counts'] })
   }
 
@@ -43,7 +43,7 @@ export function Dashboard() {
   const kpiItems: KpiStatItem[] = [
     {
       title: 'Jumlah OPD',
-      value: dashStats?.total_instansi ?? 0,
+      value: dashStats?.active_instansi ?? 0,
       icon: Building2,
       color: 'bg-blue-500/10 text-blue-600 dark:text-blue-400',
 
@@ -57,7 +57,7 @@ export function Dashboard() {
     },
     {
       title: 'Risiko Tinggi & Kritis',
-      value: dashStats?.high_risk_count ?? 18,
+      value: dashStats?.high_risk_count ?? 0,
       icon: ShieldAlert,
       color: 'bg-rose-500/10 text-rose-600 dark:text-rose-400',
       valueColor: 'text-rose-600 dark:text-rose-400',
@@ -119,7 +119,11 @@ export function Dashboard() {
 
         {/* Dashboard Content Grid: Risk Heatmap & Recent Activity Feed */}
         <div className='grid grid-cols-1 gap-4 lg:grid-cols-6'>
-          <RiskHeatmap />
+          <RiskHeatmap
+            distribution={dashStats?.risk_distribution}
+            activePeriode={dashStats?.active_periode}
+            isLoading={isLoadingStats}
+          />
           <RecentActivityFeed />
         </div>
       </Main>
