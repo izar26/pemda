@@ -8,6 +8,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
+import { usePeriodeStatus } from '@/hooks/use-periode-status'
 import { usePermissions } from '@/hooks/use-permissions'
 import type { AuditorWithAssignments } from '@/services/penugasan-auditor-service'
 import { usePenugasan } from './penugasan-provider'
@@ -19,10 +20,11 @@ interface DataTableRowActionsProps {
 export function DataTableRowActions({ row }: DataTableRowActionsProps) {
   const { setOpen, setCurrentRow } = usePenugasan()
   const { hasPermission } = usePermissions()
+  const { isExpired } = usePeriodeStatus()
   const auditor = row.original
 
-  const canEdit = hasPermission('penugasan_evaluator.edit')
-  const canDelete = hasPermission('penugasan_evaluator.delete')
+  const canEdit = hasPermission('penugasan_evaluator.edit') && !isExpired
+  const canDelete = hasPermission('penugasan_evaluator.delete') && !isExpired
   const hasAssignments = (auditor.auditor_assignments?.length ?? 0) > 0
 
   if (!canEdit && !canDelete) return null

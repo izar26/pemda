@@ -123,6 +123,20 @@ export const perencanaanService = {
   },
 
   /**
+   * Extend or revoke grace period ('PERIODE TOLERANSI') for an evaluation period
+   */
+  async extendPeriode(
+    id: string,
+    payload: { tanggal_perpanjangan: string | null; catatan_perpanjangan?: string | null }
+  ): Promise<PeriodePenilaianItem> {
+    const response = await apiClient.patch<{ message: string; data: PeriodePenilaianItem }>(
+      `/perencanaan/periode/${id}/extend`,
+      payload
+    )
+    return response.data.data
+  },
+
+  /**
    * Delete an evaluation period
    */
   async deletePeriode(id: string): Promise<{ message: string }> {

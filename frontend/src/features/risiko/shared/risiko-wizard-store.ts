@@ -6,6 +6,7 @@ import { perencanaanService } from '@/services/perencanaan-service'
 import { risikoService } from '@/services/risiko-service'
 import { create } from 'zustand'
 import { useAuthStore } from '@/stores/auth-store'
+import { resolvePeriodeTimePhase } from '@/hooks/use-periode-status'
 
 export type RisikoWizardStepId =
   | '2b'
@@ -478,14 +479,25 @@ export function useRisikoWizardProgress(enabled = true) {
   const activeRouteStep = RISIKO_WIZARD_STEPS.find((s) =>
     pathname.startsWith(s.url)
   )
+  const activePeriodePhase = resolvePeriodeTimePhase(activePeriode)
+  const isPeriodeExpired = Boolean(
+    readiness?.is_periode_kadaluarsa ??
+      (activePeriode && activePeriodePhase === 'kadaluarsa')
+  )
+  const isPeriodeTolerance = Boolean(
+    readiness?.is_masa_toleransi ??
+      (activePeriode && activePeriodePhase === 'toleransi')
+  )
   const editableForms = readiness?.editable_forms ?? []
-  const isCurrentFormLocked = readiness
-    ? isDraftSubmission
-      ? false
-      : activeRouteStep
-        ? !editableForms.includes(activeRouteStep.id)
-        : readiness.is_locked
-    : false
+  const isCurrentFormLocked = isPeriodeExpired
+    ? true
+    : readiness
+      ? isDraftSubmission
+        ? false
+        : activeRouteStep
+          ? !editableForms.includes(activeRouteStep.id)
+          : readiness.is_locked
+      : false
 
   const completedCount = steps.filter((s) => s.isCompleted).length
   const totalSteps = steps.length
@@ -522,6 +534,8 @@ export function useRisikoWizardProgress(enabled = true) {
     refetch3C,
     hasAuditor: Boolean(readiness?.has_auditor),
     isLocked: isCurrentFormLocked,
+    isPeriodeExpired,
+    isPeriodeTolerance,
     submissionStatus: readiness ? readiness.status : 'draft',
     isLoading:
       isLoadingPeriode ||

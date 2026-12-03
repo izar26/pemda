@@ -5,12 +5,14 @@ declare(strict_types=1);
 namespace App\Http\Controllers\Api\Perencanaan;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Perencanaan\ExtendPeriodePenilaianRequest;
 use App\Http\Requests\Perencanaan\StorePeriodePenilaianRequest;
 use App\Http\Requests\Perencanaan\SwitchTahunPeriodeRequest;
 use App\Http\Requests\Perencanaan\UpdatePeriodePenilaianRequest;
 use App\Http\Resources\Perencanaan\PeriodePenilaianResource;
 use App\Models\Perencanaan\PeriodePenilaian;
 use App\Services\Perencanaan\PeriodePenilaianService;
+use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
@@ -172,6 +174,28 @@ class PeriodePenilaianController extends Controller
 
         return response()->json([
             'message' => "Tahun penilaian berhasil diubah ke {$updated->tahun_penilaian} ({$updated->nama_periode}).",
+            'data' => new PeriodePenilaianResource($updated),
+        ]);
+    }
+
+    /**
+     * Set or revoke grace period ('PERIODE TOLERANSI') for an evaluation period.
+     */
+    public function extend(ExtendPeriodePenilaianRequest $request, PeriodePenilaian $periode): JsonResponse
+    {
+        $validated = $request->validated();
+        $updated = $this->periodeService->extendPeriode(
+            $periode,
+            $validated['tanggal_perpanjangan'] ?? null,
+            $validated['catatan_perpanjangan'] ?? null
+        );
+
+        $message = $updated->tanggal_perpanjangan
+            ? 'Masa perpanjangan (Periode Toleransi) berhasil ditetapkan hingga '.Carbon::parse($updated->tanggal_perpanjangan)->format('d/m/Y').'.'
+            : 'Masa perpanjangan (Periode Toleransi) berhasil dicabut.';
+
+        return response()->json([
+            'message' => $message,
             'data' => new PeriodePenilaianResource($updated),
         ]);
     }

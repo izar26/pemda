@@ -4,6 +4,7 @@ import { History, Loader2 } from 'lucide-react'
 import { ConfirmDialog } from '@/components/confirm-dialog'
 import { Button } from '@/components/ui/button'
 import { RISIKO_WIZARD_STEPS } from '@/features/risiko/shared/risiko-wizard-store'
+import { usePeriodeStatus } from '@/hooks/use-periode-status'
 import { usePermissions } from '@/hooks/use-permissions'
 import {
   pengajuanRisikoService,
@@ -185,7 +186,10 @@ export function ReviewRisikoWizard({
       ? Math.round((approvedCount / requiredSteps.length) * 100)
       : 0
 
+  const { isExpired: isPeriodeExpired } = usePeriodeStatus()
+
   const canDecideCurrentStep =
+    !isPeriodeExpired &&
     !isDraftSubmission &&
     submission?.status !== 'approved' &&
     ((isKepalaViewer && canActAsKepalaOpd && currentItemTier === 'kepala_opd') ||
@@ -193,6 +197,7 @@ export function ReviewRisikoWizard({
       (isPengawasViewer && canActAsPengawas && currentItemTier === 'pengawas'))
 
   const showForwardBanner =
+    !isPeriodeExpired &&
     !isDraftSubmission &&
     submission?.status !== 'approved' &&
     submission?.current_tier === viewerTier &&

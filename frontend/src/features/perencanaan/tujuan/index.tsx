@@ -12,6 +12,7 @@ import { Header } from '@/components/layout/header'
 import { NavbarStatus } from '@/components/layout/navbar-status'
 import { Main } from '@/components/layout/main'
 import { PageHeader } from '@/components/layout/page-header'
+import { PeriodeStatusBanner } from '@/components/periode-status-banner'
 import { ProfileDropdown } from '@/components/profile-dropdown'
 import { Search } from '@/components/search'
 import { ThemeSwitch } from '@/components/theme-switch'
@@ -215,6 +216,8 @@ function TujuanContent() {
             <TujuanPrimaryButtons />
           </div>
         </PageHeader>
+
+        <PeriodeStatusBanner />
 
         {/* KPI Summary Cards (Dihilangkan untuk role OPD) */}
         {!isOpdRole && (

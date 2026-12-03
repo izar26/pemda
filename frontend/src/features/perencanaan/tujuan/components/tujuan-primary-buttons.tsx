@@ -1,14 +1,16 @@
 import { Copy, Plus } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { usePeriodeStatus } from '@/hooks/use-periode-status'
 import { usePermissions } from '@/hooks/use-permissions'
 import { useTujuan } from './tujuan-provider'
 
 export function TujuanPrimaryButtons() {
   const { setOpen, setCurrentRow } = useTujuan()
   const { hasPermission } = usePermissions()
+  const { isExpired } = usePeriodeStatus()
 
-  const canCopy = hasPermission('tujuan.copy')
-  const canCreate = hasPermission('tujuan.create')
+  const canCopy = hasPermission('tujuan.copy') && !isExpired
+  const canCreate = hasPermission('tujuan.create') && !isExpired
 
   if (!canCopy && !canCreate) {
     return null

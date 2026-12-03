@@ -10,6 +10,7 @@ use App\Models\Risiko\KonteksPenilaian;
 use App\Models\Risiko\PengajuanPenilaianRisiko;
 use App\Models\User;
 use App\Traits\Auditable;
+use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -34,6 +35,8 @@ class PeriodePenilaian extends Model
         'tahun_penilaian',
         'tanggal_mulai',
         'tanggal_akhir',
+        'tanggal_perpanjangan',
+        'catatan_perpanjangan',
         'status',
         'keterangan',
         'created_by',
@@ -45,6 +48,7 @@ class PeriodePenilaian extends Model
         'tahun_penilaian' => 'integer',
         'tanggal_mulai' => 'date:Y-m-d',
         'tanggal_akhir' => 'date:Y-m-d',
+        'tanggal_perpanjangan' => 'date:Y-m-d',
     ];
 
     /**
@@ -289,6 +293,46 @@ class PeriodePenilaian extends Model
     public function isAktif(): bool
     {
         return $this->status === 'aktif';
+    }
+
+    /**
+     * Resolve effective deadline considering optional extension date.
+     */
+    public function getEffectiveEndDate(): ?Carbon
+    {
+        $date = $this->tanggal_perpanjangan ?? $this->tanggal_akhir;
+
+        return $date ? Carbon::parse($date)->startOfDay() : null;
+    }
+
+    /**
+     * Determine current deadline phase: normal, toleransi, or kadaluarsa.
+     */
+    public function resolveTimePhase(?Carbon $today = null): string
+    {
+        $ref = ($today ?? Carbon::today())->copy()->startOfDay();
+        $end = $this->tanggal_akhir ? Carbon::parse($this->tanggal_akhir)->startOfDay() : null;
+        $ext = $this->tanggal_perpanjangan ? Carbon::parse($this->tanggal_perpanjangan)->startOfDay() : null;
+
+        if ($end && $ref->lte($end)) {
+            return 'normal';
+        }
+
+        if ($end && $ext && $ref->gt($end) && $ref->lte($ext)) {
+            return 'toleransi';
+        }
+
+        return 'kadaluarsa';
+    }
+
+    public function isInTolerance(?Carbon $today = null): bool
+    {
+        return $this->isAktif() && $this->resolveTimePhase($today) === 'toleransi';
+    }
+
+    public function isExpired(?Carbon $today = null): bool
+    {
+        return $this->isAktif() && $this->resolveTimePhase($today) === 'kadaluarsa';
     }
 
     /**

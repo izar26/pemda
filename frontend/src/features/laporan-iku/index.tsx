@@ -3,6 +3,7 @@ import { ConfigDrawer } from '@/components/config-drawer'
 import { Header } from '@/components/layout/header'
 import { Main } from '@/components/layout/main'
 import { NavbarStatus } from '@/components/layout/navbar-status'
+import { PeriodeStatusBanner } from '@/components/periode-status-banner'
 import { ProfileDropdown } from '@/components/profile-dropdown'
 import { Search } from '@/components/search'
 import { ThemeSwitch } from '@/components/theme-switch'
@@ -101,6 +102,8 @@ export function LaporanIkuFeature() {
           onPrint={handlePrint}
           onExportExcel={handleExportExcel}
         />
+
+        <PeriodeStatusBanner className='print:hidden' />
 
         <LaporanIkuFilterBar
           effectiveOpdId={effectiveOpdId}

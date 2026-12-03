@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { isAxiosError } from 'axios'
 import { toast } from 'sonner'
+import { usePeriodeStatus } from '@/hooks/use-periode-status'
 import { laporanIkuService } from '@/services/laporan-iku-service'
 import type {
   KeterjadianRisikoValue,
@@ -78,7 +79,8 @@ export function useLaporanIku() {
     }
   }
 
-  const canEdit = Boolean(serverData?.permissions?.can_edit)
+  const { isExpired: isPeriodeExpired } = usePeriodeStatus()
+  const canEdit = Boolean(serverData?.permissions?.can_edit) && !isPeriodeExpired
   const canExport = Boolean(serverData?.permissions?.can_export ?? true)
 
   useEffect(() => {

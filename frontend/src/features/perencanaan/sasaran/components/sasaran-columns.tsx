@@ -17,6 +17,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
+import { usePeriodeStatus } from '@/hooks/use-periode-status'
 import { usePermissions } from '@/hooks/use-permissions'
 import { useSasaran } from './sasaran-provider'
 
@@ -27,8 +28,9 @@ interface CellProps {
 function SasaranRowActions({ row }: CellProps) {
   const { setOpen, setCurrentRow } = useSasaran()
   const { hasPermission } = usePermissions()
-  const canEdit = hasPermission('sasaran.edit')
-  const canDelete = hasPermission('sasaran.delete')
+  const { isExpired } = usePeriodeStatus()
+  const canEdit = hasPermission('sasaran.edit') && !isExpired
+  const canDelete = hasPermission('sasaran.delete') && !isExpired
   const item = row.original
 
   if (!canEdit && !canDelete) {

@@ -10,6 +10,7 @@ import {
   Send,
 } from 'lucide-react'
 import { toast } from 'sonner'
+import { usePeriodeStatus } from '@/hooks/use-periode-status'
 import { cn } from '@/lib/utils'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -94,6 +95,10 @@ export function RisikoWizardHeader({
 
   const navigate = useNavigate()
   const redirectedKeyRef = useRef<string | null>(null)
+  const { isExpired: isPeriodeExpiredFromActive } = usePeriodeStatus()
+  const isPeriodeExpired = Boolean(
+    readiness?.is_periode_kadaluarsa ?? isPeriodeExpiredFromActive
+  )
 
   const currentIndex = steps.findIndex((s) => s.id === currentStepId)
   const activeStep = steps[currentIndex] || steps[0]
@@ -151,7 +156,7 @@ export function RisikoWizardHeader({
   const editableForms = readiness?.editable_forms ?? []
   const revisionFormsCount = readiness?.revision_forms_count ?? 0
   const isCurrentFormInRevision =
-    !isDraft && editableForms.includes(String(currentStepId))
+    !isPeriodeExpired && !isDraft && editableForms.includes(String(currentStepId))
   const currentFormRevisionNote =
     readiness?.rejection_notes?.[String(currentStepId)] ||
     readiness?.form_details?.[String(currentStepId)]?.catatan_kepala_opd ||
@@ -257,7 +262,7 @@ export function RisikoWizardHeader({
             </div>
 
             {/* 1. Operator: Submit to Kepala OPD Button (Strictly requires 14/14 complete) */}
-            {showOperatorSubmitButton && completedCount === totalSteps && (
+            {!isPeriodeExpired && showOperatorSubmitButton && completedCount === totalSteps && (
               <Button
                 type='button'
                 size='sm'
@@ -270,7 +275,7 @@ export function RisikoWizardHeader({
             )}
 
             {/* 2. Kepala OPD: Review Decision Button */}
-            {showKepalaReviewButton && (
+            {!isPeriodeExpired && showKepalaReviewButton && (
               <Button
                 type='button'
                 size='sm'
@@ -283,7 +288,7 @@ export function RisikoWizardHeader({
             )}
 
             {/* 3. Kepala OPD: Delegate Auditor Revision to Operator Button */}
-            {showKepalaDelegateButton && (
+            {!isPeriodeExpired && showKepalaDelegateButton && (
               <Button
                 type='button'
                 size='sm'

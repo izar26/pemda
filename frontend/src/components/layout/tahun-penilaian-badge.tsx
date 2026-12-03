@@ -97,16 +97,35 @@ export function TahunPenilaianBadge() {
 
   // Case 2: Active evaluation period exists
   const sisaHari = activePeriode.sisa_hari
+  const faseWaktu = activePeriode.fase_waktu ?? (
+    activePeriode.is_masa_toleransi
+      ? 'toleransi'
+      : activePeriode.is_kadaluarsa
+      ? 'kadaluarsa'
+      : sisaHari !== null && sisaHari !== undefined && sisaHari < 0
+      ? activePeriode.tanggal_perpanjangan
+        ? 'toleransi'
+        : 'kadaluarsa'
+      : 'normal'
+  )
+  const sisaHariEfektif = activePeriode.sisa_hari_efektif ?? activePeriode.sisa_hari_toleransi ?? sisaHari
 
   let sisaHariBadge = null
-  if (sisaHari !== null && sisaHari !== undefined) {
-    if (sisaHari < 0) {
-      sisaHariBadge = (
-        <Badge variant='outline' className='bg-red-500/10 text-red-600 dark:text-red-400 border-red-500/20 text-[10px] px-1.5 py-0'>
-          Lewat {Math.abs(sisaHari)} Hari
-        </Badge>
-      )
-    } else if (sisaHari <= 30) {
+  if (faseWaktu === 'toleransi') {
+    sisaHariBadge = (
+      <Badge variant='outline' className='bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-500/40 text-[10px] px-1.5 py-0 font-bold'>
+        PERIODE TOLERANSI {sisaHariEfektif !== null && sisaHariEfektif !== undefined ? `(${sisaHariEfektif}h)` : ''}
+      </Badge>
+    )
+  } else if (faseWaktu === 'kadaluarsa' || (sisaHari !== null && sisaHari !== undefined && sisaHari < 0)) {
+    const overdueDays = Math.abs(sisaHariEfektif ?? sisaHari ?? 0)
+    sisaHariBadge = (
+      <Badge variant='outline' className='bg-red-500/10 text-red-600 dark:text-red-400 border-red-500/30 text-[10px] px-1.5 py-0 font-bold'>
+        Kadaluarsa ({overdueDays > 0 ? `Lewat ${overdueDays} Hari` : 'Terkunci'})
+      </Badge>
+    )
+  } else if (sisaHari !== null && sisaHari !== undefined) {
+    if (sisaHari <= 30) {
       sisaHariBadge = (
         <Badge variant='outline' className='bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/20 text-[10px] px-1.5 py-0'>
           {sisaHari} Hari Tersisa
@@ -143,27 +162,33 @@ export function TahunPenilaianBadge() {
           </span>
 
           {/* Sisa Waktu Penilaian */}
-          {sisaHari !== null && sisaHari !== undefined && (
+          {(sisaHariEfektif !== null && sisaHariEfektif !== undefined) && (
             <>
               <span className='text-muted-foreground/40 shrink-0'>•</span>
               <span
                 className={cn(
                   'inline-flex items-center gap-1 font-semibold whitespace-nowrap transition-colors',
-                  sisaHari < 0
+                  faseWaktu === 'kadaluarsa'
                     ? 'text-rose-600 dark:text-rose-400'
-                    : sisaHari <= 30
+                    : faseWaktu === 'toleransi' || (sisaHariEfektif <= 30)
                     ? 'text-amber-600 dark:text-amber-400'
                     : 'text-emerald-600 dark:text-emerald-400'
                 )}
               >
                 <Clock className='h-3 w-3 shrink-0' />
                 <span className='hidden sm:inline'>
-                  {sisaHari < 0
-                    ? `Lewat ${Math.abs(sisaHari)} Hari`
-                    : `${sisaHari} Hari Lagi`}
+                  {faseWaktu === 'toleransi'
+                    ? `PERIODE TOLERANSI (${sisaHariEfektif}h)`
+                    : faseWaktu === 'kadaluarsa'
+                    ? `Kadaluarsa (${Math.abs(sisaHariEfektif)}h)`
+                    : `${sisaHariEfektif} Hari Lagi`}
                 </span>
                 <span className='inline sm:hidden'>
-                  {sisaHari < 0 ? `-${Math.abs(sisaHari)}h` : `${sisaHari}h`}
+                  {faseWaktu === 'toleransi'
+                    ? `Toleransi ${sisaHariEfektif}h`
+                    : faseWaktu === 'kadaluarsa'
+                    ? `Exp -${Math.abs(sisaHariEfektif)}h`
+                    : `${sisaHariEfektif}h`}
                 </span>
               </span>
             </>
@@ -230,6 +255,26 @@ export function TahunPenilaianBadge() {
                 </span>
                 {sisaHariBadge}
               </div>
+            </div>
+          )}
+
+          {activePeriode.tanggal_perpanjangan && (
+            <div className='rounded-md border border-amber-500/30 bg-amber-500/10 p-2.5 text-[11px] text-amber-900 dark:text-amber-200 space-y-1'>
+              <div className='flex items-center justify-between gap-2 font-semibold'>
+                <span>Batas Perpanjangan:</span>
+                <span>{activePeriode.tanggal_perpanjangan}</span>
+              </div>
+              {activePeriode.catatan_perpanjangan && (
+                <p className='italic text-amber-800/90 dark:text-amber-300/90'>
+                  {activePeriode.catatan_perpanjangan}
+                </p>
+              )}
+            </div>
+          )}
+
+          {faseWaktu === 'kadaluarsa' && (
+            <div className='rounded-md border border-destructive/30 bg-destructive/10 p-2.5 text-[11px] text-destructive leading-relaxed'>
+              Periode pengisian telah kadaluarsa. Seluruh formulir berstatus read-only hingga diperpanjang.
             </div>
           )}
 

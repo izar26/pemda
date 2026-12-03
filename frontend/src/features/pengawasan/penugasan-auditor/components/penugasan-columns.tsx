@@ -7,6 +7,7 @@ import {
 } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { DataTableColumnHeader } from '@/components/data-table'
+import { usePeriodeStatus } from '@/hooks/use-periode-status'
 import { usePermissions } from '@/hooks/use-permissions'
 import type { AuditorWithAssignments } from '@/services/penugasan-auditor-service'
 import { DataTableRowActions } from './data-table-row-actions'
@@ -14,8 +15,9 @@ import { usePenugasan } from './penugasan-provider'
 
 function OpdBinaanCell({ row }: { row: { original: AuditorWithAssignments } }) {
   const { hasPermission } = usePermissions()
+  const { isExpired } = usePeriodeStatus()
   const { setSelectedAssignment, setOpen } = usePenugasan()
-  const canDelete = hasPermission('penugasan_evaluator.delete')
+  const canDelete = hasPermission('penugasan_evaluator.delete') && !isExpired
 
   const assignments = row.original.auditor_assignments || []
 

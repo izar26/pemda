@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { toast } from 'sonner'
+import { usePeriodeStatus } from '@/hooks/use-periode-status'
 import { usePermissions } from '@/hooks/use-permissions'
 import { perencanaanService } from '@/services/perencanaan-service'
 import type {
@@ -29,10 +30,11 @@ export function useTujuanTableState({
 }: UseTujuanTableStateParams) {
   const { setTableFilters } = useTujuan()
   const { hasPermission } = usePermissions()
+  const { isExpired } = usePeriodeStatus()
 
-  const canCreate = hasPermission('tujuan.create')
-  const canEdit = hasPermission('tujuan.edit')
-  const canDelete = hasPermission('tujuan.delete')
+  const canCreate = hasPermission('tujuan.create') && !isExpired
+  const canEdit = hasPermission('tujuan.edit') && !isExpired
+  const canDelete = hasPermission('tujuan.delete') && !isExpired
 
   // Local optimistic state for instant drag-and-drop feedback
   const [localTujuans, setLocalTujuans] = useState<TujuanPenilaianItem[]>(data)

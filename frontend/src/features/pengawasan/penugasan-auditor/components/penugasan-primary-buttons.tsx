@@ -1,13 +1,15 @@
 import { Plus } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { usePeriodeStatus } from '@/hooks/use-periode-status'
 import { usePermissions } from '@/hooks/use-permissions'
 import { usePenugasan } from './penugasan-provider'
 
 export function PenugasanPrimaryButtons() {
   const { setOpen, setCurrentRow } = usePenugasan()
   const { hasPermission } = usePermissions()
+  const { isExpired } = usePeriodeStatus()
 
-  if (!hasPermission('penugasan_evaluator.create')) return null
+  if (!hasPermission('penugasan_evaluator.create') || isExpired) return null
 
   return (
     <Button

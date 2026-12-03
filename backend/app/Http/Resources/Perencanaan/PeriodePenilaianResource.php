@@ -23,11 +23,13 @@ class PeriodePenilaianResource extends JsonResource
     {
         $today = Carbon::today();
         $endDate = $this->tanggal_akhir ? Carbon::parse($this->tanggal_akhir)->startOfDay() : null;
-        $sisaHari = null;
+        $extDate = $this->tanggal_perpanjangan ? Carbon::parse($this->tanggal_perpanjangan)->startOfDay() : null;
+        $effectiveEnd = $this->getEffectiveEndDate();
 
-        if ($endDate) {
-            $sisaHari = (int) $today->diffInDays($endDate, false); // can be negative if past deadline
-        }
+        $sisaHari = $endDate ? (int) $today->diffInDays($endDate, false) : null;
+        $sisaHariToleransi = $extDate ? (int) $today->diffInDays($extDate, false) : null;
+        $sisaHariEfektif = $effectiveEnd ? (int) $today->diffInDays($effectiveEnd, false) : null;
+        $faseWaktu = $this->resolveTimePhase($today);
 
         return [
             'id' => $this->id,
@@ -39,6 +41,12 @@ class PeriodePenilaianResource extends JsonResource
             'daftar_tahun' => range($this->tahun_mulai, $this->tahun_akhir),
             'tanggal_mulai' => $this->tanggal_mulai ? Carbon::parse($this->tanggal_mulai)->format('Y-m-d') : null,
             'tanggal_akhir' => $this->tanggal_akhir ? Carbon::parse($this->tanggal_akhir)->format('Y-m-d') : null,
+            'tanggal_perpanjangan' => $extDate?->format('Y-m-d'),
+            'catatan_perpanjangan' => $this->catatan_perpanjangan,
+            'batas_akhir_efektif' => $effectiveEnd?->format('Y-m-d'),
+            'fase_waktu' => $faseWaktu,
+            'is_masa_toleransi' => $this->isInTolerance($today),
+            'is_kadaluarsa' => $this->isExpired($today),
             'status' => $this->status,
             'is_aktif' => $this->status === 'aktif',
             'has_transactions' => $this->hasRisikoTransactions(),
@@ -47,6 +55,8 @@ class PeriodePenilaianResource extends JsonResource
             'risiko_transactions_count' => $this->getRisikoTransactionsCount(),
             'transaction_counts' => $this->getTransactionCounts(),
             'sisa_hari' => $sisaHari,
+            'sisa_hari_toleransi' => $sisaHariToleransi,
+            'sisa_hari_efektif' => $sisaHariEfektif,
             'keterangan' => $this->keterangan,
             'created_by' => $this->created_by,
             'creator' => $this->whenLoaded('creator', function () {

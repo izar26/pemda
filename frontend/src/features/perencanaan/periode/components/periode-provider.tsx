@@ -2,7 +2,13 @@ import React, { useState } from 'react'
 import useDialogState from '@/hooks/use-dialog-state'
 import type { PeriodePenilaianItem } from '@/types/perencanaan'
 
-export type PeriodeDialogType = 'create' | 'edit' | 'delete' | 'activate' | 'switch-year'
+export type PeriodeDialogType =
+  | 'create'
+  | 'edit'
+  | 'delete'
+  | 'activate'
+  | 'switch-year'
+  | 'extend'
 
 interface PeriodeContextType {
   open: PeriodeDialogType | null

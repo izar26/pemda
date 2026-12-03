@@ -1,14 +1,16 @@
 import { Copy, Plus } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { usePeriodeStatus } from '@/hooks/use-periode-status'
 import { usePermissions } from '@/hooks/use-permissions'
 import { useIku } from './iku-provider'
 
 export function IkuPrimaryButtons() {
   const { setOpen, setCurrentRow } = useIku()
   const { hasPermission } = usePermissions()
+  const { isExpired } = usePeriodeStatus()
 
-  const canCopy = hasPermission('iku.copy')
-  const canCreate = hasPermission('iku.create')
+  const canCopy = hasPermission('iku.copy') && !isExpired
+  const canCreate = hasPermission('iku.create') && !isExpired
 
   if (!canCopy && !canCreate) {
     return null

@@ -228,6 +228,11 @@ export interface ReadinessResponse {
   missing_forms: MissingFormInfo[]
   is_ready_to_submit: boolean
   is_locked: boolean
+  is_periode_kadaluarsa?: boolean
+  is_masa_toleransi?: boolean
+  periode_fase?: 'normal' | 'toleransi' | 'kadaluarsa'
+  periode_batas_efektif?: string | null
+  periode_catatan_perpanjangan?: string | null
   is_locked_for_operator: boolean
   can_submit_to_kepala: boolean
   can_review_kepala: boolean

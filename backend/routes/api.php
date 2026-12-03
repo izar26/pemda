@@ -175,37 +175,40 @@ Route::middleware(['auth:sanctum', 'two_factor.fully_authenticated'])->group(fun
         Route::get('/periode/export', [PeriodePenilaianController::class, 'export']);
         Route::patch('/periode/{periode}/activate', [PeriodePenilaianController::class, 'activate'])->whereUuid('periode');
         Route::patch('/periode/{periode}/switch-tahun', [PeriodePenilaianController::class, 'switchTahun'])->whereUuid('periode');
+        Route::patch('/periode/{periode}/extend', [PeriodePenilaianController::class, 'extend'])->whereUuid('periode');
         Route::apiResource('/periode', PeriodePenilaianController::class)->parameters(['periode' => 'periode'])->whereUuid('periode');
 
-        // Fitur 14: Data Tujuan Renstra OPD
-        Route::get('/tujuan/stats', [TujuanPenilaianController::class, 'stats']);
-        Route::get('/tujuan/export', [TujuanPenilaianController::class, 'export']);
-        Route::post('/tujuan/copy', [TujuanPenilaianController::class, 'copy']);
-        Route::post('/tujuan/reorder', [TujuanPenilaianController::class, 'reorder']);
-        Route::apiResource('/tujuan', TujuanPenilaianController::class)->parameters(['tujuan' => 'tujuan'])->whereUuid('tujuan');
-        Route::get('/tujuan/{tujuan}/indikators', [TujuanIndikatorController::class, 'index'])->whereUuid('tujuan');
-        Route::post('/tujuan/{tujuan}/indikators', [TujuanIndikatorController::class, 'store'])->whereUuid('tujuan');
-        Route::post('/tujuan/{tujuan}/indikators/reorder', [TujuanIndikatorController::class, 'reorder'])->whereUuid('tujuan');
-        Route::put('/tujuan/{tujuan}/indikators/{indikator}', [TujuanIndikatorController::class, 'update'])->whereUuid(['tujuan', 'indikator']);
-        Route::delete('/tujuan/{tujuan}/indikators/{indikator}', [TujuanIndikatorController::class, 'destroy'])->whereUuid(['tujuan', 'indikator']);
+        Route::middleware('periode.not_expired')->group(function () {
+            // Fitur 14: Data Tujuan Renstra OPD
+            Route::get('/tujuan/stats', [TujuanPenilaianController::class, 'stats']);
+            Route::get('/tujuan/export', [TujuanPenilaianController::class, 'export']);
+            Route::post('/tujuan/copy', [TujuanPenilaianController::class, 'copy']);
+            Route::post('/tujuan/reorder', [TujuanPenilaianController::class, 'reorder']);
+            Route::apiResource('/tujuan', TujuanPenilaianController::class)->parameters(['tujuan' => 'tujuan'])->whereUuid('tujuan');
+            Route::get('/tujuan/{tujuan}/indikators', [TujuanIndikatorController::class, 'index'])->whereUuid('tujuan');
+            Route::post('/tujuan/{tujuan}/indikators', [TujuanIndikatorController::class, 'store'])->whereUuid('tujuan');
+            Route::post('/tujuan/{tujuan}/indikators/reorder', [TujuanIndikatorController::class, 'reorder'])->whereUuid('tujuan');
+            Route::put('/tujuan/{tujuan}/indikators/{indikator}', [TujuanIndikatorController::class, 'update'])->whereUuid(['tujuan', 'indikator']);
+            Route::delete('/tujuan/{tujuan}/indikators/{indikator}', [TujuanIndikatorController::class, 'destroy'])->whereUuid(['tujuan', 'indikator']);
 
-        // Fitur 15: Data Sasaran Renstra OPD
-        Route::get('/sasaran/stats', [SasaranPenilaianController::class, 'stats']);
-        Route::get('/sasaran/export', [SasaranPenilaianController::class, 'export']);
-        Route::post('/sasaran/copy', [SasaranPenilaianController::class, 'copy']);
-        Route::post('/sasaran/reorder', [SasaranPenilaianController::class, 'reorder']);
-        Route::apiResource('/sasaran', SasaranPenilaianController::class)->parameters(['sasaran' => 'sasaran'])->whereUuid('sasaran');
+            // Fitur 15: Data Sasaran Renstra OPD
+            Route::get('/sasaran/stats', [SasaranPenilaianController::class, 'stats']);
+            Route::get('/sasaran/export', [SasaranPenilaianController::class, 'export']);
+            Route::post('/sasaran/copy', [SasaranPenilaianController::class, 'copy']);
+            Route::post('/sasaran/reorder', [SasaranPenilaianController::class, 'reorder']);
+            Route::apiResource('/sasaran', SasaranPenilaianController::class)->parameters(['sasaran' => 'sasaran'])->whereUuid('sasaran');
 
-        // Fitur 16 & 17: Data IKU & Indikator Renstra OPD
-        Route::get('/iku/stats', [IndikatorPenilaianController::class, 'stats']);
-        Route::get('/iku/export', [IndikatorPenilaianController::class, 'export']);
-        Route::post('/iku/copy', [IndikatorPenilaianController::class, 'copy']);
-        Route::post('/iku/reorder', [IndikatorPenilaianController::class, 'reorder']);
-        Route::apiResource('/iku', IndikatorPenilaianController::class)->parameters(['iku' => 'iku'])->whereUuid('iku');
+            // Fitur 16 & 17: Data IKU & Indikator Renstra OPD
+            Route::get('/iku/stats', [IndikatorPenilaianController::class, 'stats']);
+            Route::get('/iku/export', [IndikatorPenilaianController::class, 'export']);
+            Route::post('/iku/copy', [IndikatorPenilaianController::class, 'copy']);
+            Route::post('/iku/reorder', [IndikatorPenilaianController::class, 'reorder']);
+            Route::apiResource('/iku', IndikatorPenilaianController::class)->parameters(['iku' => 'iku'])->whereUuid('iku');
+        });
     });
 
     // Modul Pengelolaan Data Risiko (Fitur 26 - Form 2-10, RCA)
-    Route::prefix('risiko')->group(function () {
+    Route::prefix('risiko')->middleware('periode.not_expired')->group(function () {
         // Laporan Risiko OPD (Unified SOLID Architecture)
         Route::get('/laporan/{form_code}', [LaporanRisikoController::class, 'show'])->where('form_code', '[a-zA-Z0-9_-]+');
         Route::get('/laporan/{form_code}/export', [LaporanRisikoController::class, 'exportExcel'])->where('form_code', '[a-zA-Z0-9_-]+');
@@ -290,7 +293,7 @@ Route::middleware(['auth:sanctum', 'two_factor.fully_authenticated'])->group(fun
     });
 
     // Modul Pengawasan & Pembinaan (Inspektorat / Penugasan Evaluator & Review Risiko)
-    Route::prefix('pengawasan')->group(function () {
+    Route::prefix('pengawasan')->middleware('periode.not_expired')->group(function () {
         // Penugasan Evaluator (Primary)
         Route::get('/penugasan-evaluator/stats', [AuditorAssignmentController::class, 'stats']);
         Route::get('/penugasan-evaluator/evaluators', [AuditorAssignmentController::class, 'auditors']);

@@ -15,6 +15,7 @@ import { Header } from '@/components/layout/header'
 import { Main } from '@/components/layout/main'
 import { NavbarStatus } from '@/components/layout/navbar-status'
 import { PageHeader } from '@/components/layout/page-header'
+import { PeriodeStatusBanner } from '@/components/periode-status-banner'
 import { ProfileDropdown } from '@/components/profile-dropdown'
 import { Search } from '@/components/search'
 import { ThemeSwitch } from '@/components/theme-switch'
@@ -168,6 +169,7 @@ export function ReviewRisikoManagement() {
       </Header>
 
       <Main className='flex flex-1 flex-col gap-5 sm:gap-6'>
+        <PeriodeStatusBanner />
         {activeReview ? (
           <ReviewRisikoWizard
             submissionId={activeReview.submissionId}

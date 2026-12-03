@@ -1,14 +1,16 @@
 import { Copy, Plus } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { usePeriodeStatus } from '@/hooks/use-periode-status'
 import { usePermissions } from '@/hooks/use-permissions'
 import { useSasaran } from './sasaran-provider'
 
 export function SasaranPrimaryButtons() {
   const { setOpen, setCurrentRow } = useSasaran()
   const { hasPermission } = usePermissions()
+  const { isExpired } = usePeriodeStatus()
 
-  const canCopy = hasPermission('sasaran.copy')
-  const canCreate = hasPermission('sasaran.create')
+  const canCopy = hasPermission('sasaran.copy') && !isExpired
+  const canCreate = hasPermission('sasaran.create') && !isExpired
 
   if (!canCopy && !canCreate) {
     return null

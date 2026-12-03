@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Services\Risiko\Pengajuan;
 
 use App\Models\Pengawasan\AuditorOpdAssignment;
+use App\Models\Perencanaan\PeriodePenilaian;
 use App\Models\Risiko\PengajuanPenilaianRisiko;
 use App\Models\Risiko\PengajuanPenilaianRisikoItem;
 use App\Models\User;
@@ -26,6 +27,10 @@ class PengajuanReadinessService
     public function checkReadiness(string $opdId, ?string $periodeId = null, ?User $currentUser = null): array
     {
         $resolvedPeriodeId = $this->queryService->resolvePeriodeId($periodeId);
+        $periode = PeriodePenilaian::find($resolvedPeriodeId);
+        $isPeriodeExpired = $periode?->isExpired() ?? false;
+        $isPeriodeTolerance = $periode?->isInTolerance() ?? false;
+        $periodePhase = $periode?->resolveTimePhase() ?? 'normal';
         $submission = $this->queryService->getOrCreateSubmission($opdId, $resolvedPeriodeId);
 
         // 1. Check Auditor Assignment (must point to an active, credentialed user account)
@@ -251,16 +256,21 @@ class PengajuanReadinessService
             'rejection_notes' => $rejectionNotes,
             'all_forms_complete' => $allFormsComplete,
             'missing_forms' => $missingForms,
-            'is_ready_to_submit' => $isReadyToSubmit,
-            'is_locked' => $submission->isLockedForOperator(),
-            'is_locked_for_operator' => $submission->isLockedForOperator(),
-            'can_submit_to_kepala' => $canSubmitToKepala,
-            'can_review_kepala' => $canReviewKepala,
-            'can_delegate_operator' => $canDelegateOperator,
-            'can_review_auditor' => $canReviewAuditor,
-            'can_forward_revision_auditor' => $canForwardRevisionAuditor,
-            'can_resubmit_pengawas' => $canResubmitPengawas,
-            'can_review_pengawas' => $canReviewPengawas,
+            'is_ready_to_submit' => ! $isPeriodeExpired && $isReadyToSubmit,
+            'is_locked' => $submission->isLockedForOperator() || $isPeriodeExpired,
+            'is_locked_for_operator' => $submission->isLockedForOperator() || $isPeriodeExpired,
+            'is_periode_kadaluarsa' => $isPeriodeExpired,
+            'is_masa_toleransi' => $isPeriodeTolerance,
+            'periode_fase' => $periodePhase,
+            'periode_batas_efektif' => $periode?->getEffectiveEndDate()?->format('Y-m-d'),
+            'periode_catatan_perpanjangan' => $periode?->catatan_perpanjangan,
+            'can_submit_to_kepala' => ! $isPeriodeExpired && $canSubmitToKepala,
+            'can_review_kepala' => ! $isPeriodeExpired && $canReviewKepala,
+            'can_delegate_operator' => ! $isPeriodeExpired && $canDelegateOperator,
+            'can_review_auditor' => ! $isPeriodeExpired && $canReviewAuditor,
+            'can_forward_revision_auditor' => ! $isPeriodeExpired && $canForwardRevisionAuditor,
+            'can_resubmit_pengawas' => ! $isPeriodeExpired && $canResubmitPengawas,
+            'can_review_pengawas' => ! $isPeriodeExpired && $canReviewPengawas,
             'status' => $submission->status,
         ];
     }

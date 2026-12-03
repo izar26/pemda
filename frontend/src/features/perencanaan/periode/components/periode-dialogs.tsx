@@ -7,6 +7,7 @@ import {
   PeriodeActivateDialog,
   PeriodeSwitchYearDialog,
   PeriodeDeleteDialog,
+  PeriodeExtendDialog,
 } from './dialogs'
 
 export * from './dialogs'
@@ -103,6 +104,19 @@ export function PeriodeDialogs({
               handleClose()
             }}
             onForceDelete={openForceDelete}
+          />
+
+          <PeriodeExtendDialog
+            key={`periode-extend-${currentRow.id}`}
+            open={open === 'extend'}
+            onOpenChange={(val) => {
+              if (!val) handleClose()
+            }}
+            currentRow={currentRow}
+            onSuccess={() => {
+              onSuccess()
+              handleClose()
+            }}
           />
         </>
       )}

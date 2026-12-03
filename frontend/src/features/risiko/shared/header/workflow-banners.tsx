@@ -2,6 +2,7 @@ import type { ReadinessResponse } from '@/services/pengajuan-risiko-service'
 import { Clock, AlertCircle, CheckCircle2, ShieldAlert } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { Badge } from '@/components/ui/badge'
+import { PeriodeStatusBanner } from '@/components/periode-status-banner'
 import { ApprovalTierStepper } from '../approval-tier-stepper'
 
 export interface RisikoWorkflowBannersProps {
@@ -11,7 +12,9 @@ export interface RisikoWorkflowBannersProps {
 export function RisikoWorkflowBanners({
   readiness,
 }: RisikoWorkflowBannersProps) {
-  if (!readiness) return null
+  if (!readiness) {
+    return <PeriodeStatusBanner />
+  }
 
   const hasAuditorWarning = !readiness.has_auditor
   const status = readiness.status
@@ -159,6 +162,7 @@ export function RisikoWorkflowBanners({
 
   return (
     <div className='mb-3 space-y-3'>
+      <PeriodeStatusBanner />
       {hasAuditorWarning && (
         <div className='flex items-start gap-2.5 rounded-lg border border-destructive/30 bg-destructive/10 p-3 text-start text-destructive'>
           <ShieldAlert className='mt-0.5 h-4.5 w-4.5 shrink-0' />

@@ -1,5 +1,6 @@
 import type { ColumnDef, Table } from '@tanstack/react-table'
 import {
+  CalendarClock,
   CalendarDays,
   Clock,
   MoreHorizontal,
@@ -126,6 +127,18 @@ function PeriodeRowActions({ row, table }: CellProps) {
             >
               <Pencil className='h-4 w-4' />
               <span>Ubah Periode</span>
+            </DropdownMenuItem>
+          )}
+          {canEdit && (
+            <DropdownMenuItem
+              onClick={() => {
+                setCurrentRow(item)
+                setOpen('extend')
+              }}
+              className='gap-2 text-amber-700 focus:text-amber-700 dark:text-amber-400'
+            >
+              <CalendarClock className='h-4 w-4' />
+              <span>Atur Perpanjangan</span>
             </DropdownMenuItem>
           )}
           {canEdit && canDelete && <DropdownMenuSeparator />}
@@ -370,11 +383,19 @@ export const periodeColumns: ColumnDef<PeriodePenilaianItem>[] = [
       }
 
       return (
-        <div className='flex items-center gap-2 text-xs'>
-          <CalendarDays className='h-4 w-4 text-muted-foreground shrink-0' />
-          <span className='font-mono text-[11px] text-muted-foreground'>
-            {formatDate(item.tanggal_mulai)} s/d {formatDate(item.tanggal_akhir)}
-          </span>
+        <div className='space-y-1 text-xs'>
+          <div className='flex items-center gap-2'>
+            <CalendarDays className='h-4 w-4 text-muted-foreground shrink-0' />
+            <span className='font-mono text-[11px] text-muted-foreground'>
+              {formatDate(item.tanggal_mulai)} s/d {formatDate(item.tanggal_akhir)}
+            </span>
+          </div>
+          {item.tanggal_perpanjangan && (
+            <div className='flex items-center gap-1.5 text-[11px] font-medium text-amber-700 dark:text-amber-300'>
+              <CalendarClock className='h-3.5 w-3.5 shrink-0' />
+              <span>Toleransi s/d {formatDate(item.tanggal_perpanjangan)}</span>
+            </div>
+          )}
         </div>
       )
     },
@@ -383,7 +404,7 @@ export const periodeColumns: ColumnDef<PeriodePenilaianItem>[] = [
     accessorKey: 'sisa_hari',
     header: () => <div className='text-center'>Sisa Waktu</div>,
     meta: {
-      className: 'w-36 min-w-[130px] text-center',
+      className: 'w-44 min-w-[160px] text-center',
       thClassName: 'text-center',
       tdClassName: 'text-center',
     },
@@ -393,12 +414,42 @@ export const periodeColumns: ColumnDef<PeriodePenilaianItem>[] = [
         return <div className='text-xs text-muted-foreground text-center'>-</div>
       }
 
-      if (item.sisa_hari < 0) {
+      const fase = item.fase_waktu ?? (
+        item.is_masa_toleransi
+          ? 'toleransi'
+          : item.is_kadaluarsa
+          ? 'kadaluarsa'
+          : item.sisa_hari < 0
+          ? item.tanggal_perpanjangan
+            ? 'toleransi'
+            : 'kadaluarsa'
+          : 'normal'
+      )
+      const sisaEfektif = item.sisa_hari_efektif ?? item.sisa_hari_toleransi ?? item.sisa_hari
+
+      if (fase === 'toleransi') {
         return (
-          <div className='flex justify-center'>
-            <Badge variant='outline' className='gap-1 border-rose-500/30 bg-rose-500/10 text-rose-600 dark:text-rose-400'>
-              <Clock className='h-3 w-3' />
-              <span>Lewat {Math.abs(item.sisa_hari)} hari</span>
+          <div className='flex flex-col items-center gap-1'>
+            <Badge variant='outline' className='gap-1 border-amber-500/40 bg-amber-500/15 text-amber-700 dark:text-amber-300 font-bold'>
+              <CalendarClock className='h-3 w-3' />
+              <span>PERIODE TOLERANSI</span>
+            </Badge>
+            {sisaEfektif !== null && sisaEfektif !== undefined && (
+              <span className='text-[10px] font-medium text-amber-700 dark:text-amber-300'>
+                Sisa {sisaEfektif} hari
+              </span>
+            )}
+          </div>
+        )
+      }
+
+      if (fase === 'kadaluarsa' || item.sisa_hari < 0) {
+        const overdue = Math.abs(sisaEfektif ?? item.sisa_hari)
+        return (
+          <div className='flex flex-col items-center gap-1'>
+            <Badge variant='outline' className='gap-1 border-rose-500/40 bg-rose-500/15 text-rose-700 dark:text-rose-400 font-bold'>
+              <Lock className='h-3 w-3' />
+              <span>Kadaluarsa (Lewat {overdue} hari)</span>
             </Badge>
           </div>
         )

@@ -1,4 +1,5 @@
 export type PeriodeStatus = 'aktif' | 'tidak_aktif' | 'arsip'
+export type PeriodeTimePhase = 'normal' | 'toleransi' | 'kadaluarsa'
 
 export interface PeriodePenilaianItem {
   id: string
@@ -10,6 +11,12 @@ export interface PeriodePenilaianItem {
   rentang_tahun: string
   tanggal_mulai: string
   tanggal_akhir: string
+  tanggal_perpanjangan?: string | null
+  catatan_perpanjangan?: string | null
+  batas_akhir_efektif?: string | null
+  fase_waktu?: PeriodeTimePhase
+  is_masa_toleransi?: boolean
+  is_kadaluarsa?: boolean
   status: PeriodeStatus
   is_aktif: boolean
   has_transactions?: boolean
@@ -34,6 +41,8 @@ export interface PeriodePenilaianItem {
     total_any_data?: number
   }
   sisa_hari: number | null
+  sisa_hari_toleransi?: number | null
+  sisa_hari_efektif?: number | null
   keterangan: string | null
   created_by: string | null
   creator?: {
@@ -53,7 +62,14 @@ export interface PeriodeStats {
     tahun_penilaian: number
     rentang_tahun: string
     tanggal_akhir: string | null
+    tanggal_perpanjangan?: string | null
+    batas_akhir_efektif?: string | null
+    fase_waktu?: PeriodeTimePhase
+    is_masa_toleransi?: boolean
+    is_kadaluarsa?: boolean
+    catatan_perpanjangan?: string | null
     sisa_hari: number | null
+    sisa_hari_efektif?: number | null
   } | null
   arsip: number
   tidak_aktif: number

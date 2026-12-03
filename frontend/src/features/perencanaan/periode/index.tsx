@@ -59,6 +59,7 @@ function PeriodeContent() {
     queryClient.invalidateQueries({ queryKey: ['perencanaan', 'periode'] })
     queryClient.invalidateQueries({ queryKey: ['risiko'] })
     queryClient.invalidateQueries({ queryKey: ['pengawasan'] })
+    queryClient.invalidateQueries({ queryKey: ['laporan-iku'] })
     refetchTable()
     refetchStats()
   }

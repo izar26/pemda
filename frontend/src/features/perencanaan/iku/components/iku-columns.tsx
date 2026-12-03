@@ -18,6 +18,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
+import { usePeriodeStatus } from '@/hooks/use-periode-status'
 import { usePermissions } from '@/hooks/use-permissions'
 import { useIku } from './iku-provider'
 
@@ -28,8 +29,9 @@ interface CellProps {
 function IkuRowActions({ row }: CellProps) {
   const { setOpen, setCurrentRow } = useIku()
   const { hasPermission } = usePermissions()
-  const canEdit = hasPermission('iku.edit')
-  const canDelete = hasPermission('iku.delete')
+  const { isExpired } = usePeriodeStatus()
+  const canEdit = hasPermission('iku.edit') && !isExpired
+  const canDelete = hasPermission('iku.delete') && !isExpired
   const item = row.original
 
   if (!canEdit && !canDelete) {

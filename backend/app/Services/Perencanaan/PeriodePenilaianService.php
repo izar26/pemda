@@ -116,12 +116,17 @@ class PeriodePenilaianService
         $archivedCount = PeriodePenilaian::where('status', 'arsip')->count();
         $inactiveCount = PeriodePenilaian::where('status', 'tidak_aktif')->count();
 
-        $sisaHariAktif = null;
-        if ($activePeriode && $activePeriode->tanggal_akhir) {
-            $today = Carbon::today();
-            $endDate = Carbon::parse($activePeriode->tanggal_akhir)->startOfDay();
-            $sisaHariAktif = (int) $today->diffInDays($endDate, false);
-        }
+        $today = Carbon::today();
+        $endDate = ($activePeriode && $activePeriode->tanggal_akhir)
+            ? Carbon::parse($activePeriode->tanggal_akhir)->startOfDay()
+            : null;
+        $extDate = ($activePeriode && $activePeriode->tanggal_perpanjangan)
+            ? Carbon::parse($activePeriode->tanggal_perpanjangan)->startOfDay()
+            : null;
+        $effectiveEnd = $activePeriode?->getEffectiveEndDate();
+
+        $sisaHariAktif = $endDate ? (int) $today->diffInDays($endDate, false) : null;
+        $sisaHariEfektif = $effectiveEnd ? (int) $today->diffInDays($effectiveEnd, false) : null;
 
         return [
             'total' => $total,
@@ -130,8 +135,15 @@ class PeriodePenilaianService
                 'nama_periode' => $activePeriode->nama_periode,
                 'tahun_penilaian' => $activePeriode->tahun_penilaian,
                 'rentang_tahun' => "{$activePeriode->tahun_mulai} - {$activePeriode->tahun_akhir}",
-                'tanggal_akhir' => $activePeriode->tanggal_akhir ? Carbon::parse($activePeriode->tanggal_akhir)->format('d M Y') : null,
+                'tanggal_akhir' => $endDate?->format('d M Y'),
+                'tanggal_perpanjangan' => $extDate?->format('d M Y'),
+                'batas_akhir_efektif' => $effectiveEnd?->format('d M Y'),
+                'fase_waktu' => $activePeriode->resolveTimePhase($today),
+                'is_masa_toleransi' => $activePeriode->isInTolerance($today),
+                'is_kadaluarsa' => $activePeriode->isExpired($today),
+                'catatan_perpanjangan' => $activePeriode->catatan_perpanjangan,
                 'sisa_hari' => $sisaHariAktif,
+                'sisa_hari_efektif' => $sisaHariEfektif,
             ] : null,
             'arsip' => $archivedCount,
             'tidak_aktif' => $inactiveCount,
@@ -208,7 +220,35 @@ class PeriodePenilaianService
                 $this->syncStatusesAroundActive($periode);
             }
 
+            if (! empty($data['tanggal_akhir']) && $periode->tanggal_perpanjangan) {
+                $newEnd = Carbon::parse((string) $data['tanggal_akhir'])->startOfDay();
+                $curExt = Carbon::parse($periode->tanggal_perpanjangan)->startOfDay();
+                if ($curExt->lte($newEnd)) {
+                    $data['tanggal_perpanjangan'] = null;
+                    $data['catatan_perpanjangan'] = null;
+                }
+            }
+
             $periode->update($data);
+            $periode->load('creator');
+
+            return $periode;
+        });
+    }
+
+    /**
+     * Extend or revoke grace period ('PERIODE TOLERANSI') for an evaluation period.
+     */
+    public function extendPeriode(PeriodePenilaian $periode, ?string $tanggalPerpanjangan, ?string $catatan): PeriodePenilaian
+    {
+        return DB::transaction(function () use ($periode, $tanggalPerpanjangan, $catatan) {
+            $isRevoke = empty($tanggalPerpanjangan);
+
+            $periode->update([
+                'tanggal_perpanjangan' => $isRevoke ? null : $tanggalPerpanjangan,
+                'catatan_perpanjangan' => $isRevoke ? null : (trim((string) $catatan) ?: null),
+            ]);
+
             $periode->load('creator');
 
             return $periode;
@@ -300,6 +340,8 @@ class PeriodePenilaianService
                 'status' => 'aktif',
                 'tanggal_mulai' => "{$tahunPenilaian}-01-02",
                 'tanggal_akhir' => "{$tahunPenilaian}-12-30",
+                'tanggal_perpanjangan' => null,
+                'catatan_perpanjangan' => null,
             ]);
 
             $periode->load('creator');
@@ -397,6 +439,7 @@ class PeriodePenilaianService
             'Tahun Penilaian Berjalan',
             'Tanggal Mulai',
             'Tanggal Batas Akhir',
+            'Tanggal Perpanjangan',
             'Status Keaktifan',
             'Sisa Waktu (Hari)',
             'Dibuat Oleh',
@@ -413,11 +456,12 @@ class PeriodePenilaianService
                     default => 'Tidak Aktif',
                 };
 
+                $effectiveEnd = $p->getEffectiveEndDate();
                 $sisaHari = '-';
-                if ($p->tanggal_akhir) {
-                    $endDate = Carbon::parse($p->tanggal_akhir)->startOfDay();
-                    $days = (int) $today->diffInDays($endDate, false);
-                    $sisaHari = $days >= 0 ? "{$days} hari lagi" : "Lewat {$days} hari";
+                if ($effectiveEnd) {
+                    $days = (int) $today->diffInDays($effectiveEnd, false);
+                    $faseLabel = $p->isInTolerance($today) ? ' (Toleransi)' : ($p->isExpired($today) ? ' (Kadaluarsa)' : '');
+                    $sisaHari = ($days >= 0 ? "{$days} hari lagi" : 'Lewat '.abs($days).' hari').$faseLabel;
                 }
 
                 yield [
@@ -427,6 +471,7 @@ class PeriodePenilaianService
                     $p->tahun_penilaian,
                     $p->tanggal_mulai ? Carbon::parse($p->tanggal_mulai)->format('d/m/Y') : '-',
                     $p->tanggal_akhir ? Carbon::parse($p->tanggal_akhir)->format('d/m/Y') : '-',
+                    $p->tanggal_perpanjangan ? Carbon::parse($p->tanggal_perpanjangan)->format('d/m/Y') : '-',
                     $statusLabel,
                     $sisaHari,
                     $p->creator?->name ?? 'Sistem',
