@@ -526,10 +526,10 @@ class PengajuanDanReviewRisikoTest extends TestCase
         $komunikasi = ['media_komunikasi' => 'Rapat koordinasi', 'penyedia_informasi' => 'PPTK', 'penerima_informasi' => 'Kadis', 'rencana_waktu' => 'Akhir tahun'];
         $this->putJson("/api/risiko/komunikasi-pengendalian/3b/{$item3b->id}", $komunikasi)->assertUnprocessable();
         $this->putJson("/api/risiko/komunikasi-pengendalian/3c/{$item3c->id}", $komunikasi)->assertOk();
+        // Form 9 & 10 terkunci 403 sebelum pengajuan disahkan Pengawas
         $pemantauan = ['bentuk_pemantauan' => 'Reviu Dokumen', 'penanggung_jawab_pemantauan' => 'Irban Khusus', 'rencana_waktu_pemantauan' => 'Triwulan IV'];
-        $this->putJson("/api/risiko/pemantauan-pengendalian/3b/{$item3b->id}", $pemantauan)->assertOk();
-        $this->putJson("/api/risiko/pemantauan-pengendalian/3c/{$item3c->id}", $pemantauan)->assertOk();
-        $this->postJson('/api/risiko/kejadian-risiko/confirm-nihil', array_merge($request, ['is_nihil' => true]))->assertOk();
+        $this->putJson("/api/risiko/pemantauan-pengendalian/3b/{$item3b->id}", $pemantauan)->assertForbidden();
+        $this->postJson('/api/risiko/kejadian-risiko/confirm-nihil', array_merge($request, ['is_nihil' => true]))->assertForbidden();
         $this->postJson('/api/risiko/fra/confirm-nihil', array_merge($request, ['is_nihil' => true]))->assertOk();
         $this->postJson('/api/risiko/pengajuan/submit', $request)->assertOk();
         $this->assertDatabaseHas('pengajuan_penilaian_risiko_items', ['form_code' => '4', 'status' => 'submitted']);
@@ -805,7 +805,7 @@ class PengajuanDanReviewRisikoTest extends TestCase
         $submission->refresh();
         $this->assertEquals(PengajuanPenilaianRisiko::STATUS_IN_REVIEW_AUDITOR, $submission->status);
 
-        foreach (['4', 'rca', '5', '6', '7', '8', '9', '10', 'fra'] as $code) {
+        foreach (['4', 'rca', '5', '6', '7', '8', 'fra'] as $code) {
             $this->postJson("/api/pengawasan/review-risiko/{$submission->id}/item", [
                 'form_code' => $code,
                 'status' => 'approved',
@@ -823,7 +823,7 @@ class PengajuanDanReviewRisikoTest extends TestCase
         // Pengawas reviews and approves all forms per-form
         Sanctum::actingAs($this->pengawasUser);
 
-        foreach (['2b', '2c', '3b', '3c', '4', 'rca', '5', '6', '7', '8', '9', '10', 'fra'] as $code) {
+        foreach (['2b', '2c', '3b', '3c', '4', 'rca', '5', '6', '7', '8', 'fra'] as $code) {
             $this->postJson("/api/pengawasan/review-risiko/{$submission->id}/review-pengawas", [
                 'form_code' => $code,
                 'status' => 'approved',

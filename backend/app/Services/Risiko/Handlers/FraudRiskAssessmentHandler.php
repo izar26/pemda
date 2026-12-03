@@ -33,7 +33,7 @@ class FraudRiskAssessmentHandler implements LaporanFormHandlerInterface, RiskFor
 
     public function getOrder(): int
     {
-        return 14;
+        return 12;
     }
 
     public function isComplete(string $opdId, string $periodeId): bool

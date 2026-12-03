@@ -33,7 +33,7 @@ class LaporanRisikoService
         $periode = $this->resolvePeriode($tahun);
         $cleanCode = strtolower(trim($formCode));
 
-        $handler = $this->registry->get($cleanCode);
+        $handler = $this->registry->getForLaporan($cleanCode);
 
         // 1. Ambil status pengajuan audit resmi
         $submission = PengajuanPenilaianRisiko::where('opd_id', $opd->id)
@@ -114,7 +114,7 @@ class LaporanRisikoService
         $periode = $this->resolvePeriode($tahun);
         $cleanCode = strtolower(trim($formCode));
 
-        $handler = $this->registry->get($cleanCode);
+        $handler = $this->registry->getForLaporan($cleanCode);
 
         $submission = PengajuanPenilaianRisiko::where('opd_id', $opd->id)
             ->where('periode_penilaian_id', $periode->id)

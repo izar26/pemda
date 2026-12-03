@@ -11,9 +11,13 @@ class SaveKejadianRisikoRequest extends FormRequest
     public function authorize(): bool
     {
         $user = $this->user();
+        if (! $user) {
+            return false;
+        }
 
-        return (bool) ($user?->can('identifikasi_risiko_opd.edit')
-            || $user?->can('identifikasi_risiko_opd_operasional.edit'));
+        return $this->isMethod('post')
+            ? $user->can('kejadian_risiko.create')
+            : $user->can('kejadian_risiko.edit');
     }
 
     public function rules(): array

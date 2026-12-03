@@ -19,13 +19,13 @@ export type RisikoWizardStepId =
   | '6'
   | '7'
   | '8'
-  | '9'
-  | '10'
   | 'fra'
 
-export interface RisikoWizardStepConfig {
+export type LaporanFormStepId = RisikoWizardStepId | '9' | '10'
+
+export interface RisikoWizardStepConfig<TId extends string = RisikoWizardStepId> {
   stepNumber: number
-  id: RisikoWizardStepId
+  id: TId
   code: string
   title: string
   shortTitle: string
@@ -36,11 +36,11 @@ export interface RisikoWizardStepConfig {
 }
 
 /**
- * 13 Active Wizard Step Definitions (SPIP / BPKP Pemda):
+ * 11 Active Workflow Wizard Step Definitions (Pengelolaan Risiko):
  * Form 2B -> Form 2C -> Form 3B -> Form 3C -> Form RCA ->
- * Form 4 -> Form 5 -> Form 6 -> Form 7 -> Form 8 -> Form 9 -> Form 10 -> Form FRA.
+ * Form 4 -> Form 5 -> Form 6 -> Form 7 -> Form 8 -> Form FRA.
  */
-export const RISIKO_WIZARD_STEPS: RisikoWizardStepConfig[] = [
+export const RISIKO_WIZARD_STEPS: RisikoWizardStepConfig<RisikoWizardStepId>[] = [
   {
     stepNumber: 1,
     id: '2b',
@@ -150,26 +150,6 @@ export const RISIKO_WIZARD_STEPS: RisikoWizardStepConfig[] = [
   },
   {
     stepNumber: 11,
-    id: '9',
-    code: '9',
-    title: 'Pemantauan Pengendalian (9)',
-    shortTitle: 'Pemantauan',
-    subtitle: 'Rancangan Metode & Jadwal Pemantauan Pengendalian Intern',
-    url: '/risiko/pemantauan-pengendalian',
-    isImplemented: true,
-  },
-  {
-    stepNumber: 12,
-    id: '10',
-    code: '10',
-    title: 'Pencatatan Kejadian Risiko (10)',
-    shortTitle: 'Kejadian Risiko',
-    subtitle: 'Pencatatan Kejadian Nyata Risiko Tahun Berjalan & Realisasi RTP',
-    url: '/risiko/kejadian-risiko',
-    isImplemented: true,
-  },
-  {
-    stepNumber: 13,
     id: 'fra',
     code: 'FRA',
     title: 'Penilaian Risiko Kecurangan (FRA)',
@@ -180,6 +160,40 @@ export const RISIKO_WIZARD_STEPS: RisikoWizardStepConfig[] = [
     isImplemented: true,
   },
 ]
+
+const POST_APPROVAL_LAPORAN_FORMS: RisikoWizardStepConfig<LaporanFormStepId>[] = [
+  {
+    stepNumber: 12,
+    id: '9',
+    code: '9',
+    title: 'Pemantauan Pengendalian (9)',
+    shortTitle: 'Pemantauan',
+    subtitle: 'Rancangan Metode & Jadwal Pemantauan Pengendalian Intern',
+    url: '/pemantauan/pengendalian',
+    requiredPermission: 'pemantauan_pengendalian.view',
+    isImplemented: true,
+  },
+  {
+    stepNumber: 13,
+    id: '10',
+    code: '10',
+    title: 'Pencatatan Kejadian Risiko (10)',
+    shortTitle: 'Kejadian Risiko',
+    subtitle: 'Pencatatan Kejadian Nyata Risiko Tahun Berjalan & Realisasi RTP',
+    url: '/pemantauan/kejadian-risiko',
+    requiredPermission: 'kejadian_risiko.view',
+    isImplemented: true,
+  },
+]
+
+/**
+ * Complete 13 forms available in Laporan Risiko OPD (11 workflow forms + Form 9 & 10 post-approval).
+ */
+export const LAPORAN_FORM_STEPS: RisikoWizardStepConfig<LaporanFormStepId>[] = [
+  ...RISIKO_WIZARD_STEPS.slice(0, 10),
+  ...POST_APPROVAL_LAPORAN_FORMS,
+  { ...RISIKO_WIZARD_STEPS[10], stepNumber: 13 },
+].map((step, idx) => ({ ...step, stepNumber: idx + 1 }))
 
 interface RisikoWizardStoreState {
   selectedOpdId: string

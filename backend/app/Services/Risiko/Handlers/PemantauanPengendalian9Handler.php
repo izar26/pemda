@@ -11,7 +11,7 @@ use App\Models\Perencanaan\PeriodePenilaian;
 use App\Models\Risiko\IdentifikasiRisikoOpd;
 use App\Models\Risiko\PengajuanPenilaianRisiko;
 use App\Models\User;
-use App\Policies\Risiko\AnalisisRisikoPolicy;
+use App\Policies\Risiko\PostApprovalMonitoringPolicy;
 use App\Services\Risiko\PemantauanPengendalianService;
 
 class PemantauanPengendalian9Handler implements LaporanFormHandlerInterface, RiskFormHandlerInterface
@@ -19,7 +19,7 @@ class PemantauanPengendalian9Handler implements LaporanFormHandlerInterface, Ris
     public function __construct(
         protected KomunikasiPengendalian8Handler $komunikasiHandler,
         protected PemantauanPengendalianService $pemantauanService,
-        protected AnalisisRisikoPolicy $policy
+        protected PostApprovalMonitoringPolicy $policy
     ) {}
 
     public function getFormCode(): string
@@ -55,33 +55,22 @@ class PemantauanPengendalian9Handler implements LaporanFormHandlerInterface, Ris
 
     public function isRequired(PengajuanPenilaianRisiko $submission): bool
     {
-        return true;
+        return false;
     }
 
     public function getReviewData(PengajuanPenilaianRisiko $submission, array $params, User $user): array
     {
-        if (! $submission->items->contains('form_code', '9')) {
-            abort(404);
-        }
-
-        $result = $this->pemantauanService->list(
-            (string) $submission->opd_id,
-            (string) $submission->periode_penilaian_id,
-            $user,
-            $params
-        );
-
-        return ['data' => $result['items'], 'meta' => $result['pagination']];
+        abort(404);
     }
 
     public function authorizeView(User $user, string $opdId): bool
     {
-        return $this->policy->view($user, $opdId);
+        return $this->policy->viewLaporan($user, $opdId);
     }
 
     public function authorizeEdit(User $user, string $opdId): bool
     {
-        return $this->policy->edit($user, $opdId, '3b') || $this->policy->edit($user, $opdId, '3c');
+        return false;
     }
 
     public function getDownstreamFormCodes(): array
@@ -91,7 +80,7 @@ class PemantauanPengendalian9Handler implements LaporanFormHandlerInterface, Ris
 
     public function getLaporanData(Opd $opd, PeriodePenilaian $periode, User $user): array
     {
-        $result = $this->pemantauanService->list((string) $opd->id, (string) $periode->id, $user, ['per_page' => 1000]);
+        $result = $this->pemantauanService->list((string) $opd->id, (string) $periode->id, $user, ['per_page' => 1000], true);
         $urusan = IdentifikasiRisikoOpd::where('opd_id', (string) $opd->id)
             ->where('periode_penilaian_id', (string) $periode->id)
             ->with('urusanPemerintahan:id,kode,nama')

@@ -16,6 +16,13 @@ class RiskFormRegistry
     protected array $handlerClasses = [];
 
     /**
+     * Post-approval / standalone form handlers available for reporting only (excluded from workflow/submission).
+     *
+     * @var array<string, class-string<RiskFormHandlerInterface>>
+     */
+    protected array $laporanOnlyClasses = [];
+
+    /**
      * @var array<string, RiskFormHandlerInterface>
      */
     protected array $instances = [];
@@ -30,7 +37,35 @@ class RiskFormRegistry
         $this->handlerClasses[strtolower(trim((string) $code))] = $handlerClass;
     }
 
+    /**
+     * Register a standalone handler excluded from wizard submission/review but accessible for reporting.
+     *
+     * @param  class-string<RiskFormHandlerInterface>  $handlerClass
+     */
+    public function registerLaporanOnly(string|int $code, string $handlerClass): void
+    {
+        $this->laporanOnlyClasses[strtolower(trim((string) $code))] = $handlerClass;
+    }
+
     public function get(string|int $code): RiskFormHandlerInterface
+    {
+        $clean = strtolower(trim((string) $code));
+
+        if (! isset($this->handlerClasses[$clean])) {
+            abort(404, "Handler formulir risiko [{$code}] tidak ditemukan.");
+        }
+
+        if (isset($this->instances[$clean])) {
+            return $this->instances[$clean];
+        }
+
+        /** @var RiskFormHandlerInterface $instance */
+        $instance = app($this->handlerClasses[$clean]);
+
+        return $this->instances[$clean] = $instance;
+    }
+
+    public function getForLaporan(string|int $code): RiskFormHandlerInterface
     {
         $clean = strtolower(trim((string) $code));
 
@@ -38,12 +73,13 @@ class RiskFormRegistry
             return $this->instances[$clean];
         }
 
-        if (! isset($this->handlerClasses[$clean])) {
-            abort(404, "Handler formulir risiko [{$code}] tidak ditemukan.");
+        $handlerClass = $this->handlerClasses[$clean] ?? $this->laporanOnlyClasses[$clean] ?? null;
+        if (! $handlerClass) {
+            abort(404, "Handler formulir laporan risiko [{$code}] tidak ditemukan.");
         }
 
         /** @var RiskFormHandlerInterface $instance */
-        $instance = app($this->handlerClasses[$clean]);
+        $instance = app($handlerClass);
 
         return $this->instances[$clean] = $instance;
     }

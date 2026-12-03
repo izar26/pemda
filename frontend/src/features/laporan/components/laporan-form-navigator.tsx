@@ -1,9 +1,9 @@
 import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import {
-  RISIKO_WIZARD_STEPS,
+  LAPORAN_FORM_STEPS,
+  type LaporanFormStepId,
   type RisikoWizardStepConfig,
-  type RisikoWizardStepId,
 } from '@/features/risiko/shared/risiko-wizard-store'
 
 interface LaporanFormNavigatorProps {
@@ -13,7 +13,7 @@ interface LaporanFormNavigatorProps {
 
 interface FormCluster {
   label: string
-  ids: RisikoWizardStepId[]
+  ids: LaporanFormStepId[]
 }
 
 const FORM_CLUSTERS: FormCluster[] = [
@@ -27,18 +27,18 @@ export function LaporanFormNavigator({
   selectedFormId,
   onSelectFormId,
 }: LaporanFormNavigatorProps) {
-  const stepMap = new Map<string, RisikoWizardStepConfig>(
-    RISIKO_WIZARD_STEPS.map((s) => [s.id, s])
+  const stepMap = new Map<string, RisikoWizardStepConfig<LaporanFormStepId>>(
+    LAPORAN_FORM_STEPS.map((s) => [s.id, s])
   )
 
   const currentIndex = Math.max(
     0,
-    RISIKO_WIZARD_STEPS.findIndex((s) => s.id === selectedFormId)
+    LAPORAN_FORM_STEPS.findIndex((s) => s.id === selectedFormId)
   )
-  const prevStep = currentIndex > 0 ? RISIKO_WIZARD_STEPS[currentIndex - 1] : null
+  const prevStep = currentIndex > 0 ? LAPORAN_FORM_STEPS[currentIndex - 1] : null
   const nextStep =
-    currentIndex < RISIKO_WIZARD_STEPS.length - 1
-      ? RISIKO_WIZARD_STEPS[currentIndex + 1]
+    currentIndex < LAPORAN_FORM_STEPS.length - 1
+      ? LAPORAN_FORM_STEPS[currentIndex + 1]
       : null
 
   return (
@@ -46,10 +46,10 @@ export function LaporanFormNavigator({
       <div className='flex flex-wrap items-center justify-between gap-2 border-b border-border/60 pb-2.5'>
         <div className='flex items-center gap-2 text-xs'>
           <span className='inline-flex items-center rounded-md bg-primary/10 px-2 py-0.5 font-mono font-bold text-primary'>
-            {currentIndex + 1} / {RISIKO_WIZARD_STEPS.length}
+            {currentIndex + 1} / {LAPORAN_FORM_STEPS.length}
           </span>
           <span className='font-semibold text-foreground'>
-            {RISIKO_WIZARD_STEPS[currentIndex]?.title}
+            {LAPORAN_FORM_STEPS[currentIndex]?.title}
           </span>
         </div>
 

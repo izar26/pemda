@@ -24,6 +24,7 @@ use App\Models\Risiko\IdentifikasiRisikoOpdOperasionalItem;
 use App\Models\Risiko\KonteksOperasional;
 use App\Models\Risiko\KonteksOperasionalItem;
 use App\Models\Risiko\KonteksPenilaian;
+use App\Models\Risiko\PengajuanPenilaianRisiko;
 use App\Models\Risiko\RootCauseAnalysis;
 use App\Models\User;
 use App\Services\Risiko\Handlers\KomunikasiPengendalian8Handler;
@@ -172,8 +173,10 @@ class SuperiorRevisionWorkflowTest extends TestCase
         ])->assertNotFound();
 
         $codes = app(RiskFormRegistry::class)->getCodes();
-        $this->assertCount(13, $codes);
+        $this->assertCount(11, $codes);
         $this->assertNotContains('3a', $codes);
+        $this->assertNotContains('9', $codes);
+        $this->assertNotContains('10', $codes);
     }
 
     public function test_form_3b_sets_urusan_directly_propagates_to_3c_and_requires_auditor(): void
@@ -535,10 +538,10 @@ class SuperiorRevisionWorkflowTest extends TestCase
         $this->assertStringContainsString('D. PETA TREATED RISK', $joinedHeaders);
         $this->assertStringContainsString('E. REKAPITULASI JUMLAH RISIKO PER ZONA', $joinedHeaders);
 
-        // Revision 8 & 9: Form 8 mengecualikan 3B (khusus 3C), sedangkan Form 9 tetap memuat 3B via LEFT JOIN & 3C dari Form 8
+        // Form 8 tidak meng-invalidate Form 9 karena Form 9 sekarang berada di menu pasca-approval
         $handler8 = app(KomunikasiPengendalian8Handler::class);
         $handler9 = app(PemantauanPengendalian9Handler::class);
-        $this->assertSame(['9'], $handler8->getDownstreamFormCodes());
+        $this->assertSame([], $handler8->getDownstreamFormCodes());
 
         // 3B tidak muncul di Form 8 dan gagal disimpan ke Form 8 (khusus 3C)
         $this->getJson("/api/risiko/komunikasi-pengendalian?opd_id={$this->opd->id}&periode_penilaian_id={$this->periode->id}")
@@ -594,7 +597,23 @@ class SuperiorRevisionWorkflowTest extends TestCase
             ->assertJsonPath('data.0.komunikasi_realisasi_waktu', 'Juni 2027')
             ->assertJsonPath('data.0.realisasi_waktu_pemantauan', 'Juni 2027');
 
-        // Saving Form 9 (3C) omitting realisasi_waktu_pemantauan persists Form 8 realisasi_waktu; 3B juga bisa dilengkapi di Form 9
+        // Sebelum pengajuan disahkan Pengawas, penyimpanan Form 9 terkunci 403
+        $this->putJson("/api/risiko/pemantauan-pengendalian/3c/{$item3c->id}", [
+            'bentuk_pemantauan' => 'Audit Mutu Lapangan',
+            'penanggung_jawab_pemantauan' => 'Irban Teknis',
+            'rencana_waktu_pemantauan' => 'Triwulan III 2027',
+        ])->assertForbidden();
+
+        // Setelah pengajuan disahkan Pengawas, saving Form 9 (3C) persists Form 8 realisasi_waktu & 3B juga dapat diisi
+        PengajuanPenilaianRisiko::updateOrCreate(
+            ['opd_id' => $this->opd->id, 'periode_penilaian_id' => $this->periode->id],
+            [
+                'status' => PengajuanPenilaianRisiko::STATUS_APPROVED,
+                'current_tier' => PengajuanPenilaianRisiko::TIER_COMPLETED,
+                'approved_at' => now(),
+            ]
+        );
+
         $this->putJson("/api/risiko/pemantauan-pengendalian/3c/{$item3c->id}", [
             'bentuk_pemantauan' => 'Audit Mutu Lapangan',
             'penanggung_jawab_pemantauan' => 'Irban Teknis',
@@ -610,7 +629,11 @@ class SuperiorRevisionWorkflowTest extends TestCase
             ->assertJsonPath('data.complete', true);
         $this->assertTrue($handler9->isComplete($this->opd->id, $this->periode->id));
 
-        // Demoting manual priorities cleanly removes them from priority list
+        // Demoting manual priorities cleanly removes them from priority list (in draft state before submission)
+        PengajuanPenilaianRisiko::where('opd_id', $this->opd->id)
+            ->where('periode_penilaian_id', $this->periode->id)
+            ->update(['status' => PengajuanPenilaianRisiko::STATUS_DRAFT, 'current_tier' => PengajuanPenilaianRisiko::TIER_OPERATOR]);
+
         AnalisisRisiko::where('risiko_opd_item_id', $item3b->id)->firstOrFail();
         $this->patchJson("/api/risiko/tindak-pengendalian/3b/{$item3b->id}/prioritas", [
             'is_prioritas_manual' => false,

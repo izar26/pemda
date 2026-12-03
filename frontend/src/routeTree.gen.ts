@@ -51,12 +51,10 @@ import { Route as AuthenticatedRisikoTindakPengendalianIndexRouteImport } from '
 import { Route as AuthenticatedRisikoRisikoPrioritasIndexRouteImport } from './routes/_authenticated/risiko/risiko-prioritas/index'
 import { Route as AuthenticatedRisikoRcaIndexRouteImport } from './routes/_authenticated/risiko/rca/index'
 import { Route as AuthenticatedRisikoPetaRisikoIndexRouteImport } from './routes/_authenticated/risiko/peta-risiko/index'
-import { Route as AuthenticatedRisikoPemantauanPengendalianIndexRouteImport } from './routes/_authenticated/risiko/pemantauan-pengendalian/index'
 import { Route as AuthenticatedRisikoLaporanIndexRouteImport } from './routes/_authenticated/risiko/laporan/index'
 import { Route as AuthenticatedRisikoKonteksStrategisIndexRouteImport } from './routes/_authenticated/risiko/konteks-strategis/index'
 import { Route as AuthenticatedRisikoKonteksOperasionalIndexRouteImport } from './routes/_authenticated/risiko/konteks-operasional/index'
 import { Route as AuthenticatedRisikoKomunikasiPengendalianIndexRouteImport } from './routes/_authenticated/risiko/komunikasi-pengendalian/index'
-import { Route as AuthenticatedRisikoKejadianRisikoIndexRouteImport } from './routes/_authenticated/risiko/kejadian-risiko/index'
 import { Route as AuthenticatedRisikoIdentifikasiPemdaIndexRouteImport } from './routes/_authenticated/risiko/identifikasi-pemda/index'
 import { Route as AuthenticatedRisikoIdentifikasiOperasionalIndexRouteImport } from './routes/_authenticated/risiko/identifikasi-operasional/index'
 import { Route as AuthenticatedRisikoIdentifikasiOpdIndexRouteImport } from './routes/_authenticated/risiko/identifikasi-opd/index'
@@ -69,6 +67,8 @@ import { Route as AuthenticatedPerencanaanIkuIndexRouteImport } from './routes/_
 import { Route as AuthenticatedPengawasanReviewRisikoIndexRouteImport } from './routes/_authenticated/pengawasan/review-risiko/index'
 import { Route as AuthenticatedPengawasanPenugasanEvaluatorIndexRouteImport } from './routes/_authenticated/pengawasan/penugasan-evaluator/index'
 import { Route as AuthenticatedPengawasanPenugasanAuditorIndexRouteImport } from './routes/_authenticated/pengawasan/penugasan-auditor/index'
+import { Route as AuthenticatedPemantauanPengendalianIndexRouteImport } from './routes/_authenticated/pemantauan/pengendalian/index'
+import { Route as AuthenticatedPemantauanKejadianRisikoIndexRouteImport } from './routes/_authenticated/pemantauan/kejadian-risiko/index'
 import { Route as AuthenticatedContentManagementBannersIndexRouteImport } from './routes/_authenticated/content-management/banners/index'
 
 const ClerkRouteRoute = ClerkRouteRouteImport.update({
@@ -295,12 +295,6 @@ const AuthenticatedRisikoPetaRisikoIndexRoute =
     path: '/risiko/peta-risiko/',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
-const AuthenticatedRisikoPemantauanPengendalianIndexRoute =
-  AuthenticatedRisikoPemantauanPengendalianIndexRouteImport.update({
-    id: '/risiko/pemantauan-pengendalian/',
-    path: '/risiko/pemantauan-pengendalian/',
-    getParentRoute: () => AuthenticatedRouteRoute,
-  } as any)
 const AuthenticatedRisikoLaporanIndexRoute =
   AuthenticatedRisikoLaporanIndexRouteImport.update({
     id: '/risiko/laporan/',
@@ -323,12 +317,6 @@ const AuthenticatedRisikoKomunikasiPengendalianIndexRoute =
   AuthenticatedRisikoKomunikasiPengendalianIndexRouteImport.update({
     id: '/risiko/komunikasi-pengendalian/',
     path: '/risiko/komunikasi-pengendalian/',
-    getParentRoute: () => AuthenticatedRouteRoute,
-  } as any)
-const AuthenticatedRisikoKejadianRisikoIndexRoute =
-  AuthenticatedRisikoKejadianRisikoIndexRouteImport.update({
-    id: '/risiko/kejadian-risiko/',
-    path: '/risiko/kejadian-risiko/',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
 const AuthenticatedRisikoIdentifikasiPemdaIndexRoute =
@@ -403,6 +391,18 @@ const AuthenticatedPengawasanPenugasanAuditorIndexRoute =
     path: '/pengawasan/penugasan-auditor/',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
+const AuthenticatedPemantauanPengendalianIndexRoute =
+  AuthenticatedPemantauanPengendalianIndexRouteImport.update({
+    id: '/pemantauan/pengendalian/',
+    path: '/pemantauan/pengendalian/',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
+const AuthenticatedPemantauanKejadianRisikoIndexRoute =
+  AuthenticatedPemantauanKejadianRisikoIndexRouteImport.update({
+    id: '/pemantauan/kejadian-risiko/',
+    path: '/pemantauan/kejadian-risiko/',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 const AuthenticatedContentManagementBannersIndexRoute =
   AuthenticatedContentManagementBannersIndexRouteImport.update({
     id: '/content-management/banners/',
@@ -447,6 +447,8 @@ export interface FileRoutesByFullPath {
   '/tasks/': typeof AuthenticatedTasksIndexRoute
   '/users/': typeof AuthenticatedUsersIndexRoute
   '/content-management/banners/': typeof AuthenticatedContentManagementBannersIndexRoute
+  '/pemantauan/kejadian-risiko/': typeof AuthenticatedPemantauanKejadianRisikoIndexRoute
+  '/pemantauan/pengendalian/': typeof AuthenticatedPemantauanPengendalianIndexRoute
   '/pengawasan/penugasan-auditor/': typeof AuthenticatedPengawasanPenugasanAuditorIndexRoute
   '/pengawasan/penugasan-evaluator/': typeof AuthenticatedPengawasanPenugasanEvaluatorIndexRoute
   '/pengawasan/review-risiko/': typeof AuthenticatedPengawasanReviewRisikoIndexRoute
@@ -459,12 +461,10 @@ export interface FileRoutesByFullPath {
   '/risiko/identifikasi-opd/': typeof AuthenticatedRisikoIdentifikasiOpdIndexRoute
   '/risiko/identifikasi-operasional/': typeof AuthenticatedRisikoIdentifikasiOperasionalIndexRoute
   '/risiko/identifikasi-pemda/': typeof AuthenticatedRisikoIdentifikasiPemdaIndexRoute
-  '/risiko/kejadian-risiko/': typeof AuthenticatedRisikoKejadianRisikoIndexRoute
   '/risiko/komunikasi-pengendalian/': typeof AuthenticatedRisikoKomunikasiPengendalianIndexRoute
   '/risiko/konteks-operasional/': typeof AuthenticatedRisikoKonteksOperasionalIndexRoute
   '/risiko/konteks-strategis/': typeof AuthenticatedRisikoKonteksStrategisIndexRoute
   '/risiko/laporan/': typeof AuthenticatedRisikoLaporanIndexRoute
-  '/risiko/pemantauan-pengendalian/': typeof AuthenticatedRisikoPemantauanPengendalianIndexRoute
   '/risiko/peta-risiko/': typeof AuthenticatedRisikoPetaRisikoIndexRoute
   '/risiko/rca/': typeof AuthenticatedRisikoRcaIndexRoute
   '/risiko/risiko-prioritas/': typeof AuthenticatedRisikoRisikoPrioritasIndexRoute
@@ -506,6 +506,8 @@ export interface FileRoutesByTo {
   '/tasks': typeof AuthenticatedTasksIndexRoute
   '/users': typeof AuthenticatedUsersIndexRoute
   '/content-management/banners': typeof AuthenticatedContentManagementBannersIndexRoute
+  '/pemantauan/kejadian-risiko': typeof AuthenticatedPemantauanKejadianRisikoIndexRoute
+  '/pemantauan/pengendalian': typeof AuthenticatedPemantauanPengendalianIndexRoute
   '/pengawasan/penugasan-auditor': typeof AuthenticatedPengawasanPenugasanAuditorIndexRoute
   '/pengawasan/penugasan-evaluator': typeof AuthenticatedPengawasanPenugasanEvaluatorIndexRoute
   '/pengawasan/review-risiko': typeof AuthenticatedPengawasanReviewRisikoIndexRoute
@@ -518,12 +520,10 @@ export interface FileRoutesByTo {
   '/risiko/identifikasi-opd': typeof AuthenticatedRisikoIdentifikasiOpdIndexRoute
   '/risiko/identifikasi-operasional': typeof AuthenticatedRisikoIdentifikasiOperasionalIndexRoute
   '/risiko/identifikasi-pemda': typeof AuthenticatedRisikoIdentifikasiPemdaIndexRoute
-  '/risiko/kejadian-risiko': typeof AuthenticatedRisikoKejadianRisikoIndexRoute
   '/risiko/komunikasi-pengendalian': typeof AuthenticatedRisikoKomunikasiPengendalianIndexRoute
   '/risiko/konteks-operasional': typeof AuthenticatedRisikoKonteksOperasionalIndexRoute
   '/risiko/konteks-strategis': typeof AuthenticatedRisikoKonteksStrategisIndexRoute
   '/risiko/laporan': typeof AuthenticatedRisikoLaporanIndexRoute
-  '/risiko/pemantauan-pengendalian': typeof AuthenticatedRisikoPemantauanPengendalianIndexRoute
   '/risiko/peta-risiko': typeof AuthenticatedRisikoPetaRisikoIndexRoute
   '/risiko/rca': typeof AuthenticatedRisikoRcaIndexRoute
   '/risiko/risiko-prioritas': typeof AuthenticatedRisikoRisikoPrioritasIndexRoute
@@ -570,6 +570,8 @@ export interface FileRoutesById {
   '/_authenticated/tasks/': typeof AuthenticatedTasksIndexRoute
   '/_authenticated/users/': typeof AuthenticatedUsersIndexRoute
   '/_authenticated/content-management/banners/': typeof AuthenticatedContentManagementBannersIndexRoute
+  '/_authenticated/pemantauan/kejadian-risiko/': typeof AuthenticatedPemantauanKejadianRisikoIndexRoute
+  '/_authenticated/pemantauan/pengendalian/': typeof AuthenticatedPemantauanPengendalianIndexRoute
   '/_authenticated/pengawasan/penugasan-auditor/': typeof AuthenticatedPengawasanPenugasanAuditorIndexRoute
   '/_authenticated/pengawasan/penugasan-evaluator/': typeof AuthenticatedPengawasanPenugasanEvaluatorIndexRoute
   '/_authenticated/pengawasan/review-risiko/': typeof AuthenticatedPengawasanReviewRisikoIndexRoute
@@ -582,12 +584,10 @@ export interface FileRoutesById {
   '/_authenticated/risiko/identifikasi-opd/': typeof AuthenticatedRisikoIdentifikasiOpdIndexRoute
   '/_authenticated/risiko/identifikasi-operasional/': typeof AuthenticatedRisikoIdentifikasiOperasionalIndexRoute
   '/_authenticated/risiko/identifikasi-pemda/': typeof AuthenticatedRisikoIdentifikasiPemdaIndexRoute
-  '/_authenticated/risiko/kejadian-risiko/': typeof AuthenticatedRisikoKejadianRisikoIndexRoute
   '/_authenticated/risiko/komunikasi-pengendalian/': typeof AuthenticatedRisikoKomunikasiPengendalianIndexRoute
   '/_authenticated/risiko/konteks-operasional/': typeof AuthenticatedRisikoKonteksOperasionalIndexRoute
   '/_authenticated/risiko/konteks-strategis/': typeof AuthenticatedRisikoKonteksStrategisIndexRoute
   '/_authenticated/risiko/laporan/': typeof AuthenticatedRisikoLaporanIndexRoute
-  '/_authenticated/risiko/pemantauan-pengendalian/': typeof AuthenticatedRisikoPemantauanPengendalianIndexRoute
   '/_authenticated/risiko/peta-risiko/': typeof AuthenticatedRisikoPetaRisikoIndexRoute
   '/_authenticated/risiko/rca/': typeof AuthenticatedRisikoRcaIndexRoute
   '/_authenticated/risiko/risiko-prioritas/': typeof AuthenticatedRisikoRisikoPrioritasIndexRoute
@@ -632,6 +632,8 @@ export interface FileRouteTypes {
     | '/tasks/'
     | '/users/'
     | '/content-management/banners/'
+    | '/pemantauan/kejadian-risiko/'
+    | '/pemantauan/pengendalian/'
     | '/pengawasan/penugasan-auditor/'
     | '/pengawasan/penugasan-evaluator/'
     | '/pengawasan/review-risiko/'
@@ -644,12 +646,10 @@ export interface FileRouteTypes {
     | '/risiko/identifikasi-opd/'
     | '/risiko/identifikasi-operasional/'
     | '/risiko/identifikasi-pemda/'
-    | '/risiko/kejadian-risiko/'
     | '/risiko/komunikasi-pengendalian/'
     | '/risiko/konteks-operasional/'
     | '/risiko/konteks-strategis/'
     | '/risiko/laporan/'
-    | '/risiko/pemantauan-pengendalian/'
     | '/risiko/peta-risiko/'
     | '/risiko/rca/'
     | '/risiko/risiko-prioritas/'
@@ -691,6 +691,8 @@ export interface FileRouteTypes {
     | '/tasks'
     | '/users'
     | '/content-management/banners'
+    | '/pemantauan/kejadian-risiko'
+    | '/pemantauan/pengendalian'
     | '/pengawasan/penugasan-auditor'
     | '/pengawasan/penugasan-evaluator'
     | '/pengawasan/review-risiko'
@@ -703,12 +705,10 @@ export interface FileRouteTypes {
     | '/risiko/identifikasi-opd'
     | '/risiko/identifikasi-operasional'
     | '/risiko/identifikasi-pemda'
-    | '/risiko/kejadian-risiko'
     | '/risiko/komunikasi-pengendalian'
     | '/risiko/konteks-operasional'
     | '/risiko/konteks-strategis'
     | '/risiko/laporan'
-    | '/risiko/pemantauan-pengendalian'
     | '/risiko/peta-risiko'
     | '/risiko/rca'
     | '/risiko/risiko-prioritas'
@@ -754,6 +754,8 @@ export interface FileRouteTypes {
     | '/_authenticated/tasks/'
     | '/_authenticated/users/'
     | '/_authenticated/content-management/banners/'
+    | '/_authenticated/pemantauan/kejadian-risiko/'
+    | '/_authenticated/pemantauan/pengendalian/'
     | '/_authenticated/pengawasan/penugasan-auditor/'
     | '/_authenticated/pengawasan/penugasan-evaluator/'
     | '/_authenticated/pengawasan/review-risiko/'
@@ -766,12 +768,10 @@ export interface FileRouteTypes {
     | '/_authenticated/risiko/identifikasi-opd/'
     | '/_authenticated/risiko/identifikasi-operasional/'
     | '/_authenticated/risiko/identifikasi-pemda/'
-    | '/_authenticated/risiko/kejadian-risiko/'
     | '/_authenticated/risiko/komunikasi-pengendalian/'
     | '/_authenticated/risiko/konteks-operasional/'
     | '/_authenticated/risiko/konteks-strategis/'
     | '/_authenticated/risiko/laporan/'
-    | '/_authenticated/risiko/pemantauan-pengendalian/'
     | '/_authenticated/risiko/peta-risiko/'
     | '/_authenticated/risiko/rca/'
     | '/_authenticated/risiko/risiko-prioritas/'
@@ -1091,13 +1091,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedRisikoPetaRisikoIndexRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
-    '/_authenticated/risiko/pemantauan-pengendalian/': {
-      id: '/_authenticated/risiko/pemantauan-pengendalian/'
-      path: '/risiko/pemantauan-pengendalian'
-      fullPath: '/risiko/pemantauan-pengendalian/'
-      preLoaderRoute: typeof AuthenticatedRisikoPemantauanPengendalianIndexRouteImport
-      parentRoute: typeof AuthenticatedRouteRoute
-    }
     '/_authenticated/risiko/laporan/': {
       id: '/_authenticated/risiko/laporan/'
       path: '/risiko/laporan'
@@ -1124,13 +1117,6 @@ declare module '@tanstack/react-router' {
       path: '/risiko/komunikasi-pengendalian'
       fullPath: '/risiko/komunikasi-pengendalian/'
       preLoaderRoute: typeof AuthenticatedRisikoKomunikasiPengendalianIndexRouteImport
-      parentRoute: typeof AuthenticatedRouteRoute
-    }
-    '/_authenticated/risiko/kejadian-risiko/': {
-      id: '/_authenticated/risiko/kejadian-risiko/'
-      path: '/risiko/kejadian-risiko'
-      fullPath: '/risiko/kejadian-risiko/'
-      preLoaderRoute: typeof AuthenticatedRisikoKejadianRisikoIndexRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/risiko/identifikasi-pemda/': {
@@ -1217,6 +1203,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedPengawasanPenugasanAuditorIndexRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/pemantauan/pengendalian/': {
+      id: '/_authenticated/pemantauan/pengendalian/'
+      path: '/pemantauan/pengendalian'
+      fullPath: '/pemantauan/pengendalian/'
+      preLoaderRoute: typeof AuthenticatedPemantauanPengendalianIndexRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/pemantauan/kejadian-risiko/': {
+      id: '/_authenticated/pemantauan/kejadian-risiko/'
+      path: '/pemantauan/kejadian-risiko'
+      fullPath: '/pemantauan/kejadian-risiko/'
+      preLoaderRoute: typeof AuthenticatedPemantauanKejadianRisikoIndexRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/content-management/banners/': {
       id: '/_authenticated/content-management/banners/'
       path: '/content-management/banners'
@@ -1263,6 +1263,8 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedTasksIndexRoute: typeof AuthenticatedTasksIndexRoute
   AuthenticatedUsersIndexRoute: typeof AuthenticatedUsersIndexRoute
   AuthenticatedContentManagementBannersIndexRoute: typeof AuthenticatedContentManagementBannersIndexRoute
+  AuthenticatedPemantauanKejadianRisikoIndexRoute: typeof AuthenticatedPemantauanKejadianRisikoIndexRoute
+  AuthenticatedPemantauanPengendalianIndexRoute: typeof AuthenticatedPemantauanPengendalianIndexRoute
   AuthenticatedPengawasanPenugasanAuditorIndexRoute: typeof AuthenticatedPengawasanPenugasanAuditorIndexRoute
   AuthenticatedPengawasanPenugasanEvaluatorIndexRoute: typeof AuthenticatedPengawasanPenugasanEvaluatorIndexRoute
   AuthenticatedPengawasanReviewRisikoIndexRoute: typeof AuthenticatedPengawasanReviewRisikoIndexRoute
@@ -1275,12 +1277,10 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedRisikoIdentifikasiOpdIndexRoute: typeof AuthenticatedRisikoIdentifikasiOpdIndexRoute
   AuthenticatedRisikoIdentifikasiOperasionalIndexRoute: typeof AuthenticatedRisikoIdentifikasiOperasionalIndexRoute
   AuthenticatedRisikoIdentifikasiPemdaIndexRoute: typeof AuthenticatedRisikoIdentifikasiPemdaIndexRoute
-  AuthenticatedRisikoKejadianRisikoIndexRoute: typeof AuthenticatedRisikoKejadianRisikoIndexRoute
   AuthenticatedRisikoKomunikasiPengendalianIndexRoute: typeof AuthenticatedRisikoKomunikasiPengendalianIndexRoute
   AuthenticatedRisikoKonteksOperasionalIndexRoute: typeof AuthenticatedRisikoKonteksOperasionalIndexRoute
   AuthenticatedRisikoKonteksStrategisIndexRoute: typeof AuthenticatedRisikoKonteksStrategisIndexRoute
   AuthenticatedRisikoLaporanIndexRoute: typeof AuthenticatedRisikoLaporanIndexRoute
-  AuthenticatedRisikoPemantauanPengendalianIndexRoute: typeof AuthenticatedRisikoPemantauanPengendalianIndexRoute
   AuthenticatedRisikoPetaRisikoIndexRoute: typeof AuthenticatedRisikoPetaRisikoIndexRoute
   AuthenticatedRisikoRcaIndexRoute: typeof AuthenticatedRisikoRcaIndexRoute
   AuthenticatedRisikoRisikoPrioritasIndexRoute: typeof AuthenticatedRisikoRisikoPrioritasIndexRoute
@@ -1306,6 +1306,10 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedUsersIndexRoute: AuthenticatedUsersIndexRoute,
   AuthenticatedContentManagementBannersIndexRoute:
     AuthenticatedContentManagementBannersIndexRoute,
+  AuthenticatedPemantauanKejadianRisikoIndexRoute:
+    AuthenticatedPemantauanKejadianRisikoIndexRoute,
+  AuthenticatedPemantauanPengendalianIndexRoute:
+    AuthenticatedPemantauanPengendalianIndexRoute,
   AuthenticatedPengawasanPenugasanAuditorIndexRoute:
     AuthenticatedPengawasanPenugasanAuditorIndexRoute,
   AuthenticatedPengawasanPenugasanEvaluatorIndexRoute:
@@ -1328,8 +1332,6 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
     AuthenticatedRisikoIdentifikasiOperasionalIndexRoute,
   AuthenticatedRisikoIdentifikasiPemdaIndexRoute:
     AuthenticatedRisikoIdentifikasiPemdaIndexRoute,
-  AuthenticatedRisikoKejadianRisikoIndexRoute:
-    AuthenticatedRisikoKejadianRisikoIndexRoute,
   AuthenticatedRisikoKomunikasiPengendalianIndexRoute:
     AuthenticatedRisikoKomunikasiPengendalianIndexRoute,
   AuthenticatedRisikoKonteksOperasionalIndexRoute:
@@ -1337,8 +1339,6 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedRisikoKonteksStrategisIndexRoute:
     AuthenticatedRisikoKonteksStrategisIndexRoute,
   AuthenticatedRisikoLaporanIndexRoute: AuthenticatedRisikoLaporanIndexRoute,
-  AuthenticatedRisikoPemantauanPengendalianIndexRoute:
-    AuthenticatedRisikoPemantauanPengendalianIndexRoute,
   AuthenticatedRisikoPetaRisikoIndexRoute:
     AuthenticatedRisikoPetaRisikoIndexRoute,
   AuthenticatedRisikoRcaIndexRoute: AuthenticatedRisikoRcaIndexRoute,

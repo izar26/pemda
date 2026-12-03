@@ -336,8 +336,8 @@ class StrictAllFormsCompletionGatingTest extends TestCase
         $this->assertContains('6', $missingCodes);
         $this->assertContains('7', $missingCodes);
         $this->assertContains('8', $missingCodes);
-        $this->assertContains('9', $missingCodes);
-        $this->assertContains('10', $missingCodes);
+        $this->assertNotContains('9', $missingCodes);
+        $this->assertNotContains('10', $missingCodes);
         $this->assertContains('FRA', $missingCodes);
 
         // Attempt submit to Kepala OPD must fail with 422
@@ -434,9 +434,9 @@ class StrictAllFormsCompletionGatingTest extends TestCase
         $this->assertEquals(PengajuanPenilaianRisiko::STATUS_SUBMITTED_TO_KEPALA, $submission->status);
         $this->assertEquals(PengajuanPenilaianRisiko::TIER_KEPALA_OPD, $submission->current_tier);
 
-        // Assert all 13 form codes are registered with submitted status
-        $this->assertEquals(13, $submission->items()->count());
-        $expectedCodes = ['2b', '2c', '3b', '3c', 'rca', '4', '5', '6', '7', '8', '9', '10', 'fra'];
+        // Assert all 11 Pengelolaan Risiko form codes are registered with submitted status
+        $this->assertEquals(11, $submission->items()->count());
+        $expectedCodes = ['2b', '2c', '3b', '3c', 'rca', '4', '5', '6', '7', '8', 'fra'];
         $itemCodes = $submission->items()->pluck('form_code')->all();
         sort($expectedCodes, SORT_STRING);
         sort($itemCodes, SORT_STRING);

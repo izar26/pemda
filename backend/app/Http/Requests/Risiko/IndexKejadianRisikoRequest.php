@@ -10,7 +10,7 @@ class IndexKejadianRisikoRequest extends FormRequest
 {
     public function authorize(): bool
     {
-        return $this->user() !== null;
+        return (bool) $this->user()?->can('kejadian_risiko.view');
     }
 
     public function rules(): array

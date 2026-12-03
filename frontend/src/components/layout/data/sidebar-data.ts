@@ -182,22 +182,27 @@ export const sidebarData: SidebarData = {
           requiredPermission: 'identifikasi_risiko_opd.view',
         },
         {
-          title: 'Pemantauan Pengendalian (9)',
-          url: '/risiko/pemantauan-pengendalian',
-          icon: Eye,
-          requiredPermission: 'identifikasi_risiko_opd.view',
-        },
-        {
-          title: 'Kejadian Risiko (10)',
-          url: '/risiko/kejadian-risiko',
-          icon: AlertOctagon,
-          requiredPermission: 'identifikasi_risiko_opd.view',
-        },
-        {
           title: 'Risiko Kecurangan (FRA)',
           url: '/risiko/fra',
           icon: FileSearch,
           requiredPermission: 'identifikasi_risiko_opd.view',
+        },
+      ],
+    },
+    {
+      title: 'Pemantauan & Pengendalian',
+      items: [
+        {
+          title: 'Pemantauan Pengendalian',
+          url: '/pemantauan/pengendalian',
+          icon: Eye,
+          requiredPermission: 'pemantauan_pengendalian.view',
+        },
+        {
+          title: 'Kejadian Risiko',
+          url: '/pemantauan/kejadian-risiko',
+          icon: AlertOctagon,
+          requiredPermission: 'kejadian_risiko.view',
         },
       ],
     },

@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace App\Http\Controllers\Api\Risiko;
 
 use App\Http\Controllers\Controller;
-use App\Http\Requests\Risiko\CurrentAnalisisRisikoRequest;
+use App\Http\Requests\Risiko\IndexPemantauanPengendalianRequest;
 use App\Http\Requests\Risiko\SavePemantauanPengendalianRequest;
 use App\Http\Resources\Risiko\PemantauanPengendalianResource;
 use App\Services\Risiko\PemantauanPengendalianService;
@@ -15,7 +15,7 @@ class PemantauanPengendalianController extends Controller
 {
     public function __construct(private readonly PemantauanPengendalianService $service) {}
 
-    public function index(CurrentAnalisisRisikoRequest $request): JsonResponse
+    public function index(IndexPemantauanPengendalianRequest $request): JsonResponse
     {
         $data = $request->validated();
         $result = $this->service->list($data['opd_id'], $data['periode_penilaian_id'], $request->user(), $data);

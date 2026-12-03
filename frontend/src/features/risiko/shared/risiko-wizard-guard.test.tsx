@@ -92,8 +92,8 @@ function renderHeader(props: {
         currentStepId={props.currentStepId}
         steps={props.steps}
         completedCount={9}
-        totalSteps={13}
-        progressPercentage={69}
+        totalSteps={11}
+        progressPercentage={82}
         readiness={props.readiness}
         effectiveOpdId='opd-1'
         activePeriodeId='per-1'
@@ -109,11 +109,11 @@ describe('RisikoWizardHeader direct URL sequential guard', () => {
   })
 
   it('redirects to last unlocked step with toast when accessing locked step URL directly', async () => {
-    // Steps 0..9 (2b..8) unlocked; step 10 (Form 9) is locked because Form 8 is not complete
+    // Steps 0..9 (2b..8) unlocked; step 10 (FRA) is locked because Form 8 is not complete
     const steps = buildSteps(9)
 
     await renderHeader({
-      currentStepId: '9',
+      currentStepId: 'fra',
       steps,
       readiness: draftReadiness,
     })
@@ -144,7 +144,7 @@ describe('RisikoWizardHeader direct URL sequential guard', () => {
     const steps = buildSteps(0)
 
     await renderHeader({
-      currentStepId: '9',
+      currentStepId: 'fra',
       steps,
       readiness: undefined,
     })

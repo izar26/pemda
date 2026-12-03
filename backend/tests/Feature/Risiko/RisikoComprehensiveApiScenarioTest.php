@@ -400,25 +400,18 @@ class RisikoComprehensiveApiScenarioTest extends TestCase
             'rencana_waktu' => 'Triwulan I 2026',
         ])->assertOk();
 
-        // Form 9: Rancangan Pemantauan Pengendalian Intern (3B & 3C)
+        // Form 9 & Form 10 terkunci (403) sebelum pengajuan disahkan final oleh Pengawas
         $this->putJson("/api/risiko/pemantauan-pengendalian/3b/{$item3b->id}", [
             'bentuk_pemantauan' => 'Observasi Fisik Sekolah',
             'penanggung_jawab_pemantauan' => 'Irban Wilayah I',
             'rencana_waktu_pemantauan' => 'Triwulan II 2026',
-        ])->assertOk();
+        ])->assertForbidden();
 
-        $this->putJson("/api/risiko/pemantauan-pengendalian/3c/{$item3c->id}", [
-            'bentuk_pemantauan' => 'Reviu Dokumen Kontrak & Berita Acara',
-            'penanggung_jawab_pemantauan' => 'Irban Khusus',
-            'rencana_waktu_pemantauan' => 'Triwulan I 2026',
-        ])->assertOk();
-
-        // Form 10: Pencatatan Kejadian Risiko (Nihil atau Incident Log)
         $this->postJson('/api/risiko/kejadian-risiko/confirm-nihil', [
             'opd_id' => $this->opd->id,
             'periode_penilaian_id' => $this->activePeriode->id,
             'is_nihil' => true,
-        ])->assertOk();
+        ])->assertForbidden();
 
         // Form FRA: Penilaian Risiko Kecurangan (Nihil atau Item Log)
         $this->postJson('/api/risiko/fra/confirm-nihil', [
@@ -468,7 +461,7 @@ class RisikoComprehensiveApiScenarioTest extends TestCase
         // =========================================================================
         Sanctum::actingAs($this->kepalaOpdUser);
 
-        foreach (['2b', '2c', '3b', '3c', 'rca', '4', '5', '6', '7', '8', '9', '10', 'fra'] as $code) {
+        foreach (['2b', '2c', '3b', '3c', 'rca', '4', '5', '6', '7', '8', 'fra'] as $code) {
             $this->postJson("/api/risiko/pengajuan/{$submissionId}/review-kepala", [
                 'form_code' => $code,
                 'status' => 'approved',
@@ -495,15 +488,17 @@ class RisikoComprehensiveApiScenarioTest extends TestCase
         // Start review
         $this->postJson("/api/pengawasan/review-risiko/{$submissionId}/start")->assertOk();
 
-        // Verifikasi semua form dapat diambil via Registry Handler API
-        foreach (['2b', '2c', '3b', '3c', 'rca', '4', '5', '6', '7', '8', '9', '10'] as $code) {
+        // Verifikasi semua 11 form workflow dapat diambil via Registry Handler API, sedangkan Form 9 & 10 tidak lagi di review
+        foreach (['2b', '2c', '3b', '3c', 'rca', '4', '5', '6', '7', '8'] as $code) {
             $this->getJson("/api/pengawasan/review-risiko/{$submissionId}/forms/{$code}")
                 ->assertOk()
                 ->assertJsonStructure(['data']);
         }
+        $this->getJson("/api/pengawasan/review-risiko/{$submissionId}/forms/9")->assertNotFound();
+        $this->getJson("/api/pengawasan/review-risiko/{$submissionId}/forms/10")->assertNotFound();
 
-        // Auditor menyetujui form 2B, 2C, 3A, 3B, 3C, 5, 6, 7, 8, 9, 10
-        foreach (['2b', '2c', '3b', '3c', 'rca', '5', '6', '7', '8', '9', '10'] as $code) {
+        // Auditor menyetujui form 2B..8
+        foreach (['2b', '2c', '3b', '3c', 'rca', '5', '6', '7', '8'] as $code) {
             $this->postJson("/api/pengawasan/review-risiko/{$submissionId}/item", [
                 'form_code' => $code,
                 'status' => 'approved',
@@ -579,7 +574,7 @@ class RisikoComprehensiveApiScenarioTest extends TestCase
         Sanctum::actingAs($this->auditorUser);
 
         // Auditor menyetujui seluruh form pada pengajuan ulang lalu meneruskan ke Pengawas
-        foreach (['2b', '2c', '3b', '3c', 'rca', '4', '5', '6', '7', '8', '9', '10', 'fra'] as $code) {
+        foreach (['2b', '2c', '3b', '3c', 'rca', '4', '5', '6', '7', '8', 'fra'] as $code) {
             $this->postJson("/api/pengawasan/review-risiko/{$submissionId}/item", [
                 'form_code' => $code,
                 'status' => 'approved',
@@ -596,7 +591,7 @@ class RisikoComprehensiveApiScenarioTest extends TestCase
 
         // Pengawas Dalnis menyetujui seluruh form lalu mengesahkan final (Tier 4 Final Approval)
         Sanctum::actingAs($this->pengawasUser);
-        foreach (['2b', '2c', '3b', '3c', 'rca', '4', '5', '6', '7', '8', '9', '10', 'fra'] as $code) {
+        foreach (['2b', '2c', '3b', '3c', 'rca', '4', '5', '6', '7', '8', 'fra'] as $code) {
             $this->postJson("/api/pengawasan/review-risiko/{$submissionId}/review-pengawas", [
                 'form_code' => $code,
                 'status' => 'approved',
@@ -612,7 +607,7 @@ class RisikoComprehensiveApiScenarioTest extends TestCase
         ]);
 
         // =========================================================================
-        // SKENARIO 12: Post-Approval Immutability (Data Terkunci Permanen)
+        // SKENARIO 12: Post-Approval Immutability Workflow + Terbuka untuk Pemantauan (Form 9 & 10)
         // =========================================================================
         Sanctum::actingAs($this->operatorUser);
         $this->putJson("/api/risiko/identifikasi-opd/{$dokumen3b->id}/items/{$item3b->id}", [
@@ -623,6 +618,25 @@ class RisikoComprehensiveApiScenarioTest extends TestCase
             'sifat_risiko' => 'C',
             'pernyataan_risiko' => 'Percobaan ubah data setelah disetujui penuh',
         ])->assertForbidden();
+
+        // Form 9 & Form 10 kini terbuka bagi Operator tanpa perlu approval lagi
+        $this->putJson("/api/risiko/pemantauan-pengendalian/3b/{$item3b->id}", [
+            'bentuk_pemantauan' => 'Observasi Fisik Sekolah',
+            'penanggung_jawab_pemantauan' => 'Irban Wilayah I',
+            'rencana_waktu_pemantauan' => 'Triwulan II 2026',
+        ])->assertOk();
+
+        $this->putJson("/api/risiko/pemantauan-pengendalian/3c/{$item3c->id}", [
+            'bentuk_pemantauan' => 'Reviu Dokumen Kontrak & Berita Acara',
+            'penanggung_jawab_pemantauan' => 'Irban Khusus',
+            'rencana_waktu_pemantauan' => 'Triwulan I 2026',
+        ])->assertOk();
+
+        $this->postJson('/api/risiko/kejadian-risiko/confirm-nihil', [
+            'opd_id' => $this->opd->id,
+            'periode_penilaian_id' => $this->activePeriode->id,
+            'is_nihil' => true,
+        ])->assertOk();
 
         Sanctum::actingAs($this->kepalaOpdUser);
         $this->putJson("/api/risiko/analisis-risiko/3b/{$item3b->id}", [

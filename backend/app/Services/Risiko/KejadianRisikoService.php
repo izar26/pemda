@@ -4,14 +4,13 @@ declare(strict_types=1);
 
 namespace App\Services\Risiko;
 
-use App\Models\Perencanaan\PeriodePenilaian;
 use App\Models\Risiko\IdentifikasiRisikoOpdItem;
 use App\Models\Risiko\IdentifikasiRisikoOpdOperasionalItem;
 use App\Models\Risiko\PencatatanKejadianRisiko;
 use App\Models\Risiko\PengajuanPenilaianRisiko;
 use App\Models\Risiko\StatusKejadianRisikoOpd;
 use App\Models\User;
-use App\Policies\Risiko\AnalisisRisikoPolicy;
+use App\Policies\Risiko\PostApprovalMonitoringPolicy;
 use App\Services\Risiko\Pengajuan\PengajuanReadinessService;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Builder;
@@ -21,13 +20,16 @@ use Illuminate\Validation\ValidationException;
 class KejadianRisikoService
 {
     public function __construct(
-        protected AnalisisRisikoPolicy $policy,
+        protected PostApprovalMonitoringPolicy $policy,
         protected PengajuanReadinessService $readiness
     ) {}
 
-    public function list(string $opdId, string $periodeId, User $user, array $filters = []): array
+    public function list(string $opdId, string $periodeId, User $user, array $filters = [], bool $forLaporan = false): array
     {
-        abort_unless($this->policy->view($user, $opdId), 403);
+        abort_unless(
+            $forLaporan ? $this->policy->viewLaporan($user, $opdId, '10') : $this->policy->viewKejadian($user, $opdId),
+            403
+        );
 
         $query = PencatatanKejadianRisiko::query()
             ->with([
@@ -85,7 +87,7 @@ class KejadianRisikoService
 
     public function getRiskOptions(string $opdId, string $periodeId, User $user): array
     {
-        abort_unless($this->policy->view($user, $opdId), 403);
+        abort_unless($this->policy->viewKejadian($user, $opdId), 403);
 
         $opdItems = DB::table('identifikasi_risiko_opd_items as i')
             ->join('identifikasi_risiko_opds as d', 'd.id', '=', 'i.identifikasi_risiko_opd_id')
@@ -139,12 +141,8 @@ class KejadianRisikoService
         $opdId = (string) $data['opd_id'];
         $periodeId = (string) $data['periode_penilaian_id'];
 
-        $this->assertUserCanEdit($user, $opdId);
-        $this->readiness->assertOpdCanEdit($opdId, $periodeId, $user, '10');
-
-        if (! PeriodePenilaian::whereKey($periodeId)->where('status', 'aktif')->exists()) {
-            throw ValidationException::withMessages(['periode' => ['Periode penilaian tidak aktif.']]);
-        }
+        abort_unless($this->policy->createKejadian($user, $opdId), 403, 'Anda tidak memiliki hak akses untuk menambahkan catatan kejadian risiko pada perangkat daerah ini.');
+        $this->readiness->assertPostApprovalMonitoringEditable($opdId, $periodeId, $user);
 
         $sourceType = $data['source_type'];
         $riskItemId = $data['risk_item_id'];
@@ -152,16 +150,12 @@ class KejadianRisikoService
         $this->validateRiskItemBelongsToOpd($sourceType, $riskItemId, $opdId, $periodeId);
 
         return DB::transaction(function () use ($opdId, $periodeId, $sourceType, $riskItemId, $data, $user) {
-            $submission = PengajuanPenilaianRisiko::where('opd_id', $opdId)
+            PengajuanPenilaianRisiko::where('opd_id', $opdId)
                 ->where('periode_penilaian_id', $periodeId)
                 ->lockForUpdate()
                 ->first();
 
-            $this->readiness->assertOpdCanEdit($opdId, $periodeId, $user, '10');
-
-            if ($submission && ($submission->submitted_at !== null || $submission->status !== PengajuanPenilaianRisiko::STATUS_DRAFT) && ! $submission->items()->where('form_code', '10')->exists()) {
-                throw ValidationException::withMessages(['form10' => ['Form 10 tidak termasuk dalam pengajuan ini.']]);
-            }
+            $this->readiness->assertPostApprovalMonitoringEditable($opdId, $periodeId, $user);
 
             $incident = PencatatanKejadianRisiko::create([
                 'opd_id' => $opdId,
@@ -197,20 +191,16 @@ class KejadianRisikoService
         $opdId = (string) $incident->opd_id;
         $periodeId = (string) $incident->periode_penilaian_id;
 
-        $this->assertUserCanEdit($user, $opdId);
-        $this->readiness->assertOpdCanEdit($opdId, $periodeId, $user, '10');
+        abort_unless($this->policy->editKejadian($user, $opdId), 403, 'Anda tidak memiliki hak akses untuk mengubah catatan kejadian risiko pada perangkat daerah ini.');
+        $this->readiness->assertPostApprovalMonitoringEditable($opdId, $periodeId, $user);
 
         return DB::transaction(function () use ($incident, $opdId, $periodeId, $data, $user) {
-            $submission = PengajuanPenilaianRisiko::where('opd_id', $opdId)
+            PengajuanPenilaianRisiko::where('opd_id', $opdId)
                 ->where('periode_penilaian_id', $periodeId)
                 ->lockForUpdate()
                 ->first();
 
-            $this->readiness->assertOpdCanEdit($opdId, $periodeId, $user, '10');
-
-            if ($submission && ($submission->submitted_at !== null || $submission->status !== PengajuanPenilaianRisiko::STATUS_DRAFT) && ! $submission->items()->where('form_code', '10')->exists()) {
-                throw ValidationException::withMessages(['form10' => ['Form 10 tidak termasuk dalam pengajuan ini.']]);
-            }
+            $this->readiness->assertPostApprovalMonitoringEditable($opdId, $periodeId, $user);
 
             if (! empty($data['source_type']) && ! empty($data['risk_item_id'])) {
                 $sourceType = $data['source_type'];
@@ -256,20 +246,16 @@ class KejadianRisikoService
         $opdId = (string) $incident->opd_id;
         $periodeId = (string) $incident->periode_penilaian_id;
 
-        $this->assertUserCanEdit($user, $opdId);
-        $this->readiness->assertOpdCanEdit($opdId, $periodeId, $user, '10');
+        abort_unless($this->policy->deleteKejadian($user, $opdId), 403, 'Anda tidak memiliki hak akses untuk menghapus catatan kejadian risiko pada perangkat daerah ini.');
+        $this->readiness->assertPostApprovalMonitoringEditable($opdId, $periodeId, $user);
 
         DB::transaction(function () use ($incident, $opdId, $periodeId, $user) {
-            $submission = PengajuanPenilaianRisiko::where('opd_id', $opdId)
+            PengajuanPenilaianRisiko::where('opd_id', $opdId)
                 ->where('periode_penilaian_id', $periodeId)
                 ->lockForUpdate()
                 ->first();
 
-            $this->readiness->assertOpdCanEdit($opdId, $periodeId, $user, '10');
-
-            if ($submission && ($submission->submitted_at !== null || $submission->status !== PengajuanPenilaianRisiko::STATUS_DRAFT) && ! $submission->items()->where('form_code', '10')->exists()) {
-                throw ValidationException::withMessages(['form10' => ['Form 10 tidak termasuk dalam pengajuan ini.']]);
-            }
+            $this->readiness->assertPostApprovalMonitoringEditable($opdId, $periodeId, $user);
 
             $incident->delete();
         });
@@ -277,20 +263,16 @@ class KejadianRisikoService
 
     public function setNihil(string $opdId, string $periodeId, bool $isNihil, User $user): StatusKejadianRisikoOpd
     {
-        $this->assertUserCanEdit($user, $opdId);
-        $this->readiness->assertOpdCanEdit($opdId, $periodeId, $user, '10');
+        abort_unless($this->policy->confirmNihilKejadian($user, $opdId), 403, 'Anda tidak memiliki hak akses untuk mengubah status nihil kejadian risiko pada perangkat daerah ini.');
+        $this->readiness->assertPostApprovalMonitoringEditable($opdId, $periodeId, $user);
 
         return DB::transaction(function () use ($opdId, $periodeId, $isNihil, $user) {
-            $submission = PengajuanPenilaianRisiko::where('opd_id', $opdId)
+            PengajuanPenilaianRisiko::where('opd_id', $opdId)
                 ->where('periode_penilaian_id', $periodeId)
                 ->lockForUpdate()
                 ->first();
 
-            $this->readiness->assertOpdCanEdit($opdId, $periodeId, $user, '10');
-
-            if ($submission && ($submission->submitted_at !== null || $submission->status !== PengajuanPenilaianRisiko::STATUS_DRAFT) && ! $submission->items()->where('form_code', '10')->exists()) {
-                throw ValidationException::withMessages(['form10' => ['Form 10 tidak termasuk dalam pengajuan ini.']]);
-            }
+            $this->readiness->assertPostApprovalMonitoringEditable($opdId, $periodeId, $user);
 
             if ($isNihil && PencatatanKejadianRisiko::where('opd_id', $opdId)->where('periode_penilaian_id', $periodeId)->lockForUpdate()->exists()) {
                 throw ValidationException::withMessages([
@@ -327,18 +309,6 @@ class KejadianRisikoService
             ->where('periode_penilaian_id', $periodeId)
             ->where('is_nihil', true)
             ->exists();
-    }
-
-    private function assertUserCanEdit(User $user, string $opdId): void
-    {
-        $hasPermission = $user->can('identifikasi_risiko_opd.edit')
-            || $user->can('identifikasi_risiko_opd_operasional.edit');
-
-        $isAuthorized = $hasPermission
-            && $this->policy->view($user, $opdId)
-            && ($user->hasRole(['Superadmin', 'Admin Office']) || (string) $user->opd_id === (string) $opdId);
-
-        abort_unless($isAuthorized, 403, 'Anda tidak memiliki hak akses untuk mengubah catatan kejadian risiko pada perangkat daerah ini.');
     }
 
     private function validateRiskItemBelongsToOpd(string $sourceType, string $riskItemId, string $opdId, string $periodeId): void

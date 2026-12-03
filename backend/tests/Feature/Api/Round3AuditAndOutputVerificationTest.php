@@ -403,29 +403,24 @@ class Round3AuditAndOutputVerificationTest extends TestCase
             ->assertOk()
             ->assertJsonPath('data.is_8_complete', true);
 
-        // Form 9 memuat KEDUANYA (3B tanpa Form 8 via LEFT JOIN + 3C ter-prefill Form 8)
+        // Form 9 memuat KEDUANYA (3B tanpa Form 8 via LEFT JOIN + 3C ter-prefill Form 8) secara read-only sebelum approval
         $form9List = $this->getJson("/api/risiko/pemantauan-pengendalian?opd_id={$this->opd->id}&periode_penilaian_id={$this->periode->id}")
             ->assertOk();
         $this->assertSame(2, $form9List->json('meta.total'));
 
+        // Sebelum disahkan Pengawas, Form 9 & Form 10 terkunci 403
         $this->putJson("/api/risiko/pemantauan-pengendalian/3b/{$item3bId}", [
             'bentuk_pemantauan' => 'Reviu Dokumen SK & Implementasi',
             'penanggung_jawab_pemantauan' => 'Inspektorat Pembantu I',
             'rencana_waktu_pemantauan' => 'Triwulan III 2026',
-        ])->assertOk();
-
-        $this->putJson("/api/risiko/pemantauan-pengendalian/3c/{$item3cId}", [
-            'bentuk_pemantauan' => 'Uji Integrasi & Log API Gateway',
-            'penanggung_jawab_pemantauan' => 'Inspektorat Pembantu II',
-            'rencana_waktu_pemantauan' => 'Triwulan IV 2026',
-        ])->assertOk()->assertJsonPath('data.realisasi_waktu_pemantauan', '15 Agustus 2026');
-
-        // Form 10 & FRA nihil
+        ])->assertForbidden();
         $this->postJson('/api/risiko/kejadian-risiko/confirm-nihil', [
             'opd_id' => $this->opd->id,
             'periode_penilaian_id' => $this->periode->id,
             'is_nihil' => true,
-        ])->assertOk();
+        ])->assertForbidden();
+
+        // Form FRA nihil
         $this->postJson('/api/risiko/fra/confirm-nihil', [
             'opd_id' => $this->opd->id,
             'periode_penilaian_id' => $this->periode->id,
@@ -442,8 +437,8 @@ class Round3AuditAndOutputVerificationTest extends TestCase
         $submissionId = $submitRes->json('data.id');
 
         Sanctum::actingAs($this->kepalaOpd);
-        $allCodes = ['2b', '2c', '3b', '3c', 'rca', '4', '5', '6', '7', '8', '9', '10', 'fra'];
-        foreach ($allCodes as $code) {
+        $workflowCodes = ['2b', '2c', '3b', '3c', 'rca', '4', '5', '6', '7', '8', 'fra'];
+        foreach ($workflowCodes as $code) {
             $this->postJson("/api/risiko/pengajuan/{$submissionId}/review-kepala", [
                 'form_code' => $code,
                 'status' => 'approved',
@@ -477,18 +472,18 @@ class Round3AuditAndOutputVerificationTest extends TestCase
             'catatan' => 'Dokumen ditandatangani tahap 1.',
         ])->assertOk();
 
-        // Evaluator approve all kecuali penolakan singkat lalu approve & forward
+        // Evaluator approve all kecuali penolakan singkat Form FRA lalu approve & forward
         Sanctum::actingAs($this->evaluator);
         $this->postJson("/api/pengawasan/review-risiko/{$submissionId}/start")->assertOk();
         $this->postJson("/api/pengawasan/review-risiko/{$submissionId}/item", [
-            'form_code' => '10',
+            'form_code' => 'fra',
             'status' => 'rejected',
-            'catatan_revisi' => 'Cek ulang konfirmasi nihil Form 10.',
+            'catatan_revisi' => 'Cek ulang konfirmasi nihil Form FRA.',
         ])->assertOk();
 
         Sanctum::actingAs($this->kepalaOpd);
         $this->postJson("/api/risiko/pengajuan/{$submissionId}/delegate-operator", [
-            'form_code' => '10',
+            'form_code' => 'fra',
             'catatan' => 'Teruskan ke operator',
         ])->assertOk();
 
@@ -496,19 +491,19 @@ class Round3AuditAndOutputVerificationTest extends TestCase
         $this->postJson('/api/risiko/pengajuan/submit', [
             'opd_id' => $this->opd->id,
             'periode_penilaian_id' => $this->periode->id,
-            'form_code' => '10',
+            'form_code' => 'fra',
         ])->assertOk();
 
-        // Kepala OPD re-approves Form 10 & mengirim ulang dengan TTD baru
+        // Kepala OPD re-approves Form FRA & mengirim ulang dengan TTD baru
         Sanctum::actingAs($this->kepalaOpd);
         $this->postJson("/api/risiko/pengajuan/{$submissionId}/review-kepala", [
-            'form_code' => '10',
+            'form_code' => 'fra',
             'status' => 'approved',
         ])->assertOk();
 
-        // Evaluator selesai review seluruh form -> kirim ke Pengawas -> Pengawas Sahkan Final
+        // Evaluator selesai review seluruh 11 form -> kirim ke Pengawas -> Pengawas Sahkan Final
         Sanctum::actingAs($this->evaluator);
-        foreach ($allCodes as $code) {
+        foreach ($workflowCodes as $code) {
             $this->postJson("/api/pengawasan/review-risiko/{$submissionId}/item", [
                 'form_code' => $code,
                 'status' => 'approved',
@@ -517,7 +512,7 @@ class Round3AuditAndOutputVerificationTest extends TestCase
         $this->postJson("/api/pengawasan/review-risiko/{$submissionId}/forward-pengawas")->assertOk();
 
         Sanctum::actingAs($this->pengawas);
-        foreach ($allCodes as $code) {
+        foreach ($workflowCodes as $code) {
             $this->postJson("/api/pengawasan/review-risiko/{$submissionId}/review-pengawas", [
                 'form_code' => $code,
                 'status' => 'approved',
@@ -525,9 +520,28 @@ class Round3AuditAndOutputVerificationTest extends TestCase
         }
         $this->postJson("/api/pengawasan/review-risiko/{$submissionId}/finalize-pengawas")->assertOk();
 
+        // Setelah Pengawas Sahkan Final: Operator dapat mengisi Form 9 & 10 secara mandiri (tanpa approval)
+        Sanctum::actingAs($this->operator);
+        $this->putJson("/api/risiko/pemantauan-pengendalian/3b/{$item3bId}", [
+            'bentuk_pemantauan' => 'Reviu Dokumen SK & Implementasi',
+            'penanggung_jawab_pemantauan' => 'Inspektorat Pembantu I',
+            'rencana_waktu_pemantauan' => 'Triwulan III 2026',
+        ])->assertOk();
+        $this->putJson("/api/risiko/pemantauan-pengendalian/3c/{$item3cId}", [
+            'bentuk_pemantauan' => 'Uji Integrasi & Log API Gateway',
+            'penanggung_jawab_pemantauan' => 'Inspektorat Pembantu II',
+            'rencana_waktu_pemantauan' => 'Triwulan IV 2026',
+        ])->assertOk()->assertJsonPath('data.realisasi_waktu_pemantauan', '15 Agustus 2026');
+        $this->postJson('/api/risiko/kejadian-risiko/confirm-nihil', [
+            'opd_id' => $this->opd->id,
+            'periode_penilaian_id' => $this->periode->id,
+            'is_nihil' => true,
+        ])->assertOk();
+
         // =========================================================================
         // 6. VERIFIKASI OUTPUT AKTUAL JSON + KE-13 EXCEL (.xlsx)
         // =========================================================================
+        $allLaporanCodes = ['2b', '2c', '3b', '3c', 'rca', '4', '5', '6', '7', '8', '9', '10', 'fra'];
         Sanctum::actingAs($this->superadmin);
 
         // JSON Laporan Check (Penandatangan TTD + Form 6 + Form 8 + Form 9 + Form 3C)
@@ -543,7 +557,7 @@ class Round3AuditAndOutputVerificationTest extends TestCase
         );
 
         // Semua 13 Excel exports valid, bersih dari '&#039;-<' (bug tanda hubung tunggal), & sesuai aturan bisnis
-        foreach ($allCodes as $code) {
+        foreach ($allLaporanCodes as $code) {
             $exportRes = $this->get("/api/risiko/laporan/{$code}/export?opd_id={$this->opd->id}&tahun=2026");
             $exportRes->assertOk();
             [$sheetXml, $stylesXml] = $this->extractXlsxXml($exportRes->streamedContent());

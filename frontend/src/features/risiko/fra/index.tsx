@@ -233,7 +233,7 @@ export function FraudRiskAssessmentPage() {
         <RisikoWizardHeader
           pageTitle='Penilaian Risiko Kecurangan (Fraud Risk Assessment / FRA)'
           formCode='fra'
-          stepNumber={13}
+          stepNumber={11}
           currentStepId='fra'
           steps={wizard.steps}
           completedCount={wizard.completedCount}

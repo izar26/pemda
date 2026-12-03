@@ -557,7 +557,7 @@ class PeriodeExpirationAndExtensionTest extends TestCase
             'submitted_at' => now(),
             'kepala_opd_approved_at' => now(),
         ]);
-        $allCodes = ['2b', '2c', '3b', '3c', 'rca', '4', '5', '6', '7', '8', '9', '10', 'fra'];
+        $allCodes = ['2b', '2c', '3b', '3c', 'rca', '4', '5', '6', '7', '8', 'fra'];
         foreach ($allCodes as $code) {
             PengajuanPenilaianRisikoItem::create([
                 'pengajuan_id' => $submission->id,
@@ -608,7 +608,7 @@ class PeriodeExpirationAndExtensionTest extends TestCase
             'status' => 'approved',
         ])->assertOk();
 
-        $allCodes = ['2b', '2c', '3b', '3c', 'rca', '4', '5', '6', '7', '8', '9', '10', 'fra'];
+        $allCodes = ['2b', '2c', '3b', '3c', 'rca', '4', '5', '6', '7', '8', 'fra'];
         Sanctum::actingAs($evaluator);
         foreach ($allCodes as $c) {
             $this->postJson("/api/pengawasan/review-risiko/{$subId}/item", [

@@ -372,7 +372,7 @@ export function ReviewRisikoWizard({
           <ReviewStepContent
             formCode={currentStep.id}
             data={
-              currentStep.id === '10' || currentStep.id === 'fra'
+              currentStep.id === 'fra'
                 ? activeFormResponse
                 : activeFormResponse?.data
             }

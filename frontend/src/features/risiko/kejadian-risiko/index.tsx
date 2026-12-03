@@ -19,22 +19,21 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
+import {
+  MonitoringPageHeader,
+  MonitoringStatusBanner,
+} from '@/features/pemantauan/shared/monitoring-status-banner'
+import { useMonitoringContext } from '@/features/pemantauan/shared/use-monitoring-context'
 import { usePermissions } from '@/hooks/use-permissions'
 import { RisikoMain } from '../shared/risiko-main'
-import {
-  RisikoWizardHeader,
-  RisikoWorkflowBanners,
-} from '../shared/risiko-wizard-header'
-import { useRisikoWizardProgress } from '../shared/risiko-wizard-store'
 import { RisikoNihilStatusCard } from '../shared/risiko-nihil-status-card'
-import { WizardFooterNav } from '../shared/wizard-footer-nav'
 import { kejadianRisikoApi } from './api'
 import { KejadianDialog } from './kejadian-dialog'
 import { KejadianTable } from './kejadian-table'
 import type { KejadianRisikoInput, KejadianRisikoRow } from './types'
 
 export function KejadianRisikoPage() {
-  const wizard = useRisikoWizardProgress()
+  const monitoring = useMonitoringContext()
   const { hasPermission } = usePermissions()
   const queryClient = useQueryClient()
 
@@ -44,14 +43,14 @@ export function KejadianRisikoPage() {
   const [sourceFilter, setSourceFilter] = useState('')
   const [search, setSearch] = useState('')
   const [pageState, setPageState] = useState({ context: '', page: 1 })
+  const [deleteTarget, setDeleteTarget] = useState<KejadianRisikoRow | null>(null)
 
-  const opdId = wizard.effectiveOpdId
-  const periodeId = wizard.activePeriode?.id
+  const opdId = monitoring.effectiveOpdId
+  const periodeId = monitoring.activePeriode?.id
   const context = `${opdId || ''}:${periodeId || ''}`
   const page = pageState.context === context ? pageState.page : 1
   const setPage = (value: number) => setPageState({ context, page: value })
 
-  // 1. Fetch Incidents List
   const listQuery = useQuery({
     queryKey: [
       'kejadian-risiko-list',
@@ -73,27 +72,26 @@ export function KejadianRisikoPage() {
     enabled: Boolean(opdId && periodeId),
   })
 
-  // 2. Fetch Risk Options for Dialog
   const optionsQuery = useQuery({
     queryKey: ['kejadian-risiko-options', opdId, periodeId],
     queryFn: () => kejadianRisikoApi.getRiskOptions(opdId, periodeId!),
     enabled: Boolean(opdId && periodeId),
   })
 
-  // 3. Store Mutation
+  const invalidateRelated = async () => {
+    await Promise.all([
+      queryClient.invalidateQueries({ queryKey: ['kejadian-risiko-list'] }),
+      queryClient.invalidateQueries({ queryKey: ['laporan'] }),
+    ])
+  }
+
   const storeMutation = useMutation({
     mutationFn: (data: KejadianRisikoInput) => kejadianRisikoApi.store(data),
     onSuccess: async () => {
       toast.success('Catatan kejadian risiko berhasil disimpan.')
       setIsDialogOpen(false)
       setSelectedIncident(null)
-      await Promise.all([
-        queryClient.invalidateQueries({ queryKey: ['kejadian-risiko-list'] }),
-        queryClient.invalidateQueries({
-          queryKey: ['risiko-pengajuan-readiness'],
-        }),
-        wizard.refetchWizardProgress(),
-      ])
+      await invalidateRelated()
     },
     onError: (error: unknown) => {
       const message = isAxiosError<{ message?: string }>(error)
@@ -104,7 +102,6 @@ export function KejadianRisikoPage() {
     },
   })
 
-  // 4. Update Mutation
   const updateMutation = useMutation({
     mutationFn: ({
       id,
@@ -117,13 +114,7 @@ export function KejadianRisikoPage() {
       toast.success('Catatan kejadian risiko berhasil diperbarui.')
       setIsDialogOpen(false)
       setSelectedIncident(null)
-      await Promise.all([
-        queryClient.invalidateQueries({ queryKey: ['kejadian-risiko-list'] }),
-        queryClient.invalidateQueries({
-          queryKey: ['risiko-pengajuan-readiness'],
-        }),
-        wizard.refetchWizardProgress(),
-      ])
+      await invalidateRelated()
     },
     onError: (error: unknown) => {
       const message = isAxiosError<{ message?: string }>(error)
@@ -134,18 +125,11 @@ export function KejadianRisikoPage() {
     },
   })
 
-  // 5. Delete Mutation
   const deleteMutation = useMutation({
     mutationFn: (id: string) => kejadianRisikoApi.destroy(id),
     onSuccess: async () => {
       toast.success('Catatan kejadian risiko berhasil dihapus.')
-      await Promise.all([
-        queryClient.invalidateQueries({ queryKey: ['kejadian-risiko-list'] }),
-        queryClient.invalidateQueries({
-          queryKey: ['risiko-pengajuan-readiness'],
-        }),
-        wizard.refetchWizardProgress(),
-      ])
+      await invalidateRelated()
     },
     onError: (error: unknown) => {
       const message = isAxiosError<{ message?: string }>(error)
@@ -156,7 +140,6 @@ export function KejadianRisikoPage() {
     },
   })
 
-  // 6. Confirm Nihil Mutation
   const confirmNihilMutation = useMutation({
     mutationFn: (nextNihil: boolean) =>
       kejadianRisikoApi.confirmNihil({
@@ -170,13 +153,7 @@ export function KejadianRisikoPage() {
           ? 'Status nihil kejadian risiko berhasil dikonfirmasi.'
           : 'Konfirmasi status nihil kejadian risiko berhasil dibatalkan.'
       )
-      await Promise.all([
-        queryClient.invalidateQueries({ queryKey: ['kejadian-risiko-list'] }),
-        queryClient.invalidateQueries({
-          queryKey: ['risiko-pengajuan-readiness'],
-        }),
-        wizard.refetchWizardProgress(),
-      ])
+      await invalidateRelated()
     },
     onError: (error: unknown) => {
       const message = isAxiosError<{ message?: string }>(error)
@@ -186,21 +163,19 @@ export function KejadianRisikoPage() {
     },
   })
 
-  const submission = wizard.readiness?.submission
-  const hasBeenSubmitted = Boolean(
-    submission && (submission.submitted_at || submission.status !== 'draft')
+  const canCreate = Boolean(
+    monitoring.canMutateData && hasPermission('kejadian_risiko.create')
   )
-  const belongsToSubmission =
-    !hasBeenSubmitted ||
-    Boolean(submission?.items?.some((item) => item.form_code === '10'))
-
   const canEdit = Boolean(
-    belongsToSubmission &&
-      wizard.hasAuditor &&
-      !wizard.isLocked &&
-      !wizard.readiness?.is_10_approved &&
-      (hasPermission('identifikasi_risiko_opd.edit') ||
-        hasPermission('identifikasi_risiko_opd_operasional.edit'))
+    monitoring.canMutateData && hasPermission('kejadian_risiko.edit')
+  )
+  const canDelete = Boolean(
+    monitoring.canMutateData && hasPermission('kejadian_risiko.delete')
+  )
+  const canConfirmNihil = Boolean(
+    monitoring.canMutateData &&
+      (hasPermission('kejadian_risiko.edit') ||
+        hasPermission('kejadian_risiko.create'))
   )
 
   const items = listQuery.data?.data || []
@@ -214,15 +189,9 @@ export function KejadianRisikoPage() {
     setIsDialogOpen(true)
   }
 
-  const [deleteTarget, setDeleteTarget] = useState<KejadianRisikoRow | null>(null)
-
   const handleOpenEditDialog = (incident: KejadianRisikoRow) => {
     setSelectedIncident(incident)
     setIsDialogOpen(true)
-  }
-
-  const handleDeleteIncident = (incident: KejadianRisikoRow) => {
-    setDeleteTarget(incident)
   }
 
   const handleConfirmDelete = async () => {
@@ -253,34 +222,24 @@ export function KejadianRisikoPage() {
         <ProfileDropdown />
       </Header>
       <RisikoMain>
-        <RisikoWizardHeader
-          pageTitle='Pencatatan Kejadian Risiko (Risk Event Log) & RTP (Form 10)'
-          formCode='10'
-          stepNumber={12}
-          currentStepId='10'
-          steps={wizard.steps}
-          completedCount={wizard.completedCount}
-          totalSteps={wizard.totalSteps}
-          progressPercentage={wizard.progressPercentage}
-          readiness={wizard.readiness}
+        <MonitoringPageHeader
+          title='Pencatatan Kejadian Risiko & Realisasi RTP'
+          subtitle='Catat peristiwa risiko konkret yang terjadi pada tahun berjalan berdasarkan risiko teridentifikasi (3B dan 3C), serta pantau realisasi Rencana Tindak Pengendalian (Form 10).'
+          isOpdRole={monitoring.isOpdRole}
+          opds={monitoring.opds}
           effectiveOpdId={opdId}
-          activePeriodeId={periodeId}
-          onSubmissionSuccess={wizard.refetchWizardProgress}
+          onSelectOpd={monitoring.setSelectedOpdId}
+          activePeriode={monitoring.activePeriode}
         />
-        <RisikoWorkflowBanners readiness={wizard.readiness} />
 
-        {!belongsToSubmission && (
-          <p className='rounded-lg border bg-muted/40 p-3 text-sm'>
-            Formulir ini tidak termasuk dalam pengajuan yang telah dikirim dan
-            hanya dapat dilihat.
-          </p>
-        )}
-
-        <p className='text-sm text-muted-foreground'>
-          Catat peristiwa risiko konkret yang terjadi pada tahun berjalan
-          berdasarkan risiko teridentifikasi (3B dan 3C), serta pantau
-          realisasi pelaksanaan Rencana Tindak Pengendalian (RTP Form 6).
-        </p>
+        <MonitoringStatusBanner
+          activePeriode={monitoring.activePeriode}
+          submissionStatus={monitoring.submissionStatus}
+          isApprovedByPengawas={monitoring.isApprovedByPengawas}
+          isPeriodeExpired={monitoring.isPeriodeExpired}
+          isPeriodeTolerance={monitoring.isPeriodeTolerance}
+          isLoading={monitoring.isLoading}
+        />
 
         {/* 1. Status Nihil Confirmation Card */}
         <RisikoNihilStatusCard
@@ -288,7 +247,7 @@ export function KejadianRisikoPage() {
           isNihil={isNihil}
           nihilInfo={nihilInfo}
           hasItems={items.length > 0}
-          canEdit={canEdit}
+          canEdit={canConfirmNihil}
           isLoading={confirmNihilMutation.isPending}
           confirmedMessage='Perangkat Daerah telah mengonfirmasi bahwa tidak ada kejadian risiko nyata yang terjadi sepanjang tahun berjalan.'
           unconfirmedEmptyMessage='Jika selama tahun berjalan tidak terdapat insiden risiko yang terjadi, OPD dapat mengonfirmasi status nihil untuk melengkapi Form 10.'
@@ -327,7 +286,7 @@ export function KejadianRisikoPage() {
             </Select>
           </div>
 
-          {canEdit && (
+          {canCreate && (
             <Button
               size='sm'
               className='gap-1.5'
@@ -355,7 +314,11 @@ export function KejadianRisikoPage() {
             <p className='text-sm text-destructive'>
               Data catatan kejadian risiko tidak dapat dimuat.
             </p>
-            <Button variant='outline' size='sm' onClick={() => void listQuery.refetch()}>
+            <Button
+              variant='outline'
+              size='sm'
+              onClick={() => void listQuery.refetch()}
+            >
               Coba lagi
             </Button>
           </div>
@@ -364,13 +327,13 @@ export function KejadianRisikoPage() {
             <KejadianTable
               items={items}
               canEdit={canEdit}
+              canDelete={canDelete}
               onEdit={handleOpenEditDialog}
-              onDelete={handleDeleteIncident}
+              onDelete={setDeleteTarget}
               page={page}
               perPage={20}
             />
 
-            {/* Pagination Controls */}
             {meta && meta.last_page > 1 && (
               <div className='flex items-center justify-between text-xs text-muted-foreground'>
                 <span>
@@ -402,13 +365,7 @@ export function KejadianRisikoPage() {
           </div>
         )}
 
-        {/* 4. Bottom Navigation */}
-        <WizardFooterNav
-          currentStepId='10'
-          isNextDisabled={!listQuery.data?.is_complete}
-        />
-
-        {/* 5. Add / Edit Dialog */}
+        {/* 4. Add / Edit Dialog */}
         <KejadianDialog
           isOpen={isDialogOpen}
           onClose={() => {

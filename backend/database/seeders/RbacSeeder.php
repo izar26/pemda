@@ -168,15 +168,15 @@ class RbacSeeder extends Seeder
                 ],
             ],
             [
-                'group' => 'Identifikasi OPD (3B - 10 & FRA)',
+                'group' => 'Identifikasi OPD (3B - 8 & FRA)',
                 'category' => 'Pengelolaan Risiko',
                 'sort_order' => 13,
                 'permissions' => [
-                    ['name' => 'identifikasi_risiko_opd.view', 'description' => 'Melihat identifikasi risiko strategis OPD Form 3B & rangkaian Form 4-10 serta FRA'],
-                    ['name' => 'identifikasi_risiko_opd.create', 'description' => 'Menambahkan data risiko OPD baru pada rangkaian Form 3B-10'],
+                    ['name' => 'identifikasi_risiko_opd.view', 'description' => 'Melihat identifikasi risiko strategis OPD Form 3B & rangkaian Form 4-8 serta FRA'],
+                    ['name' => 'identifikasi_risiko_opd.create', 'description' => 'Menambahkan data risiko OPD baru pada rangkaian Form 3B-8'],
                     ['name' => 'identifikasi_risiko_opd.edit', 'description' => 'Mengubah formulir identifikasi, analisis, dan rencana tindak risiko OPD'],
                     ['name' => 'identifikasi_risiko_opd.delete', 'description' => 'Menghapus data risiko OPD dari register risiko'],
-                    ['name' => 'identifikasi_risiko_opd.export', 'description' => 'Mengekspor atau mencetak berkas Form 3B-10 dan FRA'],
+                    ['name' => 'identifikasi_risiko_opd.export', 'description' => 'Mengekspor atau mencetak berkas Form 3B-8 dan FRA'],
                 ],
             ],
             [
@@ -202,11 +202,33 @@ class RbacSeeder extends Seeder
                 ],
             ],
 
+            // Kategori: Pemantauan & Pengendalian (Pasca-Persetujuan Pengawas)
+            [
+                'group' => 'Pemantauan Pengendalian',
+                'category' => 'Pemantauan & Pengendalian',
+                'sort_order' => 16,
+                'permissions' => [
+                    ['name' => 'pemantauan_pengendalian.view', 'description' => 'Melihat rancangan pemantauan pengendalian intern (Form 9) pasca-persetujuan Pengawas'],
+                    ['name' => 'pemantauan_pengendalian.edit', 'description' => 'Mengisi dan memperbarui pemantauan pengendalian intern (Form 9) pasca-persetujuan Pengawas'],
+                ],
+            ],
+            [
+                'group' => 'Kejadian Risiko',
+                'category' => 'Pemantauan & Pengendalian',
+                'sort_order' => 17,
+                'permissions' => [
+                    ['name' => 'kejadian_risiko.view', 'description' => 'Melihat pencatatan kejadian risiko nyata (Form 10) pasca-persetujuan Pengawas'],
+                    ['name' => 'kejadian_risiko.create', 'description' => 'Menambahkan catatan kejadian risiko baru (Form 10) pasca-persetujuan Pengawas'],
+                    ['name' => 'kejadian_risiko.edit', 'description' => 'Mengubah catatan kejadian risiko & konfirmasi nihil (Form 10) pasca-persetujuan Pengawas'],
+                    ['name' => 'kejadian_risiko.delete', 'description' => 'Menghapus catatan kejadian risiko (Form 10) pasca-persetujuan Pengawas'],
+                ],
+            ],
+
             // Kategori: Pelaporan & Dokumen
             [
                 'group' => 'Laporan Risiko OPD',
                 'category' => 'Pelaporan & Dokumen',
-                'sort_order' => 16,
+                'sort_order' => 18,
                 'permissions' => [
                     ['name' => 'laporan.view', 'description' => 'Melihat lembar dan pusat laporan risiko OPD (Fitur 26 & 31)'],
                     ['name' => 'laporan.export', 'description' => 'Mengekspor laporan risiko ke berkas Excel (.xlsx) dan Cetak PDF (Fitur 26 & 31)'],
@@ -215,7 +237,7 @@ class RbacSeeder extends Seeder
             [
                 'group' => 'Laporan IKU',
                 'category' => 'Pelaporan & Dokumen',
-                'sort_order' => 17,
+                'sort_order' => 19,
                 'permissions' => [
                     ['name' => 'laporan_iku.view', 'description' => 'Melihat laporan pemantauan IKU & risiko perangkat daerah'],
                     ['name' => 'laporan_iku.edit', 'description' => 'Mengisi dan memperbarui realisasi serta pemantauan risiko pada Laporan IKU'],
@@ -322,6 +344,8 @@ class RbacSeeder extends Seeder
                     'identifikasi_risiko_opd_operasional.view', 'identifikasi_risiko_opd_operasional.create', 'identifikasi_risiko_opd_operasional.edit', 'identifikasi_risiko_opd_operasional.delete', 'identifikasi_risiko_opd_operasional.export',
                     'rca.view', 'rca.edit', 'rca.export',
                     'penilaian_risiko.submit',
+                    'pemantauan_pengendalian.view', 'pemantauan_pengendalian.edit',
+                    'kejadian_risiko.view', 'kejadian_risiko.create', 'kejadian_risiko.edit', 'kejadian_risiko.delete',
                     'laporan_iku.view', 'laporan_iku.edit', 'laporan_iku.export',
                     'audit.view', 'audit.export',
                 ],

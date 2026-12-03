@@ -9,6 +9,7 @@ use App\Models\Opd;
 use App\Models\Pengawasan\AuditorOpdAssignment;
 use App\Models\Perencanaan\PeriodePenilaian;
 use App\Models\Risiko\IdentifikasiRisikoOpdItem;
+use App\Models\Risiko\IdentifikasiRisikoOpdOperasionalItem;
 use App\Models\Risiko\KonteksPenilaian;
 use App\Models\Risiko\PengajuanPenilaianRisiko;
 use App\Models\Risiko\PengajuanPenilaianRisikoItem;
@@ -108,28 +109,12 @@ class SequentialFormPrerequisiteTest extends TestCase
             ->assertJsonPath('data.unlocked_forms', ['2b', '2c', '3b', '3c', 'rca', '4', '5', '6', '7', '8'])
             ->assertJsonPath('data.first_incomplete_form.code', '8');
 
-        // After 8 is complete, 9 unlocks, 10 and fra remain LOCKED
+        // After 8 is complete, fra unlocks directly (9 & 10 are outside the wizard)
         $this->ensureForm8Complete((string) $this->opd->id, (string) $this->periode->id);
 
         $this->getJson("/api/risiko/pengajuan/status?{$query}")
             ->assertOk()
-            ->assertJsonPath('data.unlocked_forms', ['2b', '2c', '3b', '3c', 'rca', '4', '5', '6', '7', '8', '9'])
-            ->assertJsonPath('data.first_incomplete_form.code', '9');
-
-        // After 9 is complete, 10 unlocks, fra remains LOCKED
-        $this->ensureForm9Complete((string) $this->opd->id, (string) $this->periode->id);
-
-        $this->getJson("/api/risiko/pengajuan/status?{$query}")
-            ->assertOk()
-            ->assertJsonPath('data.unlocked_forms', ['2b', '2c', '3b', '3c', 'rca', '4', '5', '6', '7', '8', '9', '10'])
-            ->assertJsonPath('data.first_incomplete_form.code', '10');
-
-        // After 10 is complete, fra unlocks
-        $this->ensureForm10Complete((string) $this->opd->id, (string) $this->periode->id);
-
-        $this->getJson("/api/risiko/pengajuan/status?{$query}")
-            ->assertOk()
-            ->assertJsonPath('data.unlocked_forms', ['2b', '2c', '3b', '3c', 'rca', '4', '5', '6', '7', '8', '9', '10', 'fra'])
+            ->assertJsonPath('data.unlocked_forms', ['2b', '2c', '3b', '3c', 'rca', '4', '5', '6', '7', '8', 'fra'])
             ->assertJsonPath('data.first_incomplete_form.code', 'fra');
     }
 
@@ -138,7 +123,7 @@ class SequentialFormPrerequisiteTest extends TestCase
         $this->seedPrerequisitesBefore((string) $this->opd->id, (string) $this->periode->id, '8', true);
         $item3b = IdentifikasiRisikoOpdItem::firstOrFail();
 
-        // Both Operator and Superadmin must be blocked from skipping Form 8 to save Form 9, 10, or FRA
+        // Form 9 & 10 are forbidden (403) before Pengawas final approval; FRA is blocked (422 prerequisite) before Form 8 completes
         foreach ([$this->operator, $this->superadmin] as $actor) {
             Sanctum::actingAs($actor);
 
@@ -146,13 +131,13 @@ class SequentialFormPrerequisiteTest extends TestCase
                 'bentuk_pemantauan' => 'Reviu Dokumen',
                 'penanggung_jawab_pemantauan' => 'Irban',
                 'rencana_waktu_pemantauan' => 'Triwulan IV',
-            ])->assertUnprocessable()->assertJsonValidationErrors(['prerequisite']);
+            ])->assertForbidden();
 
             $this->postJson('/api/risiko/kejadian-risiko/confirm-nihil', [
                 'opd_id' => $this->opd->id,
                 'periode_penilaian_id' => $this->periode->id,
                 'is_nihil' => true,
-            ])->assertUnprocessable()->assertJsonValidationErrors(['prerequisite']);
+            ])->assertForbidden();
 
             $this->postJson('/api/risiko/fra/confirm-nihil', [
                 'opd_id' => $this->opd->id,
@@ -161,30 +146,24 @@ class SequentialFormPrerequisiteTest extends TestCase
             ])->assertUnprocessable()->assertJsonValidationErrors(['prerequisite']);
         }
 
-        // Complete Form 8 -> Form 9 succeeds, Form 10 still blocked
+        // Complete Form 8 -> FRA succeeds, while Form 9 & 10 stay 403 until Pengawas approves
         $this->ensureForm8Complete((string) $this->opd->id, (string) $this->periode->id);
         Sanctum::actingAs($this->operator);
-
-        $this->postJson('/api/risiko/kejadian-risiko/confirm-nihil', [
-            'opd_id' => $this->opd->id,
-            'periode_penilaian_id' => $this->periode->id,
-            'is_nihil' => true,
-        ])->assertUnprocessable()->assertJsonValidationErrors(['prerequisite']);
 
         $this->putJson("/api/risiko/pemantauan-pengendalian/3b/{$item3b->id}", [
             'bentuk_pemantauan' => 'Reviu Dokumen',
             'penanggung_jawab_pemantauan' => 'Irban',
             'rencana_waktu_pemantauan' => 'Triwulan IV',
-        ])->assertOk();
-
-        // Complete Form 9 -> Form 10 succeeds, FRA still blocked
-        $this->ensureForm9Complete((string) $this->opd->id, (string) $this->periode->id);
+        ])->assertForbidden();
 
         $this->postJson('/api/risiko/fra/confirm-nihil', [
             'opd_id' => $this->opd->id,
             'periode_penilaian_id' => $this->periode->id,
             'is_nihil' => true,
-        ])->assertUnprocessable()->assertJsonValidationErrors(['prerequisite']);
+        ])->assertOk();
+
+        // After Pengawas final approval, Form 9 & 10 become freely editable in any order
+        $this->ensurePengajuanApproved((string) $this->opd->id, (string) $this->periode->id);
 
         $this->postJson('/api/risiko/kejadian-risiko/confirm-nihil', [
             'opd_id' => $this->opd->id,
@@ -192,11 +171,10 @@ class SequentialFormPrerequisiteTest extends TestCase
             'is_nihil' => true,
         ])->assertOk();
 
-        // Now FRA succeeds
-        $this->postJson('/api/risiko/fra/confirm-nihil', [
-            'opd_id' => $this->opd->id,
-            'periode_penilaian_id' => $this->periode->id,
-            'is_nihil' => true,
+        $this->putJson("/api/risiko/pemantauan-pengendalian/3b/{$item3b->id}", [
+            'bentuk_pemantauan' => 'Reviu Dokumen',
+            'penanggung_jawab_pemantauan' => 'Irban',
+            'rencana_waktu_pemantauan' => 'Triwulan IV',
         ])->assertOk();
     }
 
@@ -245,8 +223,8 @@ class SequentialFormPrerequisiteTest extends TestCase
             'submitted_by' => $this->operator->id,
         ]);
 
-        foreach (['2b', '2c', '3b', '3c', 'rca', '4', '5', '6', '7', '8', '9', '10', 'fra'] as $code) {
-            $isRejected = in_array($code, ['2b', '9'], true);
+        foreach (['2b', '2c', '3b', '3c', 'rca', '4', '5', '6', '7', '8', 'fra'] as $code) {
+            $isRejected = in_array($code, ['2b', '8'], true);
             PengajuanPenilaianRisikoItem::create([
                 'pengajuan_id' => $submission->id,
                 'form_code' => $code,
@@ -270,19 +248,26 @@ class SequentialFormPrerequisiteTest extends TestCase
             'periode_penilaian_id' => $this->periode->id,
         ]);
 
-        // In post-submit revision mode, all 13 forms stay navigable in unlocked_forms
+        // In post-submit revision mode, all 11 workflow forms stay navigable in unlocked_forms
         $this->getJson("/api/risiko/pengajuan/status?{$query}")
             ->assertOk()
-            ->assertJsonCount(13, 'data.unlocked_forms')
-            ->assertJsonPath('data.editable_forms', ['2b', '9']);
+            ->assertJsonCount(11, 'data.unlocked_forms')
+            ->assertJsonPath('data.editable_forms', ['2b', '8']);
 
-        // Operator CAN still edit rejected Form 9 directly, while non-rejected Form 10 stays 403
-        $item3b = IdentifikasiRisikoOpdItem::firstOrFail();
-        $this->putJson("/api/risiko/pemantauan-pengendalian/3b/{$item3b->id}", [
-            'bentuk_pemantauan' => 'Audit Lapangan',
-            'penanggung_jawab_pemantauan' => 'Inspektorat',
-            'rencana_waktu_pemantauan' => 'Triwulan IV',
+        // Operator CAN still edit rejected Form 8 directly even while Form 2B is incomplete, while non-rejected FRA & post-approval Form 9 stay 403
+        $item3c = IdentifikasiRisikoOpdOperasionalItem::firstOrFail();
+        $this->putJson("/api/risiko/komunikasi-pengendalian/3c/{$item3c->id}", [
+            'media_komunikasi' => 'Rapat Revisi',
+            'penyedia_informasi' => 'PPTK',
+            'penerima_informasi' => 'Kadis',
+            'rencana_waktu' => 'Triwulan IV',
         ])->assertOk();
+
+        $this->postJson('/api/risiko/fra/confirm-nihil', [
+            'opd_id' => $this->opd->id,
+            'periode_penilaian_id' => $this->periode->id,
+            'is_nihil' => false,
+        ])->assertForbidden();
 
         $this->postJson('/api/risiko/kejadian-risiko/confirm-nihil', [
             'opd_id' => $this->opd->id,

@@ -371,7 +371,7 @@ class PengajuanRisiko4TierTest extends TestCase
         $submission = PengajuanPenilaianRisiko::where('opd_id', $this->opd->id)->firstOrFail();
         $this->approveAllKepalaAndForward($submission);
         Sanctum::actingAs($this->auditorUser);
-        foreach (['5', '6', '7', '8', '9', '10', 'fra'] as $code) {
+        foreach (['5', '6', '7', '8', 'fra'] as $code) {
             $this->postJson("/api/pengawasan/review-risiko/{$submission->id}/item", ['form_code' => $code, 'status' => 'approved'])->assertOk();
         }
         $this->postJson("/api/pengawasan/review-risiko/{$submission->id}/item", ['form_code' => '4', 'status' => 'rejected', 'catatan_revisi' => 'Perbaiki nilai residual'])->assertOk();
@@ -380,7 +380,7 @@ class PengajuanRisiko4TierTest extends TestCase
         $analysis = AnalisisRisiko::whereNotNull('risiko_opd_item_id')->firstOrFail();
         Sanctum::actingAs($this->operatorUser);
         $this->putJson("/api/risiko/analisis-risiko/3b/{$analysis->risiko_opd_item_id}", ['residual_kemungkinan' => 1])->assertOk();
-        foreach (['5', '6', '7', '8', '9'] as $code) {
+        foreach (['5', '6', '7', '8'] as $code) {
             $this->assertDatabaseHas('pengajuan_penilaian_risiko_items', ['pengajuan_id' => $submission->id, 'form_code' => $code, 'status' => 'draft', 'status_auditor' => 'draft']);
             $this->assertDatabaseHas('pengajuan_penilaian_risiko_histories', ['pengajuan_id' => $submission->id, 'form_code' => $code, 'action' => 'derived_form_invalidated']);
         }
@@ -614,7 +614,7 @@ class PengajuanRisiko4TierTest extends TestCase
 
         $submission = PengajuanPenilaianRisiko::where('opd_id', $this->opd->id)->first();
         $this->assertEquals(PengajuanPenilaianRisiko::TIER_KEPALA_OPD, $submission->current_tier);
-        $this->assertSame(7, $submission->items()->whereIn('form_code', ['5', '6', '7', '8', '9', '10', 'fra'])->count());
+        $this->assertSame(5, $submission->items()->whereIn('form_code', ['5', '6', '7', '8', 'fra'])->count());
 
         // Tier 2: Kepala OPD reviews per-form and forwards to Auditor
         $this->approveAllKepalaAndForward($submission);
@@ -627,7 +627,7 @@ class PengajuanRisiko4TierTest extends TestCase
         foreach (['5', '6'] as $code) {
             $this->getJson("/api/pengawasan/review-risiko/{$submission->id}/forms/{$code}")->assertOk()->assertJsonCount(2, 'data');
         }
-        foreach (['2b', '2c', '3b', '3c', '4', 'rca', '5', '6', '7', '8', '9', '10', 'fra'] as $code) {
+        foreach (['2b', '2c', '3b', '3c', '4', 'rca', '5', '6', '7', '8', 'fra'] as $code) {
             $this->postJson("/api/pengawasan/review-risiko/{$submission->id}/item", ['form_code' => $code, 'status' => 'approved'])->assertOk();
         }
         $this->postJson("/api/pengawasan/review-risiko/{$submission->id}/forward-pengawas")->assertOk();
@@ -639,7 +639,7 @@ class PengajuanRisiko4TierTest extends TestCase
 
         // Tier 4: Pengawas reviews and approves all forms per-form, then finalizes
         Sanctum::actingAs($this->pengawasUser);
-        foreach (['2b', '2c', '3b', '3c', '4', 'rca', '5', '6', '7', '8', '9', '10', 'fra'] as $code) {
+        foreach (['2b', '2c', '3b', '3c', '4', 'rca', '5', '6', '7', '8', 'fra'] as $code) {
             $this->postJson("/api/pengawasan/review-risiko/{$submission->id}/review-pengawas", ['form_code' => $code, 'status' => 'approved'])->assertOk();
         }
         $this->postJson("/api/pengawasan/review-risiko/{$submission->id}/finalize-pengawas")->assertOk();
@@ -666,7 +666,7 @@ class PengajuanRisiko4TierTest extends TestCase
         $this->approveAllKepalaAndForward($submission);
 
         Sanctum::actingAs($this->auditorUser);
-        foreach (['2b', '2c', '3b', '3c', '4', 'rca', '5', '6', '7', '8', '9', '10', 'fra'] as $code) {
+        foreach (['2b', '2c', '3b', '3c', '4', 'rca', '5', '6', '7', '8', 'fra'] as $code) {
             $this->postJson("/api/pengawasan/review-risiko/{$submission->id}/item", ['form_code' => $code, 'status' => 'approved'])->assertOk();
         }
         $this->postJson("/api/pengawasan/review-risiko/{$submission->id}/forward-pengawas")->assertOk();

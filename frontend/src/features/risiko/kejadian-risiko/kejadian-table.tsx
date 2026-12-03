@@ -6,6 +6,7 @@ import type { KejadianRisikoRow } from './types'
 interface KejadianTableProps {
   items: KejadianRisikoRow[]
   canEdit: boolean
+  canDelete?: boolean
   onEdit: (item: KejadianRisikoRow) => void
   onDelete: (item: KejadianRisikoRow) => void
   page: number
@@ -15,6 +16,7 @@ interface KejadianTableProps {
 export function KejadianTable({
   items,
   canEdit,
+  canDelete = canEdit,
   onEdit,
   onDelete,
   page,
@@ -47,7 +49,7 @@ export function KejadianTable({
             <th className='p-3 min-w-[240px]'>Kejadian Risiko</th>
             <th className='p-3 min-w-[180px]'>RTP (Form 6)</th>
             <th className='p-3 min-w-[180px]'>Realisasi RTP</th>
-            {canEdit && <th className='p-3 text-center w-24'>Aksi</th>}
+            {(canEdit || canDelete) && <th className='p-3 text-center w-24'>Aksi</th>}
           </tr>
         </thead>
         <tbody className='divide-y divide-border'>
@@ -174,29 +176,33 @@ export function KejadianTable({
                 </td>
 
                 {/* Aksi */}
-                {canEdit && (
+                {(canEdit || canDelete) && (
                   <td className='p-3 text-center'>
                     <div className='flex items-center justify-center gap-1'>
-                      <Button
-                        variant='ghost'
-                        size='icon'
-                        className='h-8 w-8 text-primary'
-                        title='Ubah Kejadian'
-                        onClick={() => onEdit(item)}
-                      >
-                        <Edit className='h-4 w-4' />
-                        <span className='sr-only'>Ubah</span>
-                      </Button>
-                      <Button
-                        variant='ghost'
-                        size='icon'
-                        className='h-8 w-8 text-destructive'
-                        title='Hapus Kejadian'
-                        onClick={() => onDelete(item)}
-                      >
-                        <Trash2 className='h-4 w-4' />
-                        <span className='sr-only'>Hapus</span>
-                      </Button>
+                      {canEdit && (
+                        <Button
+                          variant='ghost'
+                          size='icon'
+                          className='h-8 w-8 text-primary'
+                          title='Ubah Kejadian'
+                          onClick={() => onEdit(item)}
+                        >
+                          <Edit className='h-4 w-4' />
+                          <span className='sr-only'>Ubah</span>
+                        </Button>
+                      )}
+                      {canDelete && (
+                        <Button
+                          variant='ghost'
+                          size='icon'
+                          className='h-8 w-8 text-destructive'
+                          title='Hapus Kejadian'
+                          onClick={() => onDelete(item)}
+                        >
+                          <Trash2 className='h-4 w-4' />
+                          <span className='sr-only'>Hapus</span>
+                        </Button>
+                      )}
                     </div>
                   </td>
                 )}

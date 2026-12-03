@@ -12,8 +12,7 @@ class ConfirmNihilKejadianRequest extends FormRequest
     {
         $user = $this->user();
 
-        return (bool) ($user?->can('identifikasi_risiko_opd.edit')
-            || $user?->can('identifikasi_risiko_opd_operasional.edit'));
+        return (bool) ($user?->can('kejadian_risiko.edit') || $user?->can('kejadian_risiko.create'));
     }
 
     public function rules(): array

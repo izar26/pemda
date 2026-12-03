@@ -19,6 +19,7 @@ use App\Models\Risiko\KonteksOperasional;
 use App\Models\Risiko\KonteksOperasionalItem;
 use App\Models\Risiko\KonteksPenilaian;
 use App\Models\Risiko\PemantauanPengendalianRisiko;
+use App\Models\Risiko\PengajuanPenilaianRisiko;
 use App\Models\Risiko\RootCauseAnalysis;
 use App\Models\Risiko\StatusKejadianRisikoOpd;
 use App\Models\Risiko\TindakPengendalianRisiko;
@@ -40,7 +41,7 @@ trait SeedsRisikoPrerequisites
      */
     protected function seedPrerequisitesBefore(string $opdId, string $periodeId, string $targetForm, bool $makePriority = false): void
     {
-        $order = ['2b', '2c', '3b', '3c', 'rca', '4', '5', '6', '7', '8', '9', '10', 'fra'];
+        $order = ['2b', '2c', '3b', '3c', 'rca', '4', '5', '6', '7', '8', 'fra'];
         $targetIdx = array_search(strtolower($targetForm), $order, true);
         if ($targetIdx === false || $targetIdx === 0) {
             return;
@@ -388,6 +389,19 @@ trait SeedsRisikoPrerequisites
         StatusKejadianRisikoOpd::updateOrCreate(
             ['opd_id' => $opdId, 'periode_penilaian_id' => $periodeId],
             ['is_nihil' => true, 'catatan' => 'Nihil prasyarat', 'confirmed_at' => now()]
+        );
+    }
+
+    protected function ensurePengajuanApproved(string $opdId, string $periodeId): PengajuanPenilaianRisiko
+    {
+        return PengajuanPenilaianRisiko::updateOrCreate(
+            ['opd_id' => $opdId, 'periode_penilaian_id' => $periodeId],
+            [
+                'status' => PengajuanPenilaianRisiko::STATUS_APPROVED,
+                'current_tier' => PengajuanPenilaianRisiko::TIER_COMPLETED,
+                'submitted_at' => now()->subDay(),
+                'approved_at' => now(),
+            ]
         );
     }
 }

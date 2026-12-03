@@ -177,6 +177,28 @@ describe('SearchProvider and CommandMenu (RBAC Filtered)', () => {
     await expect.element(screen.getByText('Penugasan Evaluator')).not.toBeInTheDocument()
     await expect.element(screen.getByText('Keamanan & Sistem')).not.toBeInTheDocument()
     await expect.element(screen.getByText('Manajemen Konten')).not.toBeInTheDocument()
+    await expect.element(screen.getByText('Pemantauan & Pengendalian')).not.toBeInTheDocument()
+  })
+
+  it('shows Pemantauan & Pengendalian group to Operator OPD with monitoring permissions', async () => {
+    useAuthStore.getState().auth.setUser(
+      createUserFixture({
+        opd_id: 'opd-diskominfo',
+        role: 'Operator OPD',
+        roles: ['Operator OPD'],
+        permissions: [
+          'pemantauan_pengendalian.view',
+          'kejadian_risiko.view',
+        ],
+      })
+    )
+
+    const screen = await renderWithSearchProvider()
+    await openCommandPalette(screen)
+
+    await expect.element(screen.getByText('Pemantauan & Pengendalian')).toBeInTheDocument()
+    await expect.element(screen.getByText('Pemantauan Pengendalian')).toBeInTheDocument()
+    await expect.element(screen.getByText('Kejadian Risiko')).toBeInTheDocument()
   })
 
   it('shows Review Risiko to Kepala OPD (Executive with opd_id)', async () => {

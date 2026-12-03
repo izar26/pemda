@@ -7,7 +7,7 @@ import type {
   RootCauseAnalysis,
 } from '@/types/risiko'
 import type { PetaRisikoData } from '@/features/risiko/peta-risiko/types'
-import type { RisikoWizardStepConfig } from '@/features/risiko/shared/risiko-wizard-store'
+import type { LaporanFormStepId, RisikoWizardStepConfig } from '@/features/risiko/shared/risiko-wizard-store'
 import { LaporanTable2B } from './components/laporan-table-2b'
 import { LaporanTable2C } from './components/laporan-table-2c'
 import { LaporanTable3B } from './components/laporan-table-3b'
@@ -27,7 +27,7 @@ export interface LaporanSheetRenderProps {
   data: unknown
   opdNama?: string
   tahun?: number | string
-  stepConfig: RisikoWizardStepConfig
+  stepConfig: RisikoWizardStepConfig<LaporanFormStepId>
 }
 
 export interface LaporanSheetRegistryEntry {

@@ -230,8 +230,6 @@ class PengajuanReadinessService
             'is_6_complete' => $formCompleteness['6'] ?? false,
             'is_7_complete' => $formCompleteness['7'] ?? false,
             'is_8_complete' => $formCompleteness['8'] ?? false,
-            'is_9_complete' => $formCompleteness['9'] ?? false,
-            'is_10_complete' => $formCompleteness['10'] ?? false,
             'is_fra_complete' => $formCompleteness['fra'] ?? false,
             'is_2b_approved' => ($formStatuses['2b'] ?? null) === PengajuanPenilaianRisikoItem::STATUS_APPROVED,
             'is_2c_approved' => ($formStatuses['2c'] ?? null) === PengajuanPenilaianRisikoItem::STATUS_APPROVED,
@@ -242,10 +240,10 @@ class PengajuanReadinessService
             'is_6_approved' => ($formStatuses['6'] ?? null) === PengajuanPenilaianRisikoItem::STATUS_APPROVED,
             'is_7_approved' => ($formStatuses['7'] ?? null) === PengajuanPenilaianRisikoItem::STATUS_APPROVED,
             'is_8_approved' => ($formStatuses['8'] ?? null) === PengajuanPenilaianRisikoItem::STATUS_APPROVED,
-            'is_9_approved' => ($formStatuses['9'] ?? null) === PengajuanPenilaianRisikoItem::STATUS_APPROVED,
-            'is_10_approved' => ($formStatuses['10'] ?? null) === PengajuanPenilaianRisikoItem::STATUS_APPROVED,
             'is_fra_approved' => ($formStatuses['fra'] ?? null) === PengajuanPenilaianRisikoItem::STATUS_APPROVED,
             'is_rca_approved' => ($formStatuses['rca'] ?? null) === PengajuanPenilaianRisikoItem::STATUS_APPROVED,
+            'is_pengajuan_approved' => $submission->isApproved(),
+            'can_access_post_approval_monitoring' => $submission->isApproved() && ! $isPeriodeExpired,
             'form_completeness' => $formCompleteness,
             'form_statuses' => $formStatuses,
             'form_details' => $formDetails,
@@ -339,6 +337,42 @@ class PengajuanReadinessService
         // 3. Enforce strict sequential prerequisite completion in draft mode
         if ($enforcePrerequisites && $formCode) {
             $this->assertPrerequisiteFormsComplete($opdId, $resolvedPeriodeId, $formCode);
+        }
+    }
+
+    /**
+     * Post-approval monitoring (Form 9 & Form 10) is editable ONLY after Pengawas final approval
+     * and while the evaluation period is still active and not expired.
+     */
+    public function assertPostApprovalMonitoringEditable(
+        string $opdId,
+        ?string $periodeId = null,
+        ?User $user = null
+    ): void {
+        if ($user && $user->isRestrictedToOpd()) {
+            if (! $user->opd_id || (string) $user->opd_id !== (string) $opdId) {
+                abort(403, 'Anda tidak memiliki hak akses untuk mengelola data pemantauan perangkat daerah lain.');
+            }
+        }
+
+        $resolvedPeriodeId = $this->queryService->resolvePeriodeId($periodeId);
+        $periode = PeriodePenilaian::find($resolvedPeriodeId);
+        if (! $periode || $periode->status !== 'aktif') {
+            throw ValidationException::withMessages([
+                'periode' => ['Periode penilaian tidak aktif.'],
+            ]);
+        }
+
+        if ($periode->isExpired()) {
+            abort(423, 'Periode penilaian telah berakhir dan memasuki masa kadaluarsa. Data pemantauan terkunci (read-only).');
+        }
+
+        $submission = PengajuanPenilaianRisiko::where('opd_id', $opdId)
+            ->where('periode_penilaian_id', $resolvedPeriodeId)
+            ->first();
+
+        if (! $submission || ! $submission->isApproved()) {
+            abort(403, 'Menu Pemantauan & Pengendalian baru dapat diisi setelah Pengajuan Pengelolaan Risiko OPD disahkan Final (Approved) oleh Pengawas.');
         }
     }
 

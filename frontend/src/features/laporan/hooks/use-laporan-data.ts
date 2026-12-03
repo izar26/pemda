@@ -6,7 +6,8 @@ import { opdService } from '@/services/opd-service'
 import { perencanaanService } from '@/services/perencanaan-service'
 import { laporanService, type LaporanData } from '@/services/laporan-service'
 import {
-  RISIKO_WIZARD_STEPS,
+  LAPORAN_FORM_STEPS,
+  type LaporanFormStepId,
   type RisikoWizardStepConfig,
 } from '@/features/risiko/shared/risiko-wizard-store'
 
@@ -142,9 +143,9 @@ export function useLaporanData() {
   const laporanData: LaporanData | null = laporanResp?.data || null
   const isApproved = Boolean(laporanData?.audit_status?.is_approved)
 
-  const currentStage: RisikoWizardStepConfig =
-    RISIKO_WIZARD_STEPS.find((s) => s.id === selectedFormId) ||
-    RISIKO_WIZARD_STEPS[0]
+  const currentStage: RisikoWizardStepConfig<LaporanFormStepId> =
+    LAPORAN_FORM_STEPS.find((s) => s.id === selectedFormId) ||
+    LAPORAN_FORM_STEPS[0]
 
   function handleRefresh() {
     refetchLaporan()

@@ -37,9 +37,9 @@ class RiskFormServiceProvider extends ServiceProvider
             $registry->register('6', TindakPengendalian6Handler::class);
             $registry->register('7', PetaRisiko7Handler::class);
             $registry->register('8', KomunikasiPengendalian8Handler::class);
-            $registry->register('9', PemantauanPengendalian9Handler::class);
-            $registry->register('10', KejadianRisiko10Handler::class);
             $registry->register('fra', FraudRiskAssessmentHandler::class);
+            $registry->registerLaporanOnly('9', PemantauanPengendalian9Handler::class);
+            $registry->registerLaporanOnly('10', KejadianRisiko10Handler::class);
 
             return $registry;
         });

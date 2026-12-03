@@ -18,11 +18,11 @@ use App\Models\Risiko\IdentifikasiRisikoOpdOperasional;
 use App\Models\Risiko\IdentifikasiRisikoOpdOperasionalItem;
 use App\Models\Risiko\PencatatanKejadianRisiko;
 use App\Models\Risiko\PengajuanPenilaianRisiko;
-use App\Models\Risiko\PengajuanPenilaianRisikoItem;
 use App\Models\Risiko\StatusKejadianRisikoOpd;
 use App\Models\Risiko\TindakPengendalianRisiko;
 use App\Models\User;
 use App\Services\Risiko\KejadianRisikoService;
+use App\Services\Risiko\LaporanRisikoService;
 use Database\Seeders\RbacSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Laravel\Sanctum\Sanctum;
@@ -156,7 +156,37 @@ class KejadianRisikoTest extends TestCase
             'uraian_dampak' => 'Proyek molor',
         ]);
 
-        $this->seedPrerequisitesBefore((string) $this->opd->id, (string) $this->periode->id, '10');
+        $this->seedPrerequisitesBefore((string) $this->opd->id, (string) $this->periode->id, 'fra');
+        $this->ensurePengajuanApproved((string) $this->opd->id, (string) $this->periode->id);
+    }
+
+    public function test_writing_kejadian_risiko_is_forbidden_before_pengawas_approval(): void
+    {
+        PengajuanPenilaianRisiko::where('opd_id', $this->opd->id)
+            ->where('periode_penilaian_id', $this->periode->id)
+            ->update([
+                'status' => PengajuanPenilaianRisiko::STATUS_DRAFT,
+                'current_tier' => PengajuanPenilaianRisiko::TIER_OPERATOR,
+                'approved_at' => null,
+            ]);
+
+        Sanctum::actingAs($this->opdUser);
+
+        $this->postJson('/api/risiko/kejadian-risiko', [
+            'opd_id' => $this->opd->id,
+            'periode_penilaian_id' => $this->periode->id,
+            'source_type' => '3b',
+            'risk_item_id' => $this->item3b->id,
+            'tanggal_kejadian' => '2026-05-12',
+            'sebab' => 'Belum approved',
+            'dampak' => 'Belum approved',
+        ])->assertForbidden();
+
+        $this->postJson('/api/risiko/kejadian-risiko/confirm-nihil', [
+            'opd_id' => $this->opd->id,
+            'periode_penilaian_id' => $this->periode->id,
+            'is_nihil' => true,
+        ])->assertForbidden();
     }
 
     public function test_opd_can_list_risk_options_across_3b_3c(): void
@@ -366,20 +396,16 @@ class KejadianRisikoTest extends TestCase
             'dampak' => 'Dampak',
         ]);
 
-        $submission = PengajuanPenilaianRisiko::create([
-            'opd_id' => $this->opd->id,
-            'periode_penilaian_id' => $this->periode->id,
-            'status' => PengajuanPenilaianRisiko::STATUS_SUBMITTED_TO_AUDITOR,
-            'current_tier' => PengajuanPenilaianRisiko::TIER_AUDITOR,
-            'submitted_at' => now(),
-            'submitted_by' => $this->opdUser->id,
-        ]);
-
-        PengajuanPenilaianRisikoItem::create([
-            'pengajuan_id' => $submission->id,
-            'form_code' => '10',
-            'status' => PengajuanPenilaianRisikoItem::STATUS_SUBMITTED,
-        ]);
+        PengajuanPenilaianRisiko::updateOrCreate(
+            ['opd_id' => $this->opd->id, 'periode_penilaian_id' => $this->periode->id],
+            [
+                'status' => PengajuanPenilaianRisiko::STATUS_SUBMITTED_TO_AUDITOR,
+                'current_tier' => PengajuanPenilaianRisiko::TIER_AUDITOR,
+                'submitted_at' => now(),
+                'submitted_by' => $this->opdUser->id,
+                'approved_at' => null,
+            ]
+        );
 
         Sanctum::actingAs($this->opdUser);
 
@@ -391,7 +417,7 @@ class KejadianRisikoTest extends TestCase
         $this->deleteJson("/api/risiko/kejadian-risiko/{$incident->id}")->assertForbidden();
     }
 
-    public function test_auditor_can_review_form_10_endpoint(): void
+    public function test_form_10_excluded_from_review_workflow_but_available_in_laporan(): void
     {
         PencatatanKejadianRisiko::create([
             'opd_id' => $this->opd->id,
@@ -404,46 +430,16 @@ class KejadianRisikoTest extends TestCase
             'realisasi_waktu_rtp' => 'Juli 2026',
         ]);
 
-        $submission = PengajuanPenilaianRisiko::create([
-            'opd_id' => $this->opd->id,
-            'periode_penilaian_id' => $this->periode->id,
-            'status' => PengajuanPenilaianRisiko::STATUS_SUBMITTED_TO_AUDITOR,
-            'current_tier' => PengajuanPenilaianRisiko::TIER_AUDITOR,
-            'auditor_id' => $this->auditorUser->id,
-            'submitted_at' => now(),
-            'submitted_by' => $this->opdUser->id,
-        ]);
-
-        PengajuanPenilaianRisikoItem::create([
-            'pengajuan_id' => $submission->id,
-            'form_code' => '10',
-            'status' => PengajuanPenilaianRisikoItem::STATUS_SUBMITTED,
-        ]);
+        $submission = PengajuanPenilaianRisiko::where('opd_id', $this->opd->id)
+            ->where('periode_penilaian_id', $this->periode->id)
+            ->firstOrFail();
 
         Sanctum::actingAs($this->auditorUser);
+        $this->getJson("/api/pengawasan/review-risiko/{$submission->id}/forms/10")->assertNotFound();
 
-        $res = $this->getJson("/api/pengawasan/review-risiko/{$submission->id}/forms/10");
-
-        $res->assertOk()
-            ->assertJsonStructure([
-                'data' => [
-                    '*' => [
-                        'id',
-                        'kode_risiko',
-                        'pernyataan_risiko',
-                        'tanggal_kejadian',
-                        'sebab',
-                        'dampak',
-                        'rencana_tindak',
-                        'target_waktu',
-                        'realisasi_waktu_rtp',
-                    ],
-                ],
-                'meta',
-                'is_nihil',
-            ])
-            ->assertJsonPath('data.0.kode_risiko', 'RSO.001')
-            ->assertJsonPath('data.0.realisasi_waktu_rtp', 'Juli 2026');
+        $laporan = app(LaporanRisikoService::class)->getLaporan('10', $this->opd->id, 2026, $this->opdUser);
+        $this->assertSame('RSO.001', $laporan['content']['raw'][0]['kode_risiko'] ?? null);
+        $this->assertSame('Juli 2026', $laporan['content']['raw'][0]['realisasi_waktu_rtp'] ?? null);
     }
 
     public function test_auditor_or_view_only_user_cannot_delete_incident(): void
@@ -462,9 +458,9 @@ class KejadianRisikoTest extends TestCase
         Sanctum::actingAs($this->auditorUser);
         $this->deleteJson("/api/risiko/kejadian-risiko/{$incident->id}")->assertForbidden();
 
-        // User without edit permission must be rejected with 403 Forbidden
+        // User without kejadian_risiko.delete permission must be rejected with 403 Forbidden
         $viewOnlyUser = User::factory()->create(['opd_id' => $this->opd->id]);
-        $viewOnlyUser->givePermissionTo('identifikasi_risiko_opd.view');
+        $viewOnlyUser->givePermissionTo('kejadian_risiko.view');
         Sanctum::actingAs($viewOnlyUser);
         $this->deleteJson("/api/risiko/kejadian-risiko/{$incident->id}")->assertForbidden();
 

@@ -4,13 +4,12 @@ declare(strict_types=1);
 
 namespace App\Services\Risiko;
 
-use App\Models\Perencanaan\PeriodePenilaian;
 use App\Models\Risiko\IdentifikasiRisikoOpdItem;
 use App\Models\Risiko\IdentifikasiRisikoOpdOperasionalItem;
 use App\Models\Risiko\PemantauanPengendalianRisiko;
 use App\Models\Risiko\PengajuanPenilaianRisiko;
 use App\Models\User;
-use App\Policies\Risiko\AnalisisRisikoPolicy;
+use App\Policies\Risiko\PostApprovalMonitoringPolicy;
 use App\Services\Risiko\Pengajuan\PengajuanReadinessService;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
@@ -20,7 +19,8 @@ class PemantauanPengendalianService
 {
     public function __construct(
         private readonly SkalaRisikoService $skala,
-        private readonly AnalisisRisikoPolicy $policy,
+        private readonly PostApprovalMonitoringPolicy $policy,
+        private readonly PengajuanReadinessService $readiness,
     ) {}
 
     public function query(string $opdId, string $periodeId): Builder
@@ -70,9 +70,12 @@ class PemantauanPengendalianService
             ->where(fn (Builder $q) => $q->where('skala_residual', '>', 9)->orWhere('is_prioritas_manual', true));
     }
 
-    public function list(string $opdId, string $periodeId, User $user, array $filters = []): array
+    public function list(string $opdId, string $periodeId, User $user, array $filters = [], bool $forLaporan = false): array
     {
-        abort_unless($this->policy->view($user, $opdId), 403);
+        abort_unless(
+            $forLaporan ? $this->policy->viewLaporan($user, $opdId) : $this->policy->viewPemantauan($user, $opdId),
+            403
+        );
         $query = $this->query($opdId, $periodeId);
         if (! empty($filters['source'])) {
             $query->where('source', $filters['source']);
@@ -113,19 +116,12 @@ class PemantauanPengendalianService
         $item = $model::with('dokumen')->findOrFail($itemId);
         $opdId = (string) $item->dokumen->opd_id;
         $periodeId = (string) $item->dokumen->periode_penilaian_id;
-        abort_unless($this->policy->edit($user, $opdId, $source), 403);
-        if (! PeriodePenilaian::whereKey($periodeId)->where('status', 'aktif')->exists()) {
-            throw ValidationException::withMessages(['periode' => 'Periode penilaian tidak aktif.']);
-        }
-        $readiness = app(PengajuanReadinessService::class);
-        $readiness->assertOpdCanEdit($opdId, $periodeId, $user, '9');
+        abort_unless($this->policy->editPemantauan($user, $opdId), 403);
+        $this->readiness->assertPostApprovalMonitoringEditable($opdId, $periodeId, $user);
 
-        DB::transaction(function () use ($opdId, $periodeId, $source, $itemId, $data, $user, $readiness) {
-            $submission = PengajuanPenilaianRisiko::where('opd_id', $opdId)->where('periode_penilaian_id', $periodeId)->lockForUpdate()->first();
-            $readiness->assertOpdCanEdit($opdId, $periodeId, $user, '9');
-            if ($submission && ($submission->submitted_at !== null || $submission->status !== PengajuanPenilaianRisiko::STATUS_DRAFT) && ! $submission->items()->where('form_code', '9')->exists()) {
-                throw ValidationException::withMessages(['form9' => 'Form 9 tidak termasuk dalam pengajuan ini.']);
-            }
+        DB::transaction(function () use ($opdId, $periodeId, $source, $itemId, $data, $user) {
+            PengajuanPenilaianRisiko::where('opd_id', $opdId)->where('periode_penilaian_id', $periodeId)->lockForUpdate()->first();
+            $this->readiness->assertPostApprovalMonitoringEditable($opdId, $periodeId, $user);
             $risk = $this->query($opdId, $periodeId)->where('source', $source)->where('id', $itemId)->first();
             if (! $risk) {
                 throw ValidationException::withMessages(['risiko' => 'Risiko ini tidak termasuk risiko prioritas.']);

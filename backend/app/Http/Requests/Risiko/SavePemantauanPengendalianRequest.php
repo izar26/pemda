@@ -10,7 +10,7 @@ class SavePemantauanPengendalianRequest extends FormRequest
 {
     public function authorize(): bool
     {
-        return (bool) ($this->user()?->can('identifikasi_risiko_opd.edit') || $this->user()?->can('identifikasi_risiko_opd_operasional.edit'));
+        return (bool) $this->user()?->can('pemantauan_pengendalian.edit');
     }
 
     public function rules(): array

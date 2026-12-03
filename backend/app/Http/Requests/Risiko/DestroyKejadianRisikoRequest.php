@@ -10,10 +10,7 @@ class DestroyKejadianRisikoRequest extends FormRequest
 {
     public function authorize(): bool
     {
-        $user = $this->user();
-
-        return (bool) ($user?->can('identifikasi_risiko_opd.edit')
-            || $user?->can('identifikasi_risiko_opd_operasional.edit'));
+        return (bool) $this->user()?->can('kejadian_risiko.delete');
     }
 
     public function rules(): array

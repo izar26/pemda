@@ -86,7 +86,7 @@ class KomunikasiPengendalian8Handler implements LaporanFormHandlerInterface, Ris
 
     public function getDownstreamFormCodes(): array
     {
-        return ['9'];
+        return [];
     }
 
     public function getLaporanData(Opd $opd, PeriodePenilaian $periode, User $user): array

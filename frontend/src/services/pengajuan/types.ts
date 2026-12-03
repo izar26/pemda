@@ -180,6 +180,8 @@ export interface ReadinessResponse {
   is_9_approved?: boolean
   is_10_approved?: boolean
   is_fra_approved?: boolean
+  is_pengajuan_approved?: boolean
+  can_access_post_approval_monitoring?: boolean
   is_rca_complete?: boolean
   form_completeness?: Record<
     string,

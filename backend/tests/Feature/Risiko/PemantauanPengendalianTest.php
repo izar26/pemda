@@ -12,10 +12,10 @@ use App\Models\Risiko\IdentifikasiRisikoOpd;
 use App\Models\Risiko\IdentifikasiRisikoOpdItem;
 use App\Models\Risiko\PemantauanPengendalianRisiko;
 use App\Models\Risiko\PengajuanPenilaianRisiko;
-use App\Models\Risiko\PengajuanPenilaianRisikoItem;
 use App\Models\Risiko\TindakPengendalianRisiko;
 use App\Models\User;
 use App\Services\Risiko\Handlers\PemantauanPengendalian9Handler;
+use App\Services\Risiko\LaporanRisikoService;
 use Database\Seeders\RbacSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Laravel\Sanctum\Sanctum;
@@ -125,7 +125,7 @@ class PemantauanPengendalianTest extends TestCase
             'treated_dampak' => 2,
         ]);
 
-        $this->seedPrerequisitesBefore((string) $this->opd->id, (string) $this->periode->id, '9');
+        $this->seedPrerequisitesBefore((string) $this->opd->id, (string) $this->periode->id, 'fra');
     }
 
     public function test_opd_can_list_pemantauan_pengendalian(): void
@@ -141,8 +141,23 @@ class PemantauanPengendalianTest extends TestCase
             ->assertJsonPath('data.0.complete', false);
     }
 
-    public function test_opd_can_save_pemantauan_pengendalian(): void
+    public function test_saving_pemantauan_is_forbidden_before_pengawas_final_approval(): void
     {
+        Sanctum::actingAs($this->opdUser);
+
+        $payload = [
+            'bentuk_pemantauan' => 'Observasi Fisik Lapangan',
+            'penanggung_jawab_pemantauan' => 'Irban Wilayah II',
+            'rencana_waktu_pemantauan' => 'Triwulan III 2026',
+        ];
+
+        $this->putJson("/api/risiko/pemantauan-pengendalian/3b/{$this->priorityItem->id}", $payload)
+            ->assertForbidden();
+    }
+
+    public function test_opd_can_save_pemantauan_pengendalian_after_pengawas_approval(): void
+    {
+        $this->ensurePengajuanApproved((string) $this->opd->id, (string) $this->periode->id);
         Sanctum::actingAs($this->opdUser);
 
         $payload = [
@@ -169,8 +184,9 @@ class PemantauanPengendalianTest extends TestCase
         ]);
     }
 
-    public function test_tenant_isolation_on_pemantauan_pengendalian(): void
+    public function test_tenant_isolation_and_rbac_on_pemantauan_pengendalian(): void
     {
+        $this->ensurePengajuanApproved((string) $this->opd->id, (string) $this->periode->id);
         Sanctum::actingAs($this->otherOpdUser);
 
         $this->putJson("/api/risiko/pemantauan-pengendalian/3b/{$this->priorityItem->id}", [
@@ -181,16 +197,20 @@ class PemantauanPengendalianTest extends TestCase
 
         $this->getJson("/api/risiko/pemantauan-pengendalian?opd_id={$this->opd->id}&periode_penilaian_id={$this->periode->id}")
             ->assertForbidden();
+
+        // User without pemantauan_pengendalian permissions cannot access endpoint
+        $noPermUser = User::factory()->create(['opd_id' => $this->opd->id]);
+        Sanctum::actingAs($noPermUser);
+        $this->getJson("/api/risiko/pemantauan-pengendalian?opd_id={$this->opd->id}&periode_penilaian_id={$this->periode->id}")
+            ->assertForbidden();
     }
 
-    public function test_handler_completeness_and_polymorphic_review_for_form_9(): void
+    public function test_form_9_excluded_from_review_workflow_but_available_in_laporan(): void
     {
         $handler = app(PemantauanPengendalian9Handler::class);
 
-        // Before fill: incomplete
         $this->assertFalse($handler->isComplete($this->opd->id, $this->periode->id));
 
-        // Save complete data
         PemantauanPengendalianRisiko::create([
             'analisis_risiko_id' => $this->priorityAnalysis->id,
             'bentuk_pemantauan' => 'Reviu Dokumen dan Wawancara',
@@ -200,7 +220,6 @@ class PemantauanPengendalianTest extends TestCase
 
         $this->assertTrue($handler->isComplete($this->opd->id, $this->periode->id));
 
-        // Review data via polymorphic endpoint
         $submission = PengajuanPenilaianRisiko::create([
             'opd_id' => $this->opd->id,
             'periode_penilaian_id' => $this->periode->id,
@@ -209,17 +228,13 @@ class PemantauanPengendalianTest extends TestCase
             'current_tier' => PengajuanPenilaianRisiko::TIER_AUDITOR,
         ]);
 
-        PengajuanPenilaianRisikoItem::create([
-            'pengajuan_id' => $submission->id,
-            'form_code' => '9',
-            'status' => PengajuanPenilaianRisikoItem::STATUS_SUBMITTED,
-        ]);
-
+        // Review endpoint no longer exposes Form 9
         Sanctum::actingAs($this->auditorUser);
-        $reviewResponse = $this->getJson("/api/pengawasan/review-risiko/{$submission->id}/forms/9");
+        $this->getJson("/api/pengawasan/review-risiko/{$submission->id}/forms/9")->assertNotFound();
 
-        $reviewResponse->assertOk()
-            ->assertJsonPath('data.0.bentuk_pemantauan', 'Reviu Dokumen dan Wawancara')
-            ->assertJsonPath('data.0.penanggung_jawab_pemantauan', 'Irban Khusus');
+        // Laporan still returns Form 9 data for authorized laporan viewer
+        Sanctum::actingAs($this->auditorUser);
+        $laporan = app(LaporanRisikoService::class)->getLaporan('9', $this->opd->id, 2026, $this->opdUser);
+        $this->assertSame('Reviu Dokumen dan Wawancara', $laporan['content']['rows'][0]->bentuk_pemantauan ?? null);
     }
 }

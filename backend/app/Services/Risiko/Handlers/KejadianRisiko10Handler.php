@@ -11,14 +11,14 @@ use App\Models\Opd;
 use App\Models\Perencanaan\PeriodePenilaian;
 use App\Models\Risiko\PengajuanPenilaianRisiko;
 use App\Models\User;
-use App\Policies\Risiko\AnalisisRisikoPolicy;
+use App\Policies\Risiko\PostApprovalMonitoringPolicy;
 use App\Services\Risiko\KejadianRisikoService;
 
 class KejadianRisiko10Handler implements LaporanFormHandlerInterface, RiskFormHandlerInterface
 {
     public function __construct(
         protected KejadianRisikoService $kejadianService,
-        protected AnalisisRisikoPolicy $policy
+        protected PostApprovalMonitoringPolicy $policy
     ) {}
 
     public function getFormCode(): string
@@ -48,39 +48,22 @@ class KejadianRisiko10Handler implements LaporanFormHandlerInterface, RiskFormHa
 
     public function isRequired(PengajuanPenilaianRisiko $submission): bool
     {
-        return true;
+        return false;
     }
 
     public function getReviewData(PengajuanPenilaianRisiko $submission, array $params, User $user): array
     {
-        if (! $submission->items->contains('form_code', '10')) {
-            abort(404);
-        }
-
-        $result = $this->kejadianService->list(
-            (string) $submission->opd_id,
-            (string) $submission->periode_penilaian_id,
-            $user,
-            $params
-        );
-
-        return [
-            'data' => KejadianRisikoResource::collection($result['items']),
-            'meta' => $result['meta'],
-            'is_nihil' => $result['is_nihil'],
-            'nihil_info' => $result['nihil_info'],
-        ];
+        abort(404);
     }
 
     public function authorizeView(User $user, string $opdId): bool
     {
-        return $this->policy->view($user, $opdId);
+        return $this->policy->viewLaporan($user, $opdId, '10');
     }
 
     public function authorizeEdit(User $user, string $opdId): bool
     {
-        return $this->policy->view($user, $opdId)
-            && ($user->hasRole(['Superadmin', 'Admin Office']) || (string) $user->opd_id === $opdId);
+        return false;
     }
 
     public function getDownstreamFormCodes(): array
@@ -90,7 +73,7 @@ class KejadianRisiko10Handler implements LaporanFormHandlerInterface, RiskFormHa
 
     public function getLaporanData(Opd $opd, PeriodePenilaian $periode, User $user): array
     {
-        $result = $this->kejadianService->list((string) $opd->id, (string) $periode->id, $user, ['per_page' => 1000]);
+        $result = $this->kejadianService->list((string) $opd->id, (string) $periode->id, $user, ['per_page' => 1000], true);
 
         return [
             'raw' => KejadianRisikoResource::collection($result['items'])->resolve(),

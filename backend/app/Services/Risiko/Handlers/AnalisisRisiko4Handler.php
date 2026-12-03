@@ -92,7 +92,7 @@ class AnalisisRisiko4Handler implements LaporanFormHandlerInterface, RiskFormHan
 
     public function getDownstreamFormCodes(): array
     {
-        return ['5', '6', '7', '8', '9'];
+        return ['5', '6', '7', '8'];
     }
 
     public function getLaporanData(Opd $opd, PeriodePenilaian $periode, User $user): array

@@ -85,7 +85,7 @@ class TindakPengendalian6Handler implements LaporanFormHandlerInterface, RiskFor
 
     public function getDownstreamFormCodes(): array
     {
-        return ['7', '8', '9'];
+        return ['7', '8'];
     }
 
     public function getLaporanData(Opd $opd, PeriodePenilaian $periode, User $user): array
