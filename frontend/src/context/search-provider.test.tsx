@@ -1,7 +1,9 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { render, type RenderResult } from 'vitest-browser-react'
 import { userEvent } from 'vitest/browser'
 import { SearchProvider } from '@/context/search-provider'
+import { useAuthStore } from '@/stores/auth-store'
+import type { AuthUser } from '@/types/auth'
 
 const COMMAND_MENU_PLACEHOLDER = 'Type a command or search...'
 
@@ -22,16 +24,29 @@ vi.mock('@/context/theme-provider', () => ({
   useTheme: () => ({ setTheme: mocks.setTheme }),
 }))
 
+function createUserFixture(overrides: Partial<AuthUser> = {}): AuthUser {
+  return {
+    id: 'user-1',
+    name: 'Pengguna Uji',
+    email: 'uji@pemda.go.id',
+    nip: null,
+    phone: null,
+    opd_id: null,
+    role: 'Operator OPD',
+    roles: ['Operator OPD'],
+    permissions: [],
+    status: 'active',
+    two_factor_enabled: false,
+    ...overrides,
+  }
+}
+
 type ShortcutModifier = 'Control' | 'Meta'
 
 async function renderWithSearchProvider() {
   return await render(<SearchProvider>{null}</SearchProvider>)
 }
 
-/**
- * Open the palette by shortcut, retrying while the keydown listener may not be mounted yet.
- * Waits between attempts so a successful toggle is not immediately undone by a second chord.
- */
 async function openCommandPalette(
   screen: RenderResult,
   modifier: ShortcutModifier = 'Control'
@@ -51,29 +66,54 @@ async function openCommandPalette(
         .element(screen.getByPlaceholder(COMMAND_MENU_PLACEHOLDER))
         .toBeInTheDocument()
     },
-    { interval: 50, timeout: 5000 }
+    { interval: 200, timeout: 5000 }
   )
 }
 
-describe('SearchProvider and CommandMenu', () => {
+describe('SearchProvider and CommandMenu (RBAC Filtered)', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    useAuthStore.getState().auth.setUser(
+      createUserFixture({
+        role: 'Superadmin',
+        roles: ['Superadmin'],
+        permissions: [
+          'opd.view',
+          'pegawai.view',
+          'roles.view',
+          'users.view',
+          'master.view',
+          'periode.view',
+          'tujuan.view',
+          'penugasan_evaluator.view',
+          'review_risiko.view',
+          'konteks_risiko.view',
+          'laporan.view',
+          'laporan_iku.view',
+          'audit.view',
+          'content.view',
+          'settings.view',
+        ],
+      })
+    )
   })
 
-  it('renders the command palette when the palette is open', async () => {
+  afterEach(() => {
+    useAuthStore.getState().auth.reset()
+  })
+
+  it('renders authorized groups & theme commands when opened', async () => {
     const screen = await renderWithSearchProvider()
-    const { getByPlaceholder, getByText } = screen
 
     await openCommandPalette(screen)
 
     await expect
-      .element(getByPlaceholder(COMMAND_MENU_PLACEHOLDER))
+      .element(screen.getByPlaceholder(COMMAND_MENU_PLACEHOLDER))
       .toBeInTheDocument()
-    await expect.element(getByText('Theme')).toBeInTheDocument()
-    await expect.element(getByText('Light')).toBeInTheDocument()
-    await expect.element(getByText('Dark')).toBeInTheDocument()
-    await expect.element(getByText('System')).toBeInTheDocument()
-    await expect.element(getByText('Dashboard')).toBeInTheDocument()
+    await expect.element(screen.getByText('Dashboard')).toBeInTheDocument()
+    await expect.element(screen.getByText('Manajemen Users')).toBeInTheDocument()
+    await expect.element(screen.getByText('Log Audit Keamanan')).toBeInTheDocument()
+    await expect.element(screen.getByText('Theme')).toBeInTheDocument()
   })
 
   it('does not show the dialog content when search is closed', async () => {
@@ -104,30 +144,102 @@ describe('SearchProvider and CommandMenu', () => {
     }
   )
 
-  it('navigates to a top-level route and closes the palette when a nav item is selected', async () => {
+  it('filters out unauthorized menus and empty groups for Operator OPD', async () => {
+    useAuthStore.getState().auth.setUser(
+      createUserFixture({
+        opd_id: 'opd-diskominfo',
+        role: 'Operator OPD',
+        roles: ['Operator OPD'],
+        permissions: [
+          'tujuan.view',
+          'konteks_risiko.view',
+          'konteks_operasional.view',
+          'laporan.view',
+          'laporan_iku.view',
+        ],
+      })
+    )
+
+    const screen = await renderWithSearchProvider()
+    await openCommandPalette(screen)
+
+    // Authorized menus are visible
+    await expect.element(screen.getByText('Dashboard')).toBeInTheDocument()
+    await expect.element(screen.getByText('Konteks Strategis (2B)')).toBeInTheDocument()
+    await expect.element(screen.getByText('Laporan IKU')).toBeInTheDocument()
+
+    // Unauthorized admin, audit, master, and supervision menus/groups MUST NOT render
+    await expect.element(screen.getByText('Manajemen Users')).not.toBeInTheDocument()
+    await expect.element(screen.getByText('Manajemen Hak Akses')).not.toBeInTheDocument()
+    await expect.element(screen.getByText('Log Audit Keamanan')).not.toBeInTheDocument()
+    await expect.element(screen.getByText('Pengaturan Sistem')).not.toBeInTheDocument()
+    await expect.element(screen.getByText('Review Risiko')).not.toBeInTheDocument()
+    await expect.element(screen.getByText('Penugasan Evaluator')).not.toBeInTheDocument()
+    await expect.element(screen.getByText('Keamanan & Sistem')).not.toBeInTheDocument()
+    await expect.element(screen.getByText('Manajemen Konten')).not.toBeInTheDocument()
+  })
+
+  it('shows Review Risiko to Kepala OPD (Executive with opd_id)', async () => {
+    useAuthStore.getState().auth.setUser(
+      createUserFixture({
+        opd_id: 'opd-1',
+        role: 'Executive',
+        roles: ['Executive'],
+        permissions: ['review_risiko.view', 'laporan.view'],
+      })
+    )
+
+    const screen = await renderWithSearchProvider()
+    await openCommandPalette(screen)
+    await expect.element(screen.getByText('Review Risiko')).toBeInTheDocument()
+  })
+
+  it('hides Review Risiko from Regional Executive without opd_id', async () => {
+    useAuthStore.getState().auth.setUser(
+      createUserFixture({
+        opd_id: null,
+        role: 'Executive',
+        roles: ['Executive'],
+        permissions: ['review_risiko.view', 'laporan.view'],
+      })
+    )
+
+    const screen = await renderWithSearchProvider()
+    await openCommandPalette(screen)
+    await expect.element(screen.getByText('Laporan Risiko OPD')).toBeInTheDocument()
+    await expect.element(screen.getByText('Review Risiko')).not.toBeInTheDocument()
+  })
+
+  it('navigates to a top-level route and closes the palette when selected', async () => {
     const screen = await renderWithSearchProvider()
 
     await openCommandPalette(screen)
 
-    await userEvent.click(screen.getByText('Tasks'))
+    await userEvent.click(screen.getByText('Dashboard'))
 
-    expect(mocks.navigate).toHaveBeenCalledWith({ to: '/tasks' })
+    expect(mocks.navigate).toHaveBeenCalledWith({ to: '/' })
     await expect
       .element(screen.getByPlaceholder(COMMAND_MENU_PLACEHOLDER))
       .not.toBeInTheDocument()
   })
 
-  it('navigates for nested sidebar items (group with sub-items)', async () => {
+  it('searches and navigates for nested sidebar sub-items by sub-item title', async () => {
     const screen = await renderWithSearchProvider()
-    const { getByPlaceholder, getByRole } = screen
 
     await openCommandPalette(screen)
 
-    await userEvent.click(getByRole('option', { name: 'Settings Account' }))
+    await userEvent.fill(
+      screen.getByPlaceholder(COMMAND_MENU_PLACEHOLDER),
+      'Keamanan Akun'
+    )
+
+    await userEvent.click(
+      screen.getByRole('option', { name: /Pengaturan Akun\s+Keamanan Akun/i })
+    )
 
     expect(mocks.navigate).toHaveBeenCalledWith({ to: '/settings/account' })
     await expect
-      .element(getByPlaceholder(COMMAND_MENU_PLACEHOLDER))
+      .element(screen.getByPlaceholder(COMMAND_MENU_PLACEHOLDER))
       .not.toBeInTheDocument()
   })
 

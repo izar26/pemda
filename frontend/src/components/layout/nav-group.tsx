@@ -35,6 +35,7 @@ import {
 } from './types'
 import { usePermissions } from '@/hooks/use-permissions'
 import { useAuthStore } from '@/stores/auth-store'
+import { filterAuthorizedNavItems } from './nav-permissions'
 import {
   useRisikoWizardProgress,
   type ResolvedWizardStep,
@@ -50,51 +51,14 @@ export function NavGroup({ title, items }: NavGroupProps) {
   const { steps: wizardSteps, completedCount, totalSteps } =
     useRisikoWizardProgress(isRisikoWizardGroup)
 
-  function checkItemAccess(item: NavItem): boolean {
-    if ('url' in item && item.url === '/pengawasan/review-risiko') {
-      if (!canAccessReviewRisiko) {
-        return false
-      }
-    }
-    if (item.requiredPermission && !hasPermission(item.requiredPermission)) {
-      return false
-    }
-    if (item.requiredRole) {
-      const roles = Array.isArray(item.requiredRole)
-        ? item.requiredRole
-        : [item.requiredRole]
-      const matchesRole = roles.some((r) => hasRole(r))
-      if (!matchesRole && !isSuperadmin) {
-        return false
-      }
-    }
-    if (item.requiresOpd && !isSuperadmin && !user?.opd_id) {
-      return false
-    }
-    return true
-  }
-
   // Filter items and sub-items based on permissions, roles, and opd assignment
-  const visibleItems = items
-    .map((item) => {
-      if (item.items) {
-        const permittedSubItems = item.items.filter((sub) => checkItemAccess(sub))
-        return {
-          ...item,
-          items: permittedSubItems,
-        }
-      }
-      return item
-    })
-    .filter((item) => {
-      if (!checkItemAccess(item)) {
-        return false
-      }
-      if (item.items && item.items.length === 0 && !item.url) {
-        return false
-      }
-      return true
-    })
+  const visibleItems = filterAuthorizedNavItems(items, {
+    hasPermission,
+    hasRole,
+    isSuperadmin,
+    canAccessReviewRisiko,
+    opdId: user?.opd_id,
+  })
 
   // Don't render the group at all if no items are visible
   if (visibleItems.length === 0) return null
