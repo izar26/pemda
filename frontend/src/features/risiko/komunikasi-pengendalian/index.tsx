@@ -4,7 +4,6 @@ import { isAxiosError } from 'axios'
 import { toast } from 'sonner'
 import { ConfigDrawer } from '@/components/config-drawer'
 import { Header } from '@/components/layout/header'
-import { Main } from '@/components/layout/main'
 import { NavbarStatus } from '@/components/layout/navbar-status'
 import { ProfileDropdown } from '@/components/profile-dropdown'
 import { Search } from '@/components/search'
@@ -19,6 +18,7 @@ import {
   SelectValue,
 } from '@/components/ui/select'
 import { usePermissions } from '@/hooks/use-permissions'
+import { RisikoMain } from '../shared/risiko-main'
 import {
   RisikoWizardHeader,
   RisikoWorkflowBanners,
@@ -116,7 +116,7 @@ export function KomunikasiPengendalianPage() {
         <ConfigDrawer />
         <ProfileDropdown />
       </Header>
-      <Main className='mx-auto min-w-0 max-w-7xl space-y-4 px-3 py-4 sm:space-y-6 sm:px-6 sm:py-6'>
+      <RisikoMain>
         <RisikoWizardHeader
           pageTitle='Pengkomunikasian Pengendalian yang Dibangun (Form 8)'
           formCode='8'
@@ -233,7 +233,7 @@ export function KomunikasiPengendalianPage() {
           currentStepId='8'
           isNextDisabled={!wizard.readiness?.is_8_complete}
         />
-      </Main>
+      </RisikoMain>
 
       {selected && (
         <KomunikasiDialog

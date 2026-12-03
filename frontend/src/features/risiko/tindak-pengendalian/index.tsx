@@ -3,7 +3,6 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { isAxiosError } from 'axios'
 import { toast } from 'sonner'
 import { Header } from '@/components/layout/header'
-import { Main } from '@/components/layout/main'
 import { NavbarStatus } from '@/components/layout/navbar-status'
 import { Search } from '@/components/search'
 import { ThemeSwitch } from '@/components/theme-switch'
@@ -23,6 +22,7 @@ import {
   RisikoWizardHeader,
   RisikoWorkflowBanners,
 } from '../shared/risiko-wizard-header'
+import { RisikoMain } from '../shared/risiko-main'
 import { useRisikoWizardProgress } from '../shared/risiko-wizard-store'
 import { WizardFooterNav } from '../shared/wizard-footer-nav'
 import { tindakApi, type TindakInput, type TindakRow } from './api'
@@ -123,7 +123,7 @@ export function TindakPengendalianPage({ form = '6' }: { form?: '5' | '6' }) {
         <ConfigDrawer />
         <ProfileDropdown />
       </Header>
-      <Main className='mx-auto min-w-0 max-w-7xl space-y-4 px-3 py-4 sm:space-y-6 sm:px-6 sm:py-6'>
+      <RisikoMain>
         <RisikoWizardHeader
           pageTitle={title}
           formCode={form}
@@ -262,7 +262,7 @@ export function TindakPengendalianPage({ form = '6' }: { form?: '5' | '6' }) {
               : !wizard.readiness?.is_6_complete
           }
         />
-      </Main>
+      </RisikoMain>
 
       {selected && (
         <TindakDialog

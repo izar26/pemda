@@ -3,13 +3,13 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { isAxiosError } from 'axios'
 import { toast } from 'sonner'
 import { Header } from '@/components/layout/header'
-import { Main } from '@/components/layout/main'
 import { NavbarStatus } from '@/components/layout/navbar-status'
 import { Search } from '@/components/search'
 import { ThemeSwitch } from '@/components/theme-switch'
 import { ConfigDrawer } from '@/components/config-drawer'
 import { ProfileDropdown } from '@/components/profile-dropdown'
 import { usePermissions } from '@/hooks/use-permissions'
+import { RisikoMain } from '../shared/risiko-main'
 import { RisikoWizardHeader, RisikoWorkflowBanners } from '../shared/risiko-wizard-header'
 import { useRisikoWizardProgress } from '../shared/risiko-wizard-store'
 import { analisisRisikoApi, type AnalisisData, type AnalisisRow } from './api'
@@ -52,12 +52,12 @@ export function AnalisisRisikoPage() {
 
   return <>
     <Header fixed><Search className='me-auto' /><NavbarStatus /><ThemeSwitch /><ConfigDrawer /><ProfileDropdown /></Header>
-    <Main className='mx-auto min-w-0 max-w-7xl space-y-4 px-3 py-4 sm:space-y-6 sm:px-6 sm:py-6'>
+    <RisikoMain>
       <RisikoWizardHeader pageTitle='Analisis dan Evaluasi Risiko' formCode='4' stepNumber={6} currentStepId='4' steps={wizard.steps} completedCount={wizard.completedCount} totalSteps={wizard.totalSteps} progressPercentage={wizard.progressPercentage} readiness={wizard.readiness} effectiveOpdId={wizard.effectiveOpdId} activePeriodeId={wizard.activePeriode?.id} onSubmissionSuccess={wizard.refetchWizardProgress} isSubmitDialogOpen={submitOpen} setIsSubmitDialogOpen={setSubmitOpen} />
       <RisikoWorkflowBanners readiness={wizard.readiness} />
       <AnalisisList data={result.data} isLoading={result.isLoading || wizard.isLoading} isError={result.isError} source={source} search={search} status={status} onSource={(value) => { setSource(value); setPage(1) }} onSearch={(value) => { setSearch(value); setPage(1) }} onStatus={(value) => { setStatus(value); setPage(1) }} onPage={setPage} onRetry={() => void result.refetch()} canEdit={canEdit} onOpen={setRow} />
       {!wizard.isLoading && <AnalisisFooterNav allComplete={Boolean(wizard.readiness?.all_forms_complete && wizard.completedCount === wizard.totalSteps)} isLocked={wizard.isLocked} lockMessage={lockMessage} form4Complete={Boolean(wizard.readiness?.is_4_complete)} />}
-    </Main>
+    </RisikoMain>
     {row && <AnalisisDialog row={row} canEdit={canEdit(row)} isSaving={save.isPending} subUnsur={result.data?.meta.sub_unsur_spip || []} onClose={() => setRow(null)} onSave={(selected, data) => save.mutate({ selected, data })} />}
   </>
 }

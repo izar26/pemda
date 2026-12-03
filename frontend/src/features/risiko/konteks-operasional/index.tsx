@@ -29,7 +29,7 @@ import type {
 } from '@/types/risiko'
 import { Header } from '@/components/layout/header'
 import { NavbarStatus } from '@/components/layout/navbar-status'
-import { Main } from '@/components/layout/main'
+import { RisikoMain } from '../shared/risiko-main'
 import { Search } from '@/components/search'
 import { ThemeSwitch } from '@/components/theme-switch'
 import { ConfigDrawer } from '@/components/config-drawer'
@@ -286,7 +286,7 @@ export function KonteksOperasionalPage() {
         <ProfileDropdown />
       </Header>
 
-      <Main className='flex flex-1 flex-col gap-5 sm:gap-6 pb-12'>
+      <RisikoMain>
         {/* Unified Sticky Header: Title + Badges + Progress + Submit + Stepper */}
         <RisikoWizardHeader
           pageTitle='Penetapan Konteks Risiko Operasional OPD'
@@ -632,7 +632,7 @@ export function KonteksOperasionalPage() {
             </div>
           </div>
         )}
-      </Main>
+      </RisikoMain>
 
       {/* Slide-over Sheet for adding/editing Program (A), Kegiatan (A.1), Sub Kegiatan (A.1.1) */}
       {currentKonteks && (

@@ -1,7 +1,6 @@
 import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Header } from '@/components/layout/header'
-import { Main } from '@/components/layout/main'
 import { NavbarStatus } from '@/components/layout/navbar-status'
 import { Search } from '@/components/search'
 import { ThemeSwitch } from '@/components/theme-switch'
@@ -15,6 +14,7 @@ import {
   RisikoWorkflowBanners,
 } from '../shared/risiko-wizard-header'
 import { useRisikoWizardProgress } from '../shared/risiko-wizard-store'
+import { RisikoMain } from '../shared/risiko-main'
 import { WizardFooterNav } from '../shared/wizard-footer-nav'
 import { petaRisikoApi } from './api'
 import { PetaRisikoView } from './components/peta-risiko-view'
@@ -56,7 +56,7 @@ export function PetaRisikoPage() {
         <ProfileDropdown />
       </Header>
 
-      <Main className='mx-auto min-w-0 max-w-7xl space-y-4 px-3 py-4 sm:space-y-6 sm:px-6 sm:py-6'>
+      <RisikoMain>
         <RisikoWizardHeader
           pageTitle='Peta Risiko (Form 7)'
           formCode='7'
@@ -119,7 +119,7 @@ export function PetaRisikoPage() {
           currentStepId='7'
           isNextDisabled={!wizard.readiness?.is_7_complete}
         />
-      </Main>
+      </RisikoMain>
     </>
   )
 }

@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react'
 import { AlertCircle } from 'lucide-react'
 import { Header } from '@/components/layout/header'
 import { NavbarStatus } from '@/components/layout/navbar-status'
-import { Main } from '@/components/layout/main'
+import { RisikoMain } from '../shared/risiko-main'
 import { Search } from '@/components/search'
 import { ThemeSwitch } from '@/components/theme-switch'
 import { ConfigDrawer } from '@/components/config-drawer'
@@ -113,7 +113,7 @@ export function IdentifikasiOperasionalPage() {
         <ProfileDropdown />
       </Header>
 
-      <Main className='py-4 sm:py-6 px-3 sm:px-6 space-y-4 sm:space-y-6 max-w-7xl mx-auto min-w-0'>
+      <RisikoMain>
         {/* WIZARD HEADER & TIMELINE STEPPER */}
         <RisikoWizardHeader
           pageTitle='Identifikasi Risiko Operasional Perangkat Daerah'
@@ -226,7 +226,7 @@ export function IdentifikasiOperasionalPage() {
             onSuccess={refetchWizardProgress}
           />
         )}
-      </Main>
+      </RisikoMain>
     </>
   )
 }

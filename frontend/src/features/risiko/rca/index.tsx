@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Header } from '@/components/layout/header'
 import { NavbarStatus } from '@/components/layout/navbar-status'
-import { Main } from '@/components/layout/main'
+import { RisikoMain } from '../shared/risiko-main'
 import { Search } from '@/components/search'
 import { ThemeSwitch } from '@/components/theme-switch'
 import { ConfigDrawer } from '@/components/config-drawer'
@@ -91,7 +91,7 @@ export function RcaPage() {
         <ProfileDropdown />
       </Header>
 
-      <Main className='py-4 sm:py-6 px-3 sm:px-6 space-y-4 sm:space-y-6 max-w-7xl mx-auto min-w-0'>
+      <RisikoMain>
         {/* WIZARD HEADER & TIMELINE STEPPER */}
         <RisikoWizardHeader
           pageTitle='Root Cause Analysis (RCA)'
@@ -152,7 +152,7 @@ export function RcaPage() {
           canEdit={canEdit}
           onSuccess={handleRefreshAll}
         />
-      </Main>
+      </RisikoMain>
     </>
   )
 }

@@ -6,7 +6,6 @@ import { toast } from 'sonner'
 import { ConfigDrawer } from '@/components/config-drawer'
 import { ConfirmDialog } from '@/components/confirm-dialog'
 import { Header } from '@/components/layout/header'
-import { Main } from '@/components/layout/main'
 import { NavbarStatus } from '@/components/layout/navbar-status'
 import { ProfileDropdown } from '@/components/profile-dropdown'
 import { Search } from '@/components/search'
@@ -21,6 +20,7 @@ import {
   SelectValue,
 } from '@/components/ui/select'
 import { usePermissions } from '@/hooks/use-permissions'
+import { RisikoMain } from '../shared/risiko-main'
 import {
   RisikoWizardHeader,
   RisikoWorkflowBanners,
@@ -229,7 +229,7 @@ export function FraudRiskAssessmentPage() {
         <ConfigDrawer />
         <ProfileDropdown />
       </Header>
-      <Main className='mx-auto min-w-0 max-w-7xl space-y-4 px-3 py-4 sm:space-y-6 sm:px-6 sm:py-6'>
+      <RisikoMain>
         <RisikoWizardHeader
           pageTitle='Penilaian Risiko Kecurangan (Fraud Risk Assessment / FRA)'
           formCode='fra'
@@ -408,7 +408,7 @@ export function FraudRiskAssessmentPage() {
           isLoading={deleteMutation.isPending}
           handleConfirm={handleConfirmDelete}
         />
-      </Main>
+      </RisikoMain>
     </>
   )
 }

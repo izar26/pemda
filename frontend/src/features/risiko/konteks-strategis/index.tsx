@@ -2,7 +2,7 @@ import { useMemo } from 'react'
 import { AlertCircle, AlertTriangle } from 'lucide-react'
 import { Header } from '@/components/layout/header'
 import { NavbarStatus } from '@/components/layout/navbar-status'
-import { Main } from '@/components/layout/main'
+import { RisikoMain } from '../shared/risiko-main'
 import { Search } from '@/components/search'
 import { ThemeSwitch } from '@/components/theme-switch'
 import { ConfigDrawer } from '@/components/config-drawer'
@@ -86,7 +86,7 @@ export function KonteksStrategisPage() {
         <ProfileDropdown />
       </Header>
 
-      <Main className='flex flex-1 flex-col gap-5 sm:gap-6 pb-12'>
+      <RisikoMain>
         {/* Unified Sticky Header: Title + Badges + Progress + Submit + Stepper */}
         <RisikoWizardHeader
           pageTitle='Penetapan Konteks Risiko Strategis OPD'
@@ -199,7 +199,7 @@ export function KonteksStrategisPage() {
             </form>
           </Form>
         )}
-      </Main>
+      </RisikoMain>
 
       {/* CRUCIAL CHANGE IMPACT CONFIRMATION DIALOG (2B -> 2C) */}
       <StrategisImpactDialog

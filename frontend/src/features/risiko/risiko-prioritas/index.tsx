@@ -4,7 +4,6 @@ import { isAxiosError } from 'axios'
 import { Plus } from 'lucide-react'
 import { toast } from 'sonner'
 import { Header } from '@/components/layout/header'
-import { Main } from '@/components/layout/main'
 import { NavbarStatus } from '@/components/layout/navbar-status'
 import { Search } from '@/components/search'
 import { ThemeSwitch } from '@/components/theme-switch'
@@ -33,6 +32,7 @@ import {
   RisikoWizardHeader,
   RisikoWorkflowBanners,
 } from '../shared/risiko-wizard-header'
+import { RisikoMain } from '../shared/risiko-main'
 import { useRisikoWizardProgress } from '../shared/risiko-wizard-store'
 import { WizardFooterNav } from '../shared/wizard-footer-nav'
 import { tindakApi, type PrioritasCandidateRow, type TindakRow } from '../tindak-pengendalian/api'
@@ -148,7 +148,7 @@ export function RisikoPrioritasPage() {
         <ConfigDrawer />
         <ProfileDropdown />
       </Header>
-      <Main className='mx-auto min-w-0 max-w-7xl space-y-4 px-3 py-4 sm:space-y-6 sm:px-6 sm:py-6'>
+      <RisikoMain>
         <RisikoWizardHeader
           pageTitle='Daftar Risiko Prioritas (Form 5)'
           formCode='5'
@@ -353,7 +353,7 @@ export function RisikoPrioritasPage() {
             </DialogFooter>
           </DialogContent>
         </Dialog>
-      </Main>
+      </RisikoMain>
     </>
   )
 }
