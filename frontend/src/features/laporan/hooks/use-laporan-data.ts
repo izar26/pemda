@@ -27,21 +27,23 @@ export function useLaporanData() {
   }, [user])
 
   const isGlobalRole = userRoles.some((r) =>
-    [
-      'Superadmin',
-      'Administrator',
-      'Admin Office',
-      'Bapperida',
-      'Koordinator Pengawas',
-      'Inspektorat',
-    ].includes(r)
+    ['Superadmin', 'Administrator', 'Admin Office', 'Bapperida'].includes(r)
+  )
+
+  const isScopedPengawas = Boolean(
+    (userRoles.includes('Koordinator Pengawas') ||
+      userRoles.includes('Inspektorat')) &&
+      !isGlobalRole
   )
 
   const isScopedAuditor = Boolean(
     (userRoles.includes('Evaluator / Reviewer') ||
       userRoles.includes('Auditor')) &&
-      !isGlobalRole
+      !isGlobalRole &&
+      !isScopedPengawas
   )
+
+  const isAssignmentScoped = isScopedAuditor || isScopedPengawas
 
   const isRegionalLeader = Boolean(
     (user?.jabatan && LEADERSHIP_TITLES.includes(user.jabatan)) ||
@@ -53,13 +55,13 @@ export function useLaporanData() {
       Boolean(user?.opd_id) &&
       !isRegionalLeader &&
       !isGlobalRole &&
-      !isScopedAuditor
+      !isAssignmentScoped
   )
 
   const isOpdRole = Boolean(
     (userRoles.includes('Operator OPD') || userRoles.includes('OPD')) &&
       !isGlobalRole &&
-      !isScopedAuditor
+      !isAssignmentScoped
   )
 
   // Kepala OPD (role Executive ber-opd_id) & Operator OPD terkunci pada OPD masing-masing
@@ -80,11 +82,11 @@ export function useLaporanData() {
 
   // 2. Fetch OPD List (skip untuk user yang terkunci pada OPD miliknya sendiri)
   const { data: opdListResp, isLoading: isLoadingOpds } = useQuery({
-    queryKey: ['opds', 'all-for-laporan', isScopedAuditor],
+    queryKey: ['opds', 'all-for-laporan', isScopedAuditor, isScopedPengawas],
     queryFn: () =>
       opdService.getOpds({
         all: true,
-        ...(isScopedAuditor ? { assigned_only: true } : {}),
+        ...(isAssignmentScoped ? { assigned_only: true } : {}),
       }),
     enabled: !isOpdLocked,
     staleTime: 5 * 60 * 1000,
@@ -188,6 +190,8 @@ export function useLaporanData() {
     isOpdRole,
     isOpdLocked,
     isScopedAuditor,
+    isScopedPengawas,
+    isAssignmentScoped,
     selectedFormId,
     setSelectedFormId,
     effectiveOpdId,

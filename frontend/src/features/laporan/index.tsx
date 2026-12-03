@@ -18,6 +18,8 @@ export function LaporanFeature() {
   const {
     isOpdLocked,
     isScopedAuditor,
+    isScopedPengawas,
+    isAssignmentScoped,
     selectedFormId,
     setSelectedFormId,
     effectiveOpdId,
@@ -69,6 +71,7 @@ export function LaporanFeature() {
           isLoadingOpds={isLoadingOpds}
           isOpdLocked={isOpdLocked}
           isScopedAuditor={isScopedAuditor}
+          isScopedPengawas={isScopedPengawas}
           tahunAktif={resolvedTahun}
         />
 
@@ -86,14 +89,17 @@ export function LaporanFeature() {
               Memuat lembar laporan {currentStage.shortTitle} untuk {selectedOpdName}...
             </p>
           </div>
-        ) : isScopedAuditor && !isLoadingOpds && opdOptions.length === 0 ? (
+        ) : isAssignmentScoped && !isLoadingOpds && opdOptions.length === 0 ? (
           <div className='p-12 text-center border rounded-lg bg-card text-card-foreground shadow-xs my-4 space-y-2'>
             <p className='text-sm font-semibold text-foreground'>
-              Belum Ada Penugasan OPD Binaan
+              {isScopedPengawas
+                ? 'Belum Ada Penugasan OPD Tim'
+                : 'Belum Ada Penugasan OPD Binaan'}
             </p>
             <p className='text-xs text-muted-foreground max-w-md mx-auto'>
-              Akun Evaluator Anda belum memiliki penugasan Perangkat Daerah (OPD) aktif dari Inspektorat.
-              Silakan hubungi administrator Inspektorat untuk menambahkan penugasan pembinaan OPD Anda.
+              {isScopedPengawas
+                ? 'Akun Pengawas Anda belum memiliki penugasan Perangkat Daerah (OPD) aktif untuk dievaluasi. Silakan tetapkan penugasan evaluator OPD melalui menu Pengawasan → Penugasan Evaluator.'
+                : 'Akun Evaluator Anda belum memiliki penugasan Perangkat Daerah (OPD) aktif dari Inspektorat. Silakan hubungi pengawas atau administrator Inspektorat untuk menambahkan penugasan pembinaan OPD Anda.'}
             </p>
           </div>
         ) : (

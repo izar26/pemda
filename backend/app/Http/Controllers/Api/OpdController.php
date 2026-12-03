@@ -50,7 +50,10 @@ class OpdController extends Controller
 
         if ($isAll || ($isPublic && ! $request->has('per_page') && ! $request->has('page'))) {
             $opds = $this->opdService->getPublicDropdown(
-                $request->only(['kategori', 'search']),
+                array_merge(
+                    $request->only(['kategori', 'search']),
+                    ['assigned_only' => $request->boolean('assigned_only')]
+                ),
                 $user
             );
 

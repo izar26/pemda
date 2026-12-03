@@ -426,6 +426,22 @@ class User extends Authenticatable
     }
 
     /**
+     * IDs of OPDs with an active assignment record for this auditor (without historical submission fallback).
+     *
+     * @return array<int, string>
+     */
+    public function strictlyAssignedAuditorOpdIds(): array
+    {
+        return AuditorOpdAssignment::where('auditor_id', $this->id)
+            ->where('is_active', true)
+            ->pluck('opd_id')
+            ->map(fn ($id) => (string) $id)
+            ->unique()
+            ->values()
+            ->all();
+    }
+
+    /**
      * IDs of OPDs that this auditor is actively assigned to.
      *
      * @return array<int, string>

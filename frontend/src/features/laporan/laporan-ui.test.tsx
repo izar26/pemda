@@ -134,6 +134,57 @@ describe('Laporan UI Components', () => {
     await expect.element(screen.getByText('Perangkat Daerah (OPD)')).toBeVisible()
   })
 
+  it('displays scoped OPD count and empty assignment message for Pengawas and Evaluator', async () => {
+    const pengawasScreen = await render(
+      <LaporanFilterBar
+        selectedFormId='2b'
+        onSelectFormId={vi.fn()}
+        effectiveOpdId='opd-1'
+        onSelectOpdId={vi.fn()}
+        opdOptions={[{ value: 'opd-1', label: 'Dinas Kesehatan' }]}
+        isLoadingOpds={false}
+        isOpdLocked={false}
+        isScopedPengawas={true}
+        tahunAktif={2026}
+      />
+    )
+    await expect.element(pengawasScreen.getByText('OPD Penugasan (1)')).toBeVisible()
+
+    const emptyPengawasScreen = await render(
+      <LaporanFilterBar
+        selectedFormId='2b'
+        onSelectFormId={vi.fn()}
+        effectiveOpdId=''
+        onSelectOpdId={vi.fn()}
+        opdOptions={[]}
+        isLoadingOpds={false}
+        isOpdLocked={false}
+        isScopedPengawas={true}
+        tahunAktif={2026}
+      />
+    )
+    await expect
+      .element(emptyPengawasScreen.getByText('Belum ada penugasan OPD tim'))
+      .toBeVisible()
+
+    const emptyEvaluatorScreen = await render(
+      <LaporanFilterBar
+        selectedFormId='2b'
+        onSelectFormId={vi.fn()}
+        effectiveOpdId=''
+        onSelectOpdId={vi.fn()}
+        opdOptions={[]}
+        isLoadingOpds={false}
+        isOpdLocked={false}
+        isScopedAuditor={true}
+        tahunAktif={2026}
+      />
+    )
+    await expect
+      .element(emptyEvaluatorScreen.getByText('Belum ada penugasan OPD binaan'))
+      .toBeVisible()
+  })
+
   it('hides SkipToMain on print and sets proportional print widths for PROBIS and Pemilik Risiko on Form 3C', async () => {
     const skipScreen = await render(<SkipToMain />)
     const skipLink = skipScreen.getByRole('link', { name: 'Skip to Main' })

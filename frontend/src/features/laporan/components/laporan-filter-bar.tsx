@@ -21,6 +21,7 @@ interface LaporanFilterBarProps {
   isLoadingOpds: boolean
   isOpdLocked: boolean
   isScopedAuditor?: boolean
+  isScopedPengawas?: boolean
   tahunAktif?: string | number
 }
 
@@ -33,8 +34,19 @@ export function LaporanFilterBar({
   isLoadingOpds,
   isOpdLocked,
   isScopedAuditor,
+  isScopedPengawas,
   tahunAktif,
 }: LaporanFilterBarProps) {
+  const isAssignmentScoped = Boolean(isScopedAuditor || isScopedPengawas)
+  const scopedLabel = isScopedPengawas
+    ? `OPD Penugasan (${opdOptions.length})`
+    : `OPD Binaan Anda (${opdOptions.length})`
+  const emptyScopedMessage = isScopedPengawas
+    ? 'Belum ada penugasan OPD tim'
+    : 'Belum ada penugasan OPD binaan'
+  const scopedPlaceholder = isScopedPengawas
+    ? 'Pilih OPD penugasan...'
+    : 'Pilih OPD binaan...'
   return (
     <Card className='print:hidden border-border/80 shadow-xs'>
       <CardContent className='p-4'>
@@ -74,15 +86,15 @@ export function LaporanFilterBar({
             <div className='space-y-1.5'>
               <label className='text-xs font-semibold text-foreground flex items-center justify-between'>
                 <span>Perangkat Daerah (OPD)</span>
-                {isScopedAuditor && (
+                {isAssignmentScoped && (
                   <span className='text-[10px] text-blue-600 dark:text-blue-400 font-medium'>
-                    OPD Binaan Anda ({opdOptions.length})
+                    {scopedLabel}
                   </span>
                 )}
               </label>
-              {isScopedAuditor && !isLoadingOpds && opdOptions.length === 0 ? (
+              {isAssignmentScoped && !isLoadingOpds && opdOptions.length === 0 ? (
                 <div className='h-9 px-3 flex items-center rounded-md border border-amber-500/30 bg-amber-500/10 text-xs font-medium text-amber-700 dark:text-amber-400 truncate'>
-                  Belum ada penugasan OPD binaan
+                  {emptyScopedMessage}
                 </div>
               ) : (
                 <SearchableSelect
@@ -90,8 +102,8 @@ export function LaporanFilterBar({
                   value={effectiveOpdId}
                   onValueChange={onSelectOpdId}
                   placeholder={
-                    isScopedAuditor
-                      ? 'Pilih OPD binaan...'
+                    isAssignmentScoped
+                      ? scopedPlaceholder
                       : 'Pilih perangkat daerah...'
                   }
                   searchPlaceholder='Cari OPD...'

@@ -7,6 +7,7 @@ namespace Tests\Feature\Risiko;
 use App\Models\Opd;
 use App\Models\Pengawasan\AuditorOpdAssignment;
 use App\Models\Perencanaan\PeriodePenilaian;
+use App\Models\Risiko\PengajuanPenilaianRisiko;
 use App\Models\User;
 use Database\Seeders\RbacSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -114,7 +115,7 @@ class AuditorLaporanScopingTest extends TestCase
         $this->assertEquals($this->opdAssigned->id, $data[0]['id']);
     }
 
-    public function test_opd_dropdown_for_superadmin_and_inspektorat_is_not_restricted(): void
+    public function test_opd_dropdown_for_superadmin_is_unrestricted_while_pengawas_respects_assigned_only(): void
     {
         $responseAdmin = $this->actingAs($this->superadmin, 'sanctum')
             ->getJson('/api/opds?all=true&assigned_only=true');
@@ -122,11 +123,52 @@ class AuditorLaporanScopingTest extends TestCase
         $responseAdmin->assertOk();
         $this->assertCount(2, $responseAdmin->json('data'));
 
-        $responseInspektorat = $this->actingAs($this->inspektoratUser, 'sanctum')
+        // Without assigned_only=true, Pengawas/Inspektorat can still view all OPDs (e.g. for Penugasan Evaluator dialog)
+        $responseUnfiltered = $this->actingAs($this->inspektoratUser, 'sanctum')
+            ->getJson('/api/opds?all=true');
+
+        $responseUnfiltered->assertOk();
+        $this->assertCount(2, $responseUnfiltered->json('data'));
+
+        // With assigned_only=true (e.g. Laporan Risiko OPD), Pengawas/Inspektorat only sees OPDs assigned by them
+        $responseBeforeAssign = $this->actingAs($this->inspektoratUser, 'sanctum')
             ->getJson('/api/opds?all=true&assigned_only=true');
 
-        $responseInspektorat->assertOk();
-        $this->assertCount(2, $responseInspektorat->json('data'));
+        $responseBeforeAssign->assertOk();
+        $this->assertCount(0, $responseBeforeAssign->json('data'));
+
+        AuditorOpdAssignment::where('auditor_id', $this->auditorUser->id)
+            ->where('opd_id', $this->opdAssigned->id)
+            ->update(['assigned_by' => $this->inspektoratUser->id]);
+
+        $responseAfterAssign = $this->actingAs($this->inspektoratUser, 'sanctum')
+            ->getJson('/api/opds?all=true&assigned_only=true');
+
+        $responseAfterAssign->assertOk();
+        $data = $responseAfterAssign->json('data');
+        $this->assertCount(1, $data);
+        $this->assertEquals($this->opdAssigned->id, $data[0]['id']);
+    }
+
+    public function test_opd_dropdown_with_assigned_only_excludes_revoked_evaluator_assignment(): void
+    {
+        PengajuanPenilaianRisiko::create([
+            'opd_id' => $this->opdAssigned->id,
+            'periode_penilaian_id' => $this->activePeriode->id,
+            'auditor_id' => $this->auditorUser->id,
+            'status' => PengajuanPenilaianRisiko::STATUS_APPROVED,
+            'current_tier' => PengajuanPenilaianRisiko::TIER_COMPLETED,
+        ]);
+
+        AuditorOpdAssignment::where('auditor_id', $this->auditorUser->id)
+            ->where('opd_id', $this->opdAssigned->id)
+            ->update(['is_active' => false]);
+
+        $response = $this->actingAs($this->auditorUser, 'sanctum')
+            ->getJson('/api/opds?all=true&assigned_only=true');
+
+        $response->assertOk();
+        $this->assertCount(0, $response->json('data'));
     }
 
     public function test_scoped_auditor_can_access_current_form_2b_for_assigned_opd(): void

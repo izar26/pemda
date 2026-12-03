@@ -31,8 +31,15 @@ class OpdService
     {
         $query = Opd::query()->where('is_active', true);
 
-        if ($user && $user->isScopedAuditor()) {
-            $query->whereIn('id', $user->activeAssignedOpdIds());
+        $assignedOnly = ! empty($filters['assigned_only']);
+
+        if ($user && $user->isScopedPengawas() && $assignedOnly) {
+            $query->whereIn('id', $user->pengawasAssignedOpdIds());
+        } elseif ($user && $user->isScopedAuditor()) {
+            $assignedIds = $assignedOnly
+                ? $user->strictlyAssignedAuditorOpdIds()
+                : $user->activeAssignedOpdIds();
+            $query->whereIn('id', $assignedIds);
         }
 
         if (! empty($filters['kategori']) && $filters['kategori'] !== 'all') {

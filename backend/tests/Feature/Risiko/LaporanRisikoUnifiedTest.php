@@ -6,6 +6,7 @@ namespace Tests\Feature\Risiko;
 
 use App\Models\Master\MasterSumberData;
 use App\Models\Opd;
+use App\Models\Pengawasan\AuditorOpdAssignment;
 use App\Models\Perencanaan\PeriodePenilaian;
 use App\Models\Risiko\IdentifikasiRisikoOpdOperasional;
 use App\Models\Risiko\IdentifikasiRisikoOpdOperasionalItem;
@@ -513,6 +514,151 @@ class LaporanRisikoUnifiedTest extends TestCase
         $this->assertStringContainsString('1.02.01.2.01.03 Pengelolaan Layanan Kesehatan Ibu dan Anak', $xml3c);
         $this->assertStringContainsString($longStatement, $xml3c);
         $this->assertMatchesRegularExpression('/ht="(?:[3-9]\d|[1-3]\d\d)(?:\.\d+)?"/', $xml3c);
+    }
+
+    public function test_pengawas_only_sees_and_exports_laporan_for_assigned_opds(): void
+    {
+        $opdOther = Opd::create([
+            'nama' => 'Dinas Pendidikan Kabupaten Cianjur',
+            'kode' => '1.01.01',
+            'kategori' => 'Dinas',
+            'is_active' => true,
+            'urutan' => 2,
+        ]);
+
+        $pengawas = User::factory()->create([
+            'name' => 'Pengawas Satu',
+            'email' => 'pengawas1.laporan@pemda.test',
+            'status' => 'active',
+        ]);
+        $pengawas->assignRole('Koordinator Pengawas');
+
+        $inspektorat = User::factory()->create([
+            'name' => 'Inspektorat Dua',
+            'email' => 'inspektorat2.laporan@pemda.test',
+            'status' => 'active',
+        ]);
+        $inspektorat->assignRole('Inspektorat');
+
+        $evaluator = User::factory()->create([
+            'name' => 'Evaluator Satu',
+            'email' => 'evaluator1.laporan@pemda.test',
+            'status' => 'active',
+        ]);
+        $evaluator->assignRole('Evaluator / Reviewer');
+
+        // Without any assignment, Pengawas gets 403 even when opd_id is omitted
+        $this->actingAs($pengawas, 'sanctum')
+            ->getJson('/api/risiko/laporan/2b?tahun=2026')
+            ->assertForbidden();
+
+        // Pengawas assigns evaluator to $this->opd; Inspektorat (another Pengawas) has 0 assignments
+        AuditorOpdAssignment::create([
+            'auditor_id' => $evaluator->id,
+            'opd_id' => $this->opd->id,
+            'periode_penilaian_id' => $this->periode->id,
+            'assigned_by' => $pengawas->id,
+            'is_active' => true,
+        ]);
+
+        PengajuanPenilaianRisiko::create([
+            'opd_id' => $this->opd->id,
+            'periode_penilaian_id' => $this->periode->id,
+            'auditor_id' => $evaluator->id,
+            'status' => PengajuanPenilaianRisiko::STATUS_APPROVED,
+            'current_tier' => PengajuanPenilaianRisiko::TIER_COMPLETED,
+            'approved_at' => now(),
+            'approved_by' => $pengawas->id,
+        ]);
+
+        // Assigned Pengawas can view default & explicit assigned OPD, and export Excel
+        $this->actingAs($pengawas, 'sanctum')
+            ->getJson('/api/risiko/laporan/2b?tahun=2026')
+            ->assertOk()
+            ->assertJsonPath('data.opd.id', $this->opd->id);
+
+        $this->actingAs($pengawas, 'sanctum')
+            ->get("/api/risiko/laporan/2b/export?opd_id={$this->opd->id}&tahun=2026")
+            ->assertOk();
+
+        // Assigned Pengawas cannot view or export unassigned OPD
+        $this->actingAs($pengawas, 'sanctum')
+            ->getJson("/api/risiko/laporan/2b?opd_id={$opdOther->id}&tahun=2026")
+            ->assertForbidden();
+
+        $this->actingAs($pengawas, 'sanctum')
+            ->get("/api/risiko/laporan/2b/export?opd_id={$opdOther->id}&tahun=2026")
+            ->assertForbidden();
+
+        // Different Pengawas / Inspektorat cannot view OPD assigned by another Pengawas
+        $this->actingAs($inspektorat, 'sanctum')
+            ->getJson("/api/risiko/laporan/2b?opd_id={$this->opd->id}&tahun=2026")
+            ->assertForbidden();
+    }
+
+    public function test_evaluator_only_sees_and_exports_laporan_for_active_assigned_opds(): void
+    {
+        $opdOther = Opd::create([
+            'nama' => 'Dinas Sosial Kabupaten Cianjur',
+            'kode' => '1.06.01',
+            'kategori' => 'Dinas',
+            'is_active' => true,
+            'urutan' => 2,
+        ]);
+
+        $evaluator = User::factory()->create([
+            'name' => 'Evaluator Laporan',
+            'email' => 'evaluator.laporan@pemda.test',
+            'status' => 'active',
+        ]);
+        $evaluator->assignRole('Evaluator / Reviewer');
+
+        // Without any assignment, Evaluator gets 403 even when opd_id is omitted
+        $this->actingAs($evaluator, 'sanctum')
+            ->getJson('/api/risiko/laporan/2b?tahun=2026')
+            ->assertForbidden();
+
+        $assignment = AuditorOpdAssignment::create([
+            'auditor_id' => $evaluator->id,
+            'opd_id' => $this->opd->id,
+            'periode_penilaian_id' => $this->periode->id,
+            'is_active' => true,
+        ]);
+
+        PengajuanPenilaianRisiko::create([
+            'opd_id' => $this->opd->id,
+            'periode_penilaian_id' => $this->periode->id,
+            'auditor_id' => $evaluator->id,
+            'status' => PengajuanPenilaianRisiko::STATUS_APPROVED,
+            'current_tier' => PengajuanPenilaianRisiko::TIER_COMPLETED,
+            'approved_at' => now(),
+            'approved_by' => $this->superadmin->id,
+        ]);
+
+        // Active assignment allows viewing & exporting assigned OPD, forbids unassigned OPD
+        $this->actingAs($evaluator, 'sanctum')
+            ->getJson('/api/risiko/laporan/2b?tahun=2026')
+            ->assertOk()
+            ->assertJsonPath('data.opd.id', $this->opd->id);
+
+        $this->actingAs($evaluator, 'sanctum')
+            ->get("/api/risiko/laporan/2b/export?opd_id={$this->opd->id}&tahun=2026")
+            ->assertOk();
+
+        $this->actingAs($evaluator, 'sanctum')
+            ->getJson("/api/risiko/laporan/2b?opd_id={$opdOther->id}&tahun=2026")
+            ->assertForbidden();
+
+        // Once assignment is deactivated, Evaluator loses access even if submission still records auditor_id
+        $assignment->update(['is_active' => false]);
+
+        $this->actingAs($evaluator, 'sanctum')
+            ->getJson("/api/risiko/laporan/2b?opd_id={$this->opd->id}&tahun=2026")
+            ->assertForbidden();
+
+        $this->actingAs($evaluator, 'sanctum')
+            ->get("/api/risiko/laporan/2b/export?opd_id={$this->opd->id}&tahun=2026")
+            ->assertForbidden();
     }
 
     private function extractXlsxSheetXml(string $binary): string

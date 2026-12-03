@@ -171,14 +171,25 @@ class LaporanRisikoService
             }
 
             $targetOpdId = (string) $user->opd_id;
-        } elseif ($user->isScopedAuditor()) {
-            $assignedIds = $user->activeAssignedOpdIds();
+        } elseif ($user->isScopedPengawas() || $user->isScopedAuditor()) {
+            $isPengawas = $user->isScopedPengawas();
+            $assignedIds = $isPengawas
+                ? $user->pengawasAssignedOpdIds()
+                : $user->strictlyAssignedAuditorOpdIds();
+
+            if ($assignedIds === []) {
+                throw new AuthorizationException(
+                    $isPengawas
+                        ? 'Akun Pengawas Anda belum memiliki penugasan Perangkat Daerah binaan.'
+                        : 'Akun Evaluator Anda belum memiliki penugasan Perangkat Daerah binaan.'
+                );
+            }
 
             if ($opdId !== null && $opdId !== '' && ! in_array($opdId, $assignedIds, true)) {
                 throw new AuthorizationException('Perangkat Daerah tersebut tidak termasuk dalam penugasan binaan Anda.');
             }
 
-            $targetOpdId = $opdId ?: ($assignedIds[0] ?? '');
+            $targetOpdId = ($opdId !== null && $opdId !== '') ? $opdId : $assignedIds[0];
         } else {
             $targetOpdId = $opdId ?: (string) $user->opd_id;
         }
