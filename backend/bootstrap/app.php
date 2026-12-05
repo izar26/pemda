@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Middleware\EnsureNotRegionalLeader;
 use App\Http\Middleware\EnsureNotTwoFactorPending;
 use App\Http\Middleware\EnsurePeriodeNotExpired;
 use App\Http\Middleware\SecurityHeadersMiddleware;
@@ -30,6 +31,7 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->alias([
             'abilities' => CheckAbilities::class,
             'ability' => CheckForAnyAbility::class,
+            'forbid.regional_leader' => EnsureNotRegionalLeader::class,
             'periode.not_expired' => EnsurePeriodeNotExpired::class,
             'two_factor.fully_authenticated' => EnsureNotTwoFactorPending::class,
         ]);

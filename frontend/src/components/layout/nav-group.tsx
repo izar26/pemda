@@ -44,8 +44,13 @@ import {
 export function NavGroup({ title, items }: NavGroupProps) {
   const { state, isMobile } = useSidebar()
   const href = useLocation({ select: (location) => location.href })
-  const { hasPermission, hasRole, isSuperadmin, canAccessReviewRisiko } =
-    usePermissions()
+  const {
+    hasPermission,
+    hasRole,
+    isSuperadmin,
+    isPimpinanDaerah,
+    canAccessReviewRisiko,
+  } = usePermissions()
   const user = useAuthStore((state) => state.auth.user)
   const isRisikoWizardGroup = title === 'Pengelolaan Risiko'
   const { steps: wizardSteps, completedCount, totalSteps } =
@@ -56,6 +61,7 @@ export function NavGroup({ title, items }: NavGroupProps) {
     hasPermission,
     hasRole,
     isSuperadmin,
+    isPimpinanDaerah,
     canAccessReviewRisiko,
     opdId: user?.opd_id,
   })

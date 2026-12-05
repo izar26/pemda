@@ -29,7 +29,7 @@ class AuditLogController extends Controller
     public function export(Request $request, ExcelExportService $exportService): StreamedResponse|JsonResponse
     {
         $user = $request->user();
-        if (! $user->can('audit.export') && ! $user->can('audit.view')) {
+        if ($user->isRegionalLeader() || (! $user->can('audit.export') && ! $user->can('audit.view'))) {
             abort(403, 'Anda tidak memiliki hak akses untuk mengekspor log audit keamanan.');
         }
 
@@ -53,7 +53,7 @@ class AuditLogController extends Controller
      */
     public function index(Request $request): AnonymousResourceCollection
     {
-        if (! $request->user()->can('audit.view')) {
+        if ($request->user()->isRegionalLeader() || ! $request->user()->can('audit.view')) {
             abort(403, 'Anda tidak memiliki hak akses untuk melihat log audit keamanan.');
         }
 

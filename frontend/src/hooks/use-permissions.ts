@@ -47,6 +47,32 @@ export function userHasRole(
   )
 }
 
+const REGIONAL_LEADER_TITLES = [
+  'Bupati',
+  'Wakil Bupati',
+  'Sekda',
+  'Sekretaris Daerah',
+  'Pimpinan Daerah',
+]
+
+export function userIsRegionalLeader(
+  user:
+    | {
+        is_pimpinan_daerah?: boolean
+        jabatan?: string | null
+        opd_id?: string | number | null
+        roles?: string[]
+        role?: string
+      }
+    | null
+    | undefined
+): boolean {
+  if (!user) return false
+  if (user.is_pimpinan_daerah) return true
+  if (user.jabatan && REGIONAL_LEADER_TITLES.includes(user.jabatan)) return true
+  return userHasRole(user, 'Executive') && !user.opd_id
+}
+
 /**
  * Whether the user is permitted to access the Review Risiko module.
  * Restricted strictly to 3 operational roles (Kepala OPD with opd_id, Evaluator, Pengawas)
@@ -109,6 +135,7 @@ export function usePermissions() {
 
   /** Superadmin always has all access */
   const isSuperadmin = hasRole('Superadmin')
+  const isPimpinanDaerah = userIsRegionalLeader(user)
   const canAccessReviewRisiko = userCanAccessReviewRisiko(user)
 
   return {
@@ -124,6 +151,7 @@ export function usePermissions() {
       : hasAnyPermission,
     hasRole,
     isSuperadmin,
+    isPimpinanDaerah,
     canAccessReviewRisiko,
   }
 }

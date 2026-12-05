@@ -22,8 +22,13 @@ export function CommandMenu() {
   const navigate = useNavigate()
   const { setTheme } = useTheme()
   const { open, setOpen } = useSearch()
-  const { hasPermission, hasRole, isSuperadmin, canAccessReviewRisiko } =
-    usePermissions()
+  const {
+    hasPermission,
+    hasRole,
+    isSuperadmin,
+    isPimpinanDaerah,
+    canAccessReviewRisiko,
+  } = usePermissions()
   const user = useAuthStore((state) => state.auth.user)
 
   const authorizedGroups = React.useMemo(() => {
@@ -31,6 +36,7 @@ export function CommandMenu() {
       hasPermission,
       hasRole,
       isSuperadmin,
+      isPimpinanDaerah,
       canAccessReviewRisiko,
       opdId: user?.opd_id,
     }
@@ -41,7 +47,14 @@ export function CommandMenu() {
         items: filterAuthorizedNavItems(group.items, accessCtx),
       }))
       .filter((group) => group.items.length > 0)
-  }, [hasPermission, hasRole, isSuperadmin, canAccessReviewRisiko, user?.opd_id])
+  }, [
+    hasPermission,
+    hasRole,
+    isSuperadmin,
+    isPimpinanDaerah,
+    canAccessReviewRisiko,
+    user?.opd_id,
+  ])
 
   const runCommand = React.useCallback(
     (command: () => unknown) => {

@@ -20,6 +20,7 @@ export interface AuthUser {
   opd_id?: string | null
   opd?: OpdItem | null
   role: string
+  is_pimpinan_daerah?: boolean
   roles?: string[]
   permissions?: string[]
   status: UserStatus

@@ -7,6 +7,7 @@ import { SidebarInset, SidebarProvider } from '@/components/ui/sidebar'
 import { AppSidebar } from '@/components/layout/app-sidebar'
 import { SkipToMain } from '@/components/skip-to-main'
 import { useInactivityTimeout } from '@/hooks/use-inactivity-timeout'
+import { usePermissions } from '@/hooks/use-permissions'
 
 type AuthenticatedLayoutProps = {
   children?: React.ReactNode
@@ -14,7 +15,22 @@ type AuthenticatedLayoutProps = {
 
 export function AuthenticatedLayout({ children }: AuthenticatedLayoutProps) {
   useInactivityTimeout()
+  const { isPimpinanDaerah } = usePermissions()
   const defaultOpen = getCookie('sidebar_state') !== 'false'
+
+  if (isPimpinanDaerah) {
+    return (
+      <LayoutProvider>
+        <SkipToMain />
+        <div
+          data-layout='top-nav'
+          className='@container/content flex min-h-svh w-full min-w-0 flex-col bg-background'
+        >
+          {children ?? <Outlet />}
+        </div>
+      </LayoutProvider>
+    )
+  }
 
   return (
     <SearchProvider>
