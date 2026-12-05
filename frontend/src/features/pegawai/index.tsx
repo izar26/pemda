@@ -54,7 +54,7 @@ export function PegawaiManagement() {
               Manajemen Pegawai (Total: {totalPegawai})
             </h2>
             <p className='text-xs text-muted-foreground'>
-              Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua.
+              Kelola direktori pegawai ASN, jabatan struktural, dan penempatan pada masing-masing Perangkat Daerah.
             </p>
           </div>
 

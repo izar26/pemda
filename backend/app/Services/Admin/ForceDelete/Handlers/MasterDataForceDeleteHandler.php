@@ -74,7 +74,7 @@ class MasterDataForceDeleteHandler implements ForceDeleteHandler
                 $this->riskChainPurger->invalidatePengajuanForms(
                     $scope['opd_id'],
                     $scope['periode_penilaian_id'],
-                    ['4', '5', '6', '7', '8', '9'],
+                    ['4', '5', '6', '7', '8'],
                     'Persetujuan diulang karena Unsur SPIP dihapus paksa oleh Superadmin.'
                 );
             }
@@ -106,7 +106,7 @@ class MasterDataForceDeleteHandler implements ForceDeleteHandler
             $this->riskChainPurger->invalidatePengajuanForms(
                 $scope['opd_id'],
                 $scope['periode_penilaian_id'],
-                ['4', '5', '6', '7', '8', '9'],
+                ['4', '5', '6', '7', '8'],
                 'Persetujuan diulang karena Sub-Unsur SPIP dihapus paksa oleh Superadmin.'
             );
         }

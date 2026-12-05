@@ -12,6 +12,7 @@ import {
   FileText,
   ChevronDown,
 } from 'lucide-react'
+import { ACTIVE_PERIODE_QUERY_KEY } from '@/hooks/use-periode-status'
 import { perencanaanService } from '@/services/perencanaan-service'
 import { usePermissions } from '@/hooks/use-permissions'
 import { Badge } from '@/components/ui/badge'
@@ -30,7 +31,7 @@ export function TahunPenilaianBadge() {
   const canManagePeriode = hasPermission('periode.view') || hasPermission('periode.edit')
 
   const { data: activePeriode, isLoading } = useQuery({
-    queryKey: ['perencanaan', 'periode', 'active'],
+    queryKey: ACTIVE_PERIODE_QUERY_KEY,
     queryFn: () => perencanaanService.getActivePeriode(),
     staleTime: 5 * 60 * 1000,
   })

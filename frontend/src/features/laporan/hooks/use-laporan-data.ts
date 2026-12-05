@@ -1,6 +1,7 @@
 import { useState, useMemo } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { toast } from 'sonner'
+import { ACTIVE_PERIODE_QUERY_KEY } from '@/hooks/use-periode-status'
 import { useAuthStore } from '@/stores/auth-store'
 import { opdService } from '@/services/opd-service'
 import { perencanaanService } from '@/services/perencanaan-service'
@@ -76,14 +77,14 @@ export function useLaporanData() {
 
   // 1. Fetch Active Periode
   const { data: activePeriode } = useQuery({
-    queryKey: ['periode', 'active'],
+    queryKey: ACTIVE_PERIODE_QUERY_KEY,
     queryFn: () => perencanaanService.getActivePeriode(),
     staleTime: 5 * 60 * 1000,
   })
 
   // 2. Fetch OPD List (skip untuk user yang terkunci pada OPD miliknya sendiri)
   const { data: opdListResp, isLoading: isLoadingOpds } = useQuery({
-    queryKey: ['opds', 'all-for-laporan', isScopedAuditor, isScopedPengawas],
+    queryKey: ['opds', 'all-for-laporan', isAssignmentScoped],
     queryFn: () =>
       opdService.getOpds({
         all: true,

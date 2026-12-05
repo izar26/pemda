@@ -54,7 +54,7 @@ class PostApprovalMonitoringPolicy
 
     private function canReadOpd(User $user, string $opdId): bool
     {
-        if ($user->hasRole(['Superadmin', 'Admin Office', 'Inspektorat', 'Koordinator Pengawas'])) {
+        if ($user->hasRole(['Superadmin', 'Admin Office']) || $user->isRegionalAdmin() || $user->isRegionalLeader()) {
             return true;
         }
         if ($user->isScopedPengawas()) {

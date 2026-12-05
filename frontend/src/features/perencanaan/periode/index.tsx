@@ -59,7 +59,10 @@ function PeriodeContent() {
     queryClient.invalidateQueries({ queryKey: ['perencanaan', 'periode'] })
     queryClient.invalidateQueries({ queryKey: ['risiko'] })
     queryClient.invalidateQueries({ queryKey: ['pengawasan'] })
+    queryClient.invalidateQueries({ queryKey: ['laporan'] })
     queryClient.invalidateQueries({ queryKey: ['laporan-iku'] })
+    queryClient.invalidateQueries({ queryKey: ['pemantauan-pengendalian'] })
+    queryClient.invalidateQueries({ queryKey: ['kejadian-risiko-list'] })
     refetchTable()
     refetchStats()
   }
@@ -100,7 +103,7 @@ function PeriodeContent() {
               Periode Penilaian
             </h2>
             <p className='text-xs text-muted-foreground'>
-              Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua.
+              Kelola siklus periode penilaian RPJMD, tahun anggaran aktif, dan masa perpanjangan toleransi pengisian.
             </p>
           </div>
 

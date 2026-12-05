@@ -178,7 +178,6 @@ class KejadianRisikoService
             );
 
             return $incident->fresh([
-                'itemPemda',
                 'itemOpd.analisis.tindakPengendalian',
                 'itemOperasional.analisis.tindakPengendalian',
             ]);

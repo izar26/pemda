@@ -2,8 +2,10 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { render } from 'vitest-browser-react'
 import { userEvent } from 'vitest/browser'
-import type { DashboardStats } from '@/services/dashboard-service'
-import { dashboardService } from '@/services/dashboard-service'
+import {
+  dashboardService,
+  type DashboardStats,
+} from '@/services/dashboard-service'
 import { pengajuanRisikoService } from '@/services/pengajuan-risiko-service'
 import { useAuthStore } from '@/stores/auth-store'
 import { RiskHeatmap } from './components/risk-heatmap'

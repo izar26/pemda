@@ -54,7 +54,7 @@ export function Users() {
               Manajemen Users (Total: {totalUsers})
             </h2>
             <p className='text-xs text-muted-foreground'>
-              Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua.
+              Kelola akun login pengguna, penetapan peran (role), aktivasi akses, serta pengaturan ulang keamanan 2FA.
             </p>
           </div>
 

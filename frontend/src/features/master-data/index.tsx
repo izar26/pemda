@@ -58,7 +58,7 @@ function MasterDataContent() {
               Manajemen Data Master Sistem
             </h2>
             <p className='text-xs text-muted-foreground'>
-              Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua.
+              Kelola referensi data master SPIP, pemilik risiko, jenis fraud, penyebab risiko (5M+1E), dan sumber data sistem.
             </p>
           </div>
 

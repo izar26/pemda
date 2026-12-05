@@ -437,6 +437,19 @@ class RiskChainPurger
                 'updated_at' => $now,
             ]);
 
+        if ($submission->status === 'approved' || $submission->current_tier === 'completed') {
+            DB::table('pengajuan_penilaian_risikos')
+                ->where('id', $submission->id)
+                ->update([
+                    'status' => 'draft',
+                    'current_tier' => 'operator',
+                    'approved_at' => null,
+                    'approved_by' => null,
+                    'pengawas_approved_at' => null,
+                    'updated_at' => $now,
+                ]);
+        }
+
         foreach ($affectedItems as $item) {
             DB::table('pengajuan_penilaian_risiko_histories')->insert([
                 'id' => (string) Str::uuid7(),

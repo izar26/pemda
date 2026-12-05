@@ -15,10 +15,13 @@ class LaporanRisikoRequest extends FormRequest
             return false;
         }
 
-        return $user->hasRole(['Superadmin', 'Administrator', 'Admin Office', 'Inspektorat', 'Koordinator Pengawas', 'Evaluator / Reviewer', 'Auditor', 'Operator OPD', 'OPD'])
+        return $user->hasRole('Superadmin')
             || $user->can('laporan.view')
+            || $user->can('review_risiko.view')
             || $user->can('konteks_risiko.view')
-            || $user->can('konteks_operasional.view');
+            || $user->can('konteks_operasional.view')
+            || $user->can('identifikasi_risiko_opd.view')
+            || $user->can('identifikasi_risiko_opd_operasional.view');
     }
 
     /**

@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace App\Services\Risiko;
 
 use App\Models\Master\MasterPemilikRisiko;
+use App\Models\Master\MasterPenyebabRisiko;
+use App\Models\Master\MasterUrusanPemerintahan;
 use App\Models\Opd;
 use App\Models\Perencanaan\PeriodePenilaian;
 use App\Models\Risiko\IdentifikasiRisikoOpd;
@@ -80,6 +82,50 @@ class IdentifikasiRisikoOpdService
                 'updater',
             ])
             ->first();
+    }
+
+    /**
+     * Build Form 3B reference metadata (Form 2B context, active masters, and options).
+     *
+     * @return array<string, mixed>
+     */
+    public function getCurrentMetadata(string $opdId, string $periodeId): array
+    {
+        $konteks2b = KonteksPenilaian::where('opd_id', $opdId)
+            ->where('periode_penilaian_id', $periodeId)
+            ->with(['tujuan', 'sasarans.indikators', 'indikators'])
+            ->first();
+
+        $form2bSasarans = [];
+        if ($konteks2b) {
+            foreach ($konteks2b->sasarans as $s) {
+                $form2bSasarans[] = [
+                    'id' => $s->id,
+                    'kode_sasaran' => $s->kode_sasaran,
+                    'sasaran' => $s->sasaran,
+                    'indikators' => $s->indikators->whereIn('id', $konteks2b->indikators->pluck('id'))->values()->map(fn ($ind) => [
+                        'id' => $ind->id,
+                        'kode_indikator' => $ind->kode_indikator,
+                        'indikator' => $ind->indikator,
+                    ]),
+                ];
+            }
+        }
+
+        $urusanList = MasterUrusanPemerintahan::where('is_active', true)
+            ->orderBy('urutan', 'asc')
+            ->select(['id', 'kode', 'nama'])
+            ->get();
+
+        return [
+            'form_2b_exists' => $konteks2b !== null,
+            'tujuan_strategis' => $konteks2b?->tujuan?->tujuan,
+            'sasarans_from_2b' => $form2bSasarans,
+            'urusan_pemerintahans' => $urusanList,
+            'pemilik_risiko_options' => $this->pemilikRisikoOptions(),
+            'kategori_options' => array_keys(self::KATEGORI_KODE_MAP),
+            'penyebab_risiko_options' => MasterPenyebabRisiko::activeNames(),
+        ];
     }
 
     /**

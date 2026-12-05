@@ -2,6 +2,12 @@ import { useQuery } from '@tanstack/react-query'
 import { perencanaanService } from '@/services/perencanaan-service'
 import type { PeriodePenilaianItem, PeriodeTimePhase } from '@/types/perencanaan'
 
+export const ACTIVE_PERIODE_QUERY_KEY = [
+  'perencanaan',
+  'periode',
+  'active',
+] as const
+
 export function resolvePeriodeTimePhase(
   periode?: Pick<
     PeriodePenilaianItem,
@@ -66,7 +72,7 @@ export function usePeriodeStatus(
   overridePeriode?: PeriodePenilaianItem | null
 ) {
   const { data: fetchedPeriode, isLoading } = useQuery({
-    queryKey: ['perencanaan', 'periode', 'active'],
+    queryKey: ACTIVE_PERIODE_QUERY_KEY,
     queryFn: () => perencanaanService.getActivePeriode(),
     staleTime: 5 * 60 * 1000,
     enabled: overridePeriode === undefined,

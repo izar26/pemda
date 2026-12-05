@@ -19,6 +19,7 @@ import { PeriodeStatusBanner } from '@/components/periode-status-banner'
 import { ProfileDropdown } from '@/components/profile-dropdown'
 import { Search } from '@/components/search'
 import { ThemeSwitch } from '@/components/theme-switch'
+import { ACTIVE_PERIODE_QUERY_KEY } from '@/hooks/use-periode-status'
 import { pengajuanRisikoService } from '@/services/pengajuan-risiko-service'
 import { perencanaanService } from '@/services/perencanaan-service'
 import { ReviewRisikoWizard } from './components/review-risiko-wizard'
@@ -38,7 +39,7 @@ export function ReviewRisikoManagement() {
 
   // 1. Fetch active evaluation period
   const { data: activePeriode } = useQuery({
-    queryKey: ['periode-active'],
+    queryKey: ACTIVE_PERIODE_QUERY_KEY,
     queryFn: () => perencanaanService.getActivePeriode(),
     staleTime: 60_000,
   })

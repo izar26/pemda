@@ -118,7 +118,7 @@ function IkuContent() {
               Data IKU & Indikator Renstra OPD
             </h2>
             <p className='text-xs text-muted-foreground'>
-              Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua.
+              Kelola Indikator Kinerja Utama (IKU), indikator kinerja sasaran, target tahunan, dan satuan ukur Renstra OPD.
             </p>
           </div>
 

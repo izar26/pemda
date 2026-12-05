@@ -47,6 +47,13 @@ class ForwardToAuditorRequest extends FormRequest
 
                     if (strlen($decoded) > 250 * 1024) {
                         $fail('Ukuran gambar tanda tangan maksimal 250 KB.');
+
+                        return;
+                    }
+
+                    $imageInfo = @getimagesizefromstring($decoded);
+                    if ($imageInfo === false || ! in_array($imageInfo[2], [IMAGETYPE_PNG, IMAGETYPE_JPEG], true)) {
+                        $fail('Isi berkas tanda tangan bukan gambar PNG atau JPEG yang sah.');
                     }
                 },
             ],

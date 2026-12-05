@@ -10,11 +10,8 @@ use App\Http\Requests\Risiko\SaveIdentifikasiRisikoOpdHeaderRequest;
 use App\Http\Requests\Risiko\SaveIdentifikasiRisikoOpdItemRequest;
 use App\Http\Resources\Risiko\IdentifikasiRisikoOpdItemResource;
 use App\Http\Resources\Risiko\IdentifikasiRisikoOpdResource;
-use App\Models\Master\MasterPenyebabRisiko;
-use App\Models\Master\MasterUrusanPemerintahan;
 use App\Models\Risiko\IdentifikasiRisikoOpd;
 use App\Models\Risiko\IdentifikasiRisikoOpdItem;
-use App\Models\Risiko\KonteksPenilaian;
 use App\Policies\Risiko\IdentifikasiRisikoPolicy;
 use App\Services\Risiko\IdentifikasiRisikoOpdService;
 use Illuminate\Http\JsonResponse;
@@ -62,44 +59,9 @@ class IdentifikasiRisikoOpdController extends Controller
         $resolvedPeriodeId = $this->service->resolvePeriodeId($periodeId);
         $dokumen = $this->service->getCurrentDokumen((string) $targetOpdId, $resolvedPeriodeId);
 
-        // Fetch Form 2B for this OPD in this period to link Tujuan, Sasarans, and Indikators
-        $konteks2b = KonteksPenilaian::where('opd_id', $targetOpdId)
-            ->where('periode_penilaian_id', $resolvedPeriodeId)
-            ->with(['tujuan', 'sasarans.indikators', 'indikators'])
-            ->first();
-
-        $form2bSasarans = [];
-        if ($konteks2b) {
-            foreach ($konteks2b->sasarans as $s) {
-                $form2bSasarans[] = [
-                    'id' => $s->id,
-                    'kode_sasaran' => $s->kode_sasaran,
-                    'sasaran' => $s->sasaran,
-                    'indikators' => $s->indikators->whereIn('id', $konteks2b->indikators->pluck('id'))->values()->map(fn ($ind) => [
-                        'id' => $ind->id,
-                        'kode_indikator' => $ind->kode_indikator,
-                        'indikator' => $ind->indikator,
-                    ]),
-                ];
-            }
-        }
-
-        $urusanList = MasterUrusanPemerintahan::where('is_active', true)
-            ->orderBy('urutan', 'asc')
-            ->select(['id', 'kode', 'nama'])
-            ->get();
-
         return response()->json([
             'data' => $dokumen ? new IdentifikasiRisikoOpdResource($dokumen) : null,
-            'meta' => [
-                'form_2b_exists' => $konteks2b !== null,
-                'tujuan_strategis' => $konteks2b?->tujuan?->tujuan,
-                'sasarans_from_2b' => $form2bSasarans,
-                'urusan_pemerintahans' => $urusanList,
-                'pemilik_risiko_options' => $this->service->pemilikRisikoOptions(),
-                'kategori_options' => array_keys(IdentifikasiRisikoOpdService::KATEGORI_KODE_MAP),
-                'penyebab_risiko_options' => MasterPenyebabRisiko::activeNames(),
-            ],
+            'meta' => $this->service->getCurrentMetadata((string) $targetOpdId, $resolvedPeriodeId),
         ]);
     }
 

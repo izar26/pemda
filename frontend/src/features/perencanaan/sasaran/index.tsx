@@ -118,7 +118,7 @@ function SasaranContent() {
               Data Sasaran Renstra OPD
             </h2>
             <p className='text-xs text-muted-foreground'>
-              Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua.
+              Kelola rumusan sasaran strategis Perangkat Daerah yang terhubung dengan pohon kinerja tujuan Renstra.
             </p>
           </div>
 

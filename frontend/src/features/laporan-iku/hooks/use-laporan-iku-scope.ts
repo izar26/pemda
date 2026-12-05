@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
+import { ACTIVE_PERIODE_QUERY_KEY } from '@/hooks/use-periode-status'
 import { opdService } from '@/services/opd-service'
 import { perencanaanService } from '@/services/perencanaan-service'
 import { useAuthStore } from '@/stores/auth-store'
@@ -71,7 +72,7 @@ export function useLaporanIkuScope() {
     useState<PendingContextSwitch>(null)
 
   const { data: activePeriode } = useQuery({
-    queryKey: ['periode', 'active'],
+    queryKey: ACTIVE_PERIODE_QUERY_KEY,
     queryFn: () => perencanaanService.getActivePeriode(),
     staleTime: 5 * 60 * 1000,
   })

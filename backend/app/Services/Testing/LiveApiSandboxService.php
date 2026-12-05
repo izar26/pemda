@@ -7,6 +7,7 @@ namespace App\Services\Testing;
 use App\Models\AuditLog;
 use App\Models\Master\MasterJenisFraud;
 use App\Models\Master\MasterPemilikRisiko;
+use App\Models\Master\MasterPenyebabRisiko;
 use App\Models\Master\MasterSubUnsurSpip;
 use App\Models\Master\MasterSumberData;
 use App\Models\Master\MasterUrusanPemerintahan;
@@ -73,9 +74,10 @@ class LiveApiSandboxService
         $pemilik = MasterPemilikRisiko::where('is_active', true)->orderBy('urutan')->first();
         $spip = MasterSubUnsurSpip::where('is_active', true)->orderBy('urutan')->first();
         $fraud = MasterJenisFraud::where('is_active', true)->orderBy('urutan')->first();
+        $penyebab = MasterPenyebabRisiko::where('is_active', true)->orderBy('urutan')->first();
 
-        if (! $sumberData || ! $urusan || ! $pemilik || ! $spip || ! $fraud) {
-            throw new RuntimeException('Data master aktif (Sumber Data / Urusan / Pemilik Risiko / SPIP / Jenis Fraud) belum lengkap di database.');
+        if (! $sumberData || ! $urusan || ! $pemilik || ! $spip || ! $fraud || ! $penyebab) {
+            throw new RuntimeException('Data master aktif (Sumber Data / Urusan / Pemilik Risiko / SPIP / Jenis Fraud / Penyebab Risiko) belum lengkap di database.');
         }
 
         $opdA = Opd::create([
@@ -147,6 +149,7 @@ class LiveApiSandboxService
                 'pemilik_risiko' => $pemilik,
                 'sub_unsur_spip' => $spip,
                 'jenis_fraud' => $fraud,
+                'penyebab_risiko' => $penyebab,
             ],
             'users' => $users,
             'tokens' => $tokens,

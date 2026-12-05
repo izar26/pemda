@@ -379,8 +379,7 @@ class PengajuanQueryService
 
             $kepalaOpdPending = $query->count();
 
-            if ($isKepalaOpd) {
-                $myPendingTotal += $kepalaOpdPending;
+            if ($isKepalaOpd || $isSuperadmin) {
                 $items = (clone $query)->with('opd:id,nama,kode')->limit(5)->get();
                 foreach ($items as $item) {
                     $hasAuditorReject = $item->items()
@@ -388,19 +387,18 @@ class PengajuanQueryService
                         ->where('status_auditor', PengajuanPenilaianRisikoItem::STATUS_REJECTED)
                         ->exists();
                     $isDelegate = $hasAuditorReject || $item->status === PengajuanPenilaianRisiko::STATUS_REVISION_BY_AUDITOR;
-                    $pendingItems[] = [
-                        'id' => $item->id,
-                        'opd_id' => $item->opd_id,
-                        'opd_nama' => $item->opd?->nama ?? 'Perangkat Daerah',
-                        'opd_kode' => $item->opd?->kode ?? '',
-                        'status' => $item->status,
-                        'tier' => $item->current_tier,
-                        'submitted_at' => $item->submitted_at?->toISOString(),
-                        'action_type' => $isDelegate ? 'delegate_revision' : 'review_internal',
-                        'title' => $isDelegate ? 'Tindak Lanjut Revisi Evaluator' : 'Persetujuan Internal OPD',
-                        'url' => '/pengawasan/review-risiko',
-                    ];
+                    $pendingItems[(string) $item->id] = $this->formatPendingItem(
+                        $item,
+                        $item->opd?->nama ?? 'Perangkat Daerah',
+                        $item->opd?->kode ?? '',
+                        $isDelegate ? 'delegate_revision' : 'review_internal',
+                        $isDelegate ? 'Tindak Lanjut Revisi Evaluator' : 'Persetujuan Internal OPD',
+                        '/pengawasan/review-risiko'
+                    );
                 }
+            }
+            if ($isKepalaOpd) {
+                $myPendingTotal += $kepalaOpdPending;
             }
         } elseif ($isRegionalLeader) {
             $kepalaOpdPending = PengajuanPenilaianRisiko::where('periode_penilaian_id', $resolvedPeriodeId)
@@ -440,8 +438,7 @@ class PengajuanQueryService
 
             $auditorPending = $auditorQuery->count();
 
-            if ($isAuditor) {
-                $myPendingTotal += $auditorPending;
+            if ($isAuditor || $isSuperadmin) {
                 $items = (clone $auditorQuery)->with('opd:id,nama,kode')->limit(5)->get();
                 foreach ($items as $item) {
                     $hasPengawasReject = $item->items()
@@ -449,19 +446,18 @@ class PengajuanQueryService
                         ->where('status_pengawas', PengajuanPenilaianRisikoItem::STATUS_REJECTED)
                         ->exists();
                     $isPengawasRev = $hasPengawasReject || $item->status === PengajuanPenilaianRisiko::STATUS_REVISION_BY_PENGAWAS;
-                    $pendingItems[] = [
-                        'id' => $item->id,
-                        'opd_id' => $item->opd_id,
-                        'opd_nama' => $item->opd?->nama ?? 'Perangkat Daerah',
-                        'opd_kode' => $item->opd?->kode ?? '',
-                        'status' => $item->status,
-                        'tier' => $item->current_tier,
-                        'submitted_at' => $item->submitted_at?->toISOString(),
-                        'action_type' => $isPengawasRev ? 'auditor_resolve_rejection' : 'auditor_review',
-                        'title' => $isPengawasRev ? 'Tindak Lanjut Revisi Pengawas' : 'Pemeriksaan Risiko OPD',
-                        'url' => '/pengawasan/review-risiko',
-                    ];
+                    $pendingItems[(string) $item->id] = $pendingItems[(string) $item->id] ?? $this->formatPendingItem(
+                        $item,
+                        $item->opd?->nama ?? 'Perangkat Daerah',
+                        $item->opd?->kode ?? '',
+                        $isPengawasRev ? 'auditor_resolve_rejection' : 'auditor_review',
+                        $isPengawasRev ? 'Tindak Lanjut Revisi Pengawas' : 'Pemeriksaan Risiko OPD',
+                        '/pengawasan/review-risiko'
+                    );
                 }
+            }
+            if ($isAuditor) {
+                $myPendingTotal += $auditorPending;
             }
         }
 
@@ -480,23 +476,21 @@ class PengajuanQueryService
 
             $pengawasPending = $pengawasQuery->count();
 
-            if ($isPengawas) {
-                $myPendingTotal += $pengawasPending;
+            if ($isPengawas || $isSuperadmin) {
                 $items = (clone $pengawasQuery)->with('opd:id,nama,kode')->limit(5)->get();
                 foreach ($items as $item) {
-                    $pendingItems[] = [
-                        'id' => $item->id,
-                        'opd_id' => $item->opd_id,
-                        'opd_nama' => $item->opd?->nama ?? 'Perangkat Daerah',
-                        'opd_kode' => $item->opd?->kode ?? '',
-                        'status' => $item->status,
-                        'tier' => $item->current_tier,
-                        'submitted_at' => $item->submitted_at?->toISOString(),
-                        'action_type' => 'pengawas_approval',
-                        'title' => 'Pengesahan Akhir Pengawas APIP',
-                        'url' => '/pengawasan/review-risiko',
-                    ];
+                    $pendingItems[(string) $item->id] = $pendingItems[(string) $item->id] ?? $this->formatPendingItem(
+                        $item,
+                        $item->opd?->nama ?? 'Perangkat Daerah',
+                        $item->opd?->kode ?? '',
+                        'pengawas_approval',
+                        'Pengesahan Akhir Pengawas APIP',
+                        '/pengawasan/review-risiko'
+                    );
                 }
+            }
+            if ($isPengawas) {
+                $myPendingTotal += $pengawasPending;
             }
         }
 
@@ -520,18 +514,14 @@ class PengajuanQueryService
             if ($hasReturnedItems) {
                 $operatorActionRequired = true;
                 $myPendingTotal = 1;
-                $pendingItems[] = [
-                    'id' => $opdSubmission->id,
-                    'opd_id' => $opdSubmission->opd_id,
-                    'opd_nama' => $user->opd?->nama ?? 'Perangkat Daerah Saya',
-                    'opd_kode' => $user->opd?->kode ?? '',
-                    'status' => $opdSubmission->status,
-                    'tier' => $opdSubmission->current_tier,
-                    'submitted_at' => $opdSubmission->submitted_at?->toISOString(),
-                    'action_type' => 'operator_revision',
-                    'title' => 'Perbaikan Lembar Kerja Risiko',
-                    'url' => '/risiko/konteks-strategis',
-                ];
+                $pendingItems[(string) $opdSubmission->id] = $this->formatPendingItem(
+                    $opdSubmission,
+                    $user->opd?->nama ?? 'Perangkat Daerah Saya',
+                    $user->opd?->kode ?? '',
+                    'operator_revision',
+                    'Perbaikan Lembar Kerja Risiko',
+                    '/risiko/konteks-strategis'
+                );
             }
         }
 
@@ -545,7 +535,32 @@ class PengajuanQueryService
             'pengawas_pending' => $pengawasPending,
             'operator_action_required' => $operatorActionRequired,
             'my_pending_total' => $myPendingTotal,
-            'pending_items' => $pendingItems,
+            'pending_items' => array_slice(array_values($pendingItems), 0, 6),
+        ];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function formatPendingItem(
+        PengajuanPenilaianRisiko $item,
+        string $opdNama,
+        string $opdKode,
+        string $actionType,
+        string $title,
+        string $url,
+    ): array {
+        return [
+            'id' => $item->id,
+            'opd_id' => $item->opd_id,
+            'opd_nama' => $opdNama,
+            'opd_kode' => $opdKode,
+            'status' => $item->status,
+            'tier' => $item->current_tier,
+            'submitted_at' => $item->submitted_at?->toISOString(),
+            'action_type' => $actionType,
+            'title' => $title,
+            'url' => $url,
         ];
     }
 }

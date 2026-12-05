@@ -249,7 +249,7 @@ class RbacSeeder extends Seeder
             [
                 'group' => 'Log Audit Keamanan',
                 'category' => 'Keamanan & Sistem',
-                'sort_order' => 18,
+                'sort_order' => 20,
                 'permissions' => [
                     ['name' => 'audit.view', 'description' => 'Melihat riwayat aktivitas dan log audit keamanan (Fitur 5)'],
                     ['name' => 'audit.export', 'description' => 'Mengekspor berkas log aktivitas ke Excel (Fitur 5)'],
@@ -261,7 +261,7 @@ class RbacSeeder extends Seeder
             [
                 'group' => 'Banner Login & Publik',
                 'category' => 'Manajemen Konten',
-                'sort_order' => 19,
+                'sort_order' => 21,
                 'permissions' => [
                     ['name' => 'content.view', 'description' => 'Melihat daftar banner portal login dan publik (CMS)'],
                     ['name' => 'content.create', 'description' => 'Mengunggah gambar dan materi banner baru (CMS)'],
@@ -274,7 +274,7 @@ class RbacSeeder extends Seeder
             [
                 'group' => 'Pengaturan Sistem',
                 'category' => 'Pengaturan',
-                'sort_order' => 20,
+                'sort_order' => 22,
                 'permissions' => [
                     ['name' => 'settings.view', 'description' => 'Melihat konfigurasi parameter sistem dan instansi (Fitur 7)'],
                     ['name' => 'settings.edit', 'description' => 'Mengubah konfigurasi keamanan dan parameter sistem (Fitur 7)'],

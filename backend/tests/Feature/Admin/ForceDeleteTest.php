@@ -547,4 +547,50 @@ class ForceDeleteTest extends TestCase
             'confirmation_text' => 'HAPUS',
         ])->assertStatus(422);
     }
+
+    public function test_force_deleting_risk_item_on_approved_submission_resets_header_status_to_draft(): void
+    {
+        Sanctum::actingAs($this->superadmin);
+
+        $doc3b = IdentifikasiRisikoOpd::create([
+            'periode_penilaian_id' => $this->periode->id,
+            'opd_id' => $this->opd->id,
+        ]);
+        $item3b = IdentifikasiRisikoOpdItem::create([
+            'identifikasi_risiko_opd_id' => $doc3b->id,
+            'kategori_risiko' => 'Risiko Strategis',
+            'pernyataan_risiko' => 'Risiko Approved',
+            'kode_risiko' => 'RSO.26.PUTR.RS.099',
+            'sifat_risiko' => 'C',
+        ]);
+
+        $submission = PengajuanPenilaianRisiko::create([
+            'opd_id' => $this->opd->id,
+            'periode_penilaian_id' => $this->periode->id,
+            'status' => PengajuanPenilaianRisiko::STATUS_APPROVED,
+            'current_tier' => PengajuanPenilaianRisiko::TIER_COMPLETED,
+            'approved_at' => now(),
+            'approved_by' => $this->superadmin->id,
+            'pengawas_approved_at' => now(),
+        ]);
+        $submission->items()->create([
+            'form_code' => '3b',
+            'current_tier' => PengajuanPenilaianRisiko::TIER_COMPLETED,
+            'status' => 'approved',
+            'status_kepala_opd' => 'approved',
+            'status_auditor' => 'approved',
+            'status_pengawas' => 'approved',
+        ]);
+
+        $this->postJson('/api/force-delete/execute', [
+            'type' => 'identifikasi-opd-item',
+            'id' => $item3b->id,
+            'confirmation_text' => 'HAPUS',
+        ])->assertOk();
+
+        $submission->refresh();
+        $this->assertEquals(PengajuanPenilaianRisiko::STATUS_DRAFT, $submission->status);
+        $this->assertEquals(PengajuanPenilaianRisiko::TIER_OPERATOR, $submission->current_tier);
+        $this->assertNull($submission->approved_at);
+    }
 }

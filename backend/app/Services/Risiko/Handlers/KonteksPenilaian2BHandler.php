@@ -77,17 +77,19 @@ class KonteksPenilaian2BHandler implements LaporanFormHandlerInterface, RiskForm
 
     public function authorizeView(User $user, string $opdId): bool
     {
-        if (! $user->can('konteks_penetapan.view')) {
+        if (! $user->can('konteks_risiko.view')) {
             return false;
         }
 
         return $user->hasRole(['Superadmin', 'Admin Office', 'Inspektorat', 'Auditor'])
+            || $user->isRegionalLeader()
+            || $user->isRegionalAdmin()
             || (string) $user->opd_id === $opdId;
     }
 
     public function authorizeEdit(User $user, string $opdId): bool
     {
-        if (! $user->can('konteks_penetapan.edit')) {
+        if (! $user->can('konteks_risiko.edit')) {
             return false;
         }
 

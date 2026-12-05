@@ -112,7 +112,7 @@ function AuditLogsContent() {
               )}
             </div>
             <p className='text-xs text-muted-foreground'>
-              Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua.
+              Pantau jejak aktivitas autentikasi, perubahan data kritis, dan arsip log keamanan sistem secara real-time.
             </p>
           </div>
 

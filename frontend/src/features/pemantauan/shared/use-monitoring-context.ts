@@ -1,6 +1,9 @@
 import { useMemo } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { resolvePeriodeTimePhase } from '@/hooks/use-periode-status'
+import {
+  ACTIVE_PERIODE_QUERY_KEY,
+  resolvePeriodeTimePhase,
+} from '@/hooks/use-periode-status'
 import { opdService } from '@/services/opd-service'
 import { pengajuanRisikoService } from '@/services/pengajuan-risiko-service'
 import { perencanaanService } from '@/services/perencanaan-service'
@@ -16,20 +19,38 @@ export function useMonitoringContext() {
     : user?.role
       ? [user.role]
       : []
-  const isSuperadmin =
-    userRoles.includes('Superadmin') ||
-    userRoles.includes('Administrator') ||
-    user?.permissions?.includes('settings.edit')
+  const isGlobalRole = userRoles.some((r) =>
+    ['Superadmin', 'Administrator', 'Admin Office', 'Bapperida'].includes(r)
+  ) || Boolean(user?.permissions?.includes('settings.edit'))
+  const isScopedPengawas = Boolean(
+    (userRoles.includes('Koordinator Pengawas') ||
+      userRoles.includes('Inspektorat')) &&
+      !isGlobalRole
+  )
+  const isScopedAuditor = Boolean(
+    (userRoles.includes('Evaluator / Reviewer') ||
+      userRoles.includes('Auditor')) &&
+      !isGlobalRole &&
+      !isScopedPengawas
+  )
+  const isAssignmentScoped = isScopedAuditor || isScopedPengawas
   const isOpdRole = Boolean(
     user?.opd_id &&
+      !isGlobalRole &&
+      !isAssignmentScoped &&
       (userRoles.includes('Operator OPD') ||
         userRoles.includes('OPD') ||
-        (!isSuperadmin && !userRoles.includes('Admin Office')))
+        userRoles.includes('Executive') ||
+        userRoles.includes('Kepala OPD'))
   )
 
   const { data: opdsData = [], isLoading: isLoadingOpds } = useQuery({
-    queryKey: ['opds', 'all-for-monitoring'],
-    queryFn: () => opdService.getOpds({ all: true }),
+    queryKey: ['opds', 'all-for-monitoring', isAssignmentScoped],
+    queryFn: () =>
+      opdService.getOpds({
+        all: true,
+        ...(isAssignmentScoped ? { assigned_only: true } : {}),
+      }),
     enabled: !isOpdRole && Boolean(user),
     staleTime: 5 * 60 * 1000,
   })
@@ -41,10 +62,14 @@ export function useMonitoringContext() {
 
   const effectiveOpdId = isOpdRole
     ? String(user?.opd_id || '')
-    : selectedOpdId || (opds[0]?.id ? String(opds[0].id) : '')
+    : (selectedOpdId && opds.some((o) => String(o.id) === String(selectedOpdId))
+        ? selectedOpdId
+        : opds[0]?.id
+          ? String(opds[0].id)
+          : '')
 
   const { data: activePeriode, isLoading: isLoadingPeriode } = useQuery({
-    queryKey: ['periode', 'active'],
+    queryKey: ACTIVE_PERIODE_QUERY_KEY,
     queryFn: () => perencanaanService.getActivePeriode(),
     enabled: Boolean(user),
     staleTime: 5 * 60 * 1000,

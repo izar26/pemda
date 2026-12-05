@@ -82,6 +82,7 @@ export function KejadianRisikoPage() {
     await Promise.all([
       queryClient.invalidateQueries({ queryKey: ['kejadian-risiko-list'] }),
       queryClient.invalidateQueries({ queryKey: ['laporan'] }),
+      queryClient.invalidateQueries({ queryKey: ['laporan-iku'] }),
     ])
   }
 

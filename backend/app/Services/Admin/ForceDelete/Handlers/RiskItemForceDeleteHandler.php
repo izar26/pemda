@@ -70,7 +70,7 @@ class RiskItemForceDeleteHandler implements ForceDeleteHandler
             $this->riskChainPurger->invalidatePengajuanForms(
                 (string) $dokumen->opd_id,
                 (string) $dokumen->periode_penilaian_id,
-                ['3a', 'rca', '10'],
+                ['3a', 'rca'],
                 'Persetujuan diulang karena butir risiko Form 3A dihapus paksa oleh Superadmin.'
             );
         }
@@ -105,7 +105,7 @@ class RiskItemForceDeleteHandler implements ForceDeleteHandler
             $this->riskChainPurger->invalidatePengajuanForms(
                 (string) $dokumen->opd_id,
                 (string) $dokumen->periode_penilaian_id,
-                ['3b', 'rca', '4', '5', '6', '7', '8', '9', '10'],
+                ['3b', 'rca', '4', '5', '6', '7', '8'],
                 'Persetujuan diulang karena butir risiko Form 3B dihapus paksa oleh Superadmin.'
             );
         }
@@ -140,7 +140,7 @@ class RiskItemForceDeleteHandler implements ForceDeleteHandler
             $this->riskChainPurger->invalidatePengajuanForms(
                 (string) $dokumen->opd_id,
                 (string) $dokumen->periode_penilaian_id,
-                ['3c', 'rca', '4', '5', '6', '7', '8', '9', '10'],
+                ['3c', 'rca', '4', '5', '6', '7', '8'],
                 'Persetujuan diulang karena butir risiko Form 3C dihapus paksa oleh Superadmin.'
             );
         }

@@ -53,8 +53,10 @@ class LiveApiScenarioRunner
         $assertions += $this->runS2Konteks2B2C();
         $assertions += $this->runS3IdentifikasiToFra();
         $assertions += $this->runS4PengajuanReview4Tier();
+        $assertions += $this->runS4bPostApprovalMonitoring();
         $assertions += $this->runS5LaporanRisikoOpd();
         $assertions += $this->runS6LaporanIku();
+        $assertions += $this->runS7DashboardAndPeriodeChecks();
 
         return $assertions;
     }
@@ -97,6 +99,9 @@ class LiveApiScenarioRunner
 
         $removed3a = $this->call('superadmin', 'GET', '/api/risiko/laporan/3a', [], [404]);
         $this->assertStatus($removed3a, 404, 'S0: Form 3A report endpoint removed (404)');
+
+        $removedDashExport = $this->call('superadmin', 'GET', '/api/dashboard/export', [], [404]);
+        $this->assertStatus($removedDashExport, 404, 'S0: Dummy dashboard export endpoint removed (404)');
 
         $meOp = $this->call('operator_a', 'GET', '/api/auth/me');
         $perms = $meOp->json('user.permissions', []);
@@ -361,6 +366,7 @@ class LiveApiScenarioRunner
         $pemilikNama = (string) $this->sandbox['master']['pemilik_risiko']->nama;
         $spipId = (string) $this->sandbox['master']['sub_unsur_spip']->id;
         $fraud = $this->sandbox['master']['jenis_fraud'];
+        $penyebabNama = (string) $this->sandbox['master']['penyebab_risiko']->nama;
 
         // 1. Form 3B header + item (manual uraian_sebab & sumber_risiko)
         $h3b = $this->call('operator_a', 'POST', '/api/risiko/identifikasi-opd/header', [
@@ -379,7 +385,7 @@ class LiveApiScenarioRunner
             'pemilik_risiko' => $pemilikNama,
             'sifat_risiko' => 'C',
             'uraian_sebab' => 'Kurangnya monitoring progres mingguan per bidang',
-            'sumber_risiko' => 'Man',
+            'sumber_risiko' => $penyebabNama,
             'uraian_dampak' => 'Capaian IKU tindak pengendalian di bawah target 80%',
             'pihak_terkena' => 'Perangkat Daerah',
         ], [201]);
@@ -402,7 +408,7 @@ class LiveApiScenarioRunner
             'pemilik_risiko' => $pemilikNama,
             'sifat_risiko' => 'C',
             'uraian_sebab' => 'Sebab internal OPD B',
-            'sumber_risiko' => 'Method',
+            'sumber_risiko' => $penyebabNama,
         ], [201]);
         $this->state['item_3b_b_id'] = (string) $i3bBRes->json('data.id');
 
@@ -442,7 +448,7 @@ class LiveApiScenarioRunner
             'pemilik_risiko' => $pemilikNama,
             'sifat_risiko' => 'C',
             'uraian_sebab' => 'Format laporan unit kerja belum seragam',
-            'sumber_risiko' => 'Method',
+            'sumber_risiko' => $penyebabNama,
             'uraian_dampak' => 'Rekap triwulanan terlambat',
         ], [201]);
         $item3cId = (string) $i3cRes->json('data.id');
@@ -459,7 +465,7 @@ class LiveApiScenarioRunner
             $this->call('operator_a', 'PUT', "/api/risiko/rca/{$rcaId}", [
                 'why_1' => 'Jadwal pemantauan unit kerja tidak konsisten',
                 'why_2' => 'Belum ada checklist monitoring baku triwulanan',
-                'jenis_penyebab' => 'Method',
+                'jenis_penyebab' => $penyebabNama,
                 'kegiatan_pengendalian' => 'Rapat evaluasi berkala bulanan dengan checklist baku',
             ]);
         }
@@ -545,14 +551,13 @@ class LiveApiScenarioRunner
         $peta = $this->call('operator_a', 'GET', "/api/risiko/peta-risiko?opd_id={$opdAId}&periode_penilaian_id={$periodeId}");
         $this->assertTrue(! empty($peta->json('data')), 'S3: Form 7 Peta Risiko returned data');
 
-        // 8. Save Form 8 (Komunikasi Pengendalian) for 3B & 3C
+        // 8. Save Form 8 (Komunikasi Pengendalian) — Form 8 only allows 3C (3B returns 422)
         $this->call('operator_a', 'PUT', "/api/risiko/komunikasi-pengendalian/3b/{$item3bId}", [
             'media_komunikasi' => 'Rapat Koordinasi Triwulanan',
             'penyedia_informasi' => 'Sekretaris Dinas QA',
             'penerima_informasi' => 'Seluruh Bidang OPD A',
             'rencana_waktu' => 'Triwulan I 2026',
-            'realisasi_waktu' => 'Maret 2026',
-        ]);
+        ], [422]);
         $this->call('operator_a', 'PUT', "/api/risiko/komunikasi-pengendalian/3c/{$item3cId}", [
             'media_komunikasi' => 'Nota Dinas & Sosialisasi Internal',
             'penyedia_informasi' => 'Kasubag Program QA',
@@ -561,30 +566,23 @@ class LiveApiScenarioRunner
             'realisasi_waktu' => 'Maret 2026',
         ]);
 
-        // 9. Save Form 9 (Pemantauan Pengendalian) for 3B & 3C
+        // 9. Verify Form 9 & Form 10 are strictly blocked (403) BEFORE Pengawas final approval
         $this->call('operator_a', 'PUT', "/api/risiko/pemantauan-pengendalian/3b/{$item3bId}", [
-            'bentuk_pemantauan' => 'Supervisi langsung dan reviu berkas berkala',
+            'bentuk_pemantauan' => 'Blokir Pra-Approval',
             'penanggung_jawab_pemantauan' => 'Tim SPIP QA',
             'rencana_waktu_pemantauan' => 'Triwulan II 2026',
-        ]);
-        $this->call('operator_a', 'PUT', "/api/risiko/pemantauan-pengendalian/3c/{$item3cId}", [
-            'bentuk_pemantauan' => 'Monitoring kelengkapan berkas bulanan',
-            'penanggung_jawab_pemantauan' => 'Kasubag Program QA',
-            'rencana_waktu_pemantauan' => 'Triwulan II 2026',
-        ]);
-
-        // 10. Save Form 10 (Kejadian Risiko) + FRA item
+        ], [403]);
         $this->call('operator_a', 'POST', '/api/risiko/kejadian-risiko', [
             'opd_id' => $opdAId,
             'periode_penilaian_id' => $periodeId,
             'source_type' => '3b',
             'risk_item_id' => $item3bId,
             'tanggal_kejadian' => '2026-03-15',
-            'sebab' => 'Keterbatasan jadwal auditor internal',
-            'dampak' => 'Penundaan verifikasi laporan',
-            'keterangan' => 'Tercatat pada uji API S3',
-        ], [201]);
+            'sebab' => 'Blokir Pra-Approval',
+            'dampak' => 'Blokir Pra-Approval',
+        ], [403]);
 
+        // 10. FRA item (11th and final workflow form before Pengajuan)
         $this->call('operator_a', 'POST', '/api/risiko/fra', [
             'opd_id' => $opdAId,
             'periode_penilaian_id' => $periodeId,
@@ -594,18 +592,18 @@ class LiveApiScenarioRunner
             'jenis_fraud_id' => (string) $fraud->id,
             'jenis_risiko_kecurangan' => (string) $fraud->nama,
             'pemilik_risiko' => $pemilikNama,
-            'penyebab' => 'Method',
+            'penyebab' => 'Kesempatan (Opportunity)',
             'existing_control' => 'Verifikasi berjenjang oleh atasan langsung',
-            'kemungkinan_kriteria' => 'Persentase Probabilitas (dlm 1 tahun)',
+            'kemungkinan_kriteria' => 'Persentase (dlm 1 tahun)',
             'kemungkinan_skor' => 2,
             'dampak_kriteria' => 'Kerugian negara',
             'dampak_skor' => 3,
             'mitigasi' => 'Audit kepatuhan bukti dukung triwulanan',
         ], [201]);
 
-        $this->log('S3', 'Form 3B, dynamic 3C, RCA, Form 4..10 & FRA end-to-end linkage passed');
+        $this->log('S3', 'Form 3B, dynamic 3C, RCA, Form 4..8 (3B excluded), pre-approval lock 9/10 & FRA passed');
 
-        return 19;
+        return 21;
     }
 
     private function runS4PengajuanReview4Tier(): int
@@ -630,7 +628,14 @@ class LiveApiScenarioRunner
         $submissionId = (string) $submitRes->json('data.id');
         $this->state['submission_id'] = $submissionId;
 
-        $allFormCodes = ['2b', '2c', '3b', '3c', 'rca', '4', '5', '6', '7', '8', '9', '10', 'fra'];
+        // Verify Superadmin pending-counts returns real pending_items
+        $saPending = $this->call('superadmin', 'GET', '/api/risiko/pengajuan/pending-counts');
+        $this->assertTrue(
+            count($saPending->json('data.pending_items', [])) >= 1,
+            'S4: Superadmin pending-counts returns populated pending_items'
+        );
+
+        $allFormCodes = ['2b', '2c', '3b', '3c', 'rca', '4', '5', '6', '7', '8', 'fra'];
 
         // Cross-OPD guard: Operator B cannot submit OPD A or approve review
         $this->call('operator_b', 'POST', "/api/risiko/pengajuan/{$submissionId}/review-kepala", [
@@ -638,7 +643,7 @@ class LiveApiScenarioRunner
             'status' => 'approved',
         ], [403]);
 
-        // Tier 2: Kepala OPD A approves all forms & forwards to Evaluator
+        // Tier 2: Kepala OPD A approves all forms & forwards to Evaluator with manual signature payload
         foreach ($allFormCodes as $code) {
             $this->call('kepala_a', 'POST', "/api/risiko/pengajuan/{$submissionId}/review-kepala", [
                 'form_code' => $code,
@@ -647,6 +652,10 @@ class LiveApiScenarioRunner
         }
         $this->call('kepala_a', 'POST', "/api/risiko/pengajuan/{$submissionId}/forward-auditor", [
             'catatan' => 'Diteruskan Kepala OPD ke Evaluator',
+            'ttd_data' => 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==',
+            'ttd_nama' => 'Dr. QA Kepala OPD A',
+            'ttd_jabatan' => 'Kepala QA Live API Sandbox OPD A',
+            'ttd_tempat' => 'Cianjur',
         ]);
 
         // Tier 3: Evaluator starts review, inspects form 2b, approves all & forwards to Pengawas
@@ -678,9 +687,51 @@ class LiveApiScenarioRunner
             'periode_penilaian_id' => $periodeId,
         ], [422]);
 
-        $this->log('S4', '4-Tier Pengajuan & Approval flow (Operator -> Kepala OPD -> Evaluator -> Pengawas -> Approved) passed');
+        $this->log('S4', '4-Tier 11-Form Pengajuan & Approval flow (with Kepala OPD signature) passed');
 
-        return 6;
+        return 7;
+    }
+
+    private function runS4bPostApprovalMonitoring(): int
+    {
+        $opdAId = (string) $this->sandbox['opd_a']->id;
+        $periodeId = (string) $this->sandbox['periode']->id;
+        $item3bId = (string) $this->state['item_3b_id'];
+        $item3cId = (string) $this->state['item_3c_id'];
+
+        $statusRes = $this->call('operator_a', 'GET', "/api/risiko/pengajuan/status?opd_id={$opdAId}&periode_penilaian_id={$periodeId}");
+        $this->assertTrue(
+            (bool) $statusRes->json('data.can_access_post_approval_monitoring'),
+            'S4B: Post-approval monitoring unlocked after Pengawas final approval'
+        );
+
+        // Form 9 (Pemantauan Pengendalian) unlocked post-approval
+        $this->call('operator_a', 'PUT', "/api/risiko/pemantauan-pengendalian/3b/{$item3bId}", [
+            'bentuk_pemantauan' => 'Supervisi langsung dan reviu berkas berkala',
+            'penanggung_jawab_pemantauan' => 'Tim SPIP QA',
+            'rencana_waktu_pemantauan' => 'Triwulan II 2026',
+        ]);
+        $this->call('operator_a', 'PUT', "/api/risiko/pemantauan-pengendalian/3c/{$item3cId}", [
+            'bentuk_pemantauan' => 'Monitoring kelengkapan berkas bulanan',
+            'penanggung_jawab_pemantauan' => 'Kasubag Program QA',
+            'rencana_waktu_pemantauan' => 'Triwulan II 2026',
+        ]);
+
+        // Form 10 (Kejadian Risiko) unlocked post-approval
+        $this->call('operator_a', 'POST', '/api/risiko/kejadian-risiko', [
+            'opd_id' => $opdAId,
+            'periode_penilaian_id' => $periodeId,
+            'source_type' => '3b',
+            'risk_item_id' => $item3bId,
+            'tanggal_kejadian' => '2026-03-15',
+            'sebab' => 'Keterbatasan jadwal auditor internal',
+            'dampak' => 'Penundaan verifikasi laporan',
+            'keterangan' => 'Tercatat pada uji API S4B pasca-approval',
+        ], [201]);
+
+        $this->log('S4B', 'Post-approval Form 9 & Form 10 unlocked without re-approval');
+
+        return 4;
     }
 
     private function runS5LaporanRisikoOpd(): int
@@ -711,14 +762,23 @@ class LiveApiScenarioRunner
         $lap7 = $this->call('korwas', 'GET', "/api/risiko/laporan/7?opd_id={$opdAId}&tahun={$tahun}");
         $this->assertTrue(! empty($lap7->json('data.content')), 'S5: Laporan 7 Peta Risiko tables present');
 
-        // Role scoping matrix matching Laporan Risiko OPD
+        // Verify Kepala OPD signature present in report metadata
+        $this->assertTrue(
+            ! empty($lap2b->json('data.penandatangan.ttd_data')),
+            'S5: Laporan includes Kepala OPD manual signature'
+        );
+
+        // Role scoping matrix matching Laporan Risiko OPD (including Regional Leader across ALL 13 forms)
         $this->call('operator_a', 'GET', "/api/risiko/laporan/2b?opd_id={$opdBId}&tahun={$tahun}", [], [403]);
         $this->call('kepala_a', 'GET', "/api/risiko/laporan/2b?opd_id={$opdBId}&tahun={$tahun}", [], [403]);
         $this->call('evaluator', 'GET', "/api/risiko/laporan/2b?opd_id={$opdBId}&tahun={$tahun}", [], [403]);
         $this->call('evaluator', 'GET', "/api/risiko/laporan/2b?opd_id={$opdAId}&tahun={$tahun}");
-        $this->call('bupati', 'GET', "/api/risiko/laporan/2b?opd_id={$opdAId}&tahun={$tahun}");
+        foreach ($allForms as $formCode) {
+            $this->call('bupati', 'GET', "/api/risiko/laporan/{$formCode}?opd_id={$opdAId}&tahun={$tahun}");
+            $assertions++;
+        }
 
-        $this->log('S5', 'Laporan Risiko OPD (13 forms JSON + valid XLSX streams + role scoping) passed');
+        $this->log('S5', 'Laporan Risiko OPD (13 forms JSON + valid XLSX streams + Regional Executive scoping) passed');
 
         return $assertions + 6;
     }
@@ -816,6 +876,29 @@ class LiveApiScenarioRunner
         $this->log('S6', 'Laporan IKU dynamic Form 2B filtering, risk dropdown prefill, calculation, XLSX export & role guards passed');
 
         return 19;
+    }
+
+    private function runS7DashboardAndPeriodeChecks(): int
+    {
+        $statsRes = $this->call('superadmin', 'GET', '/api/dashboard/stats');
+        $this->assertTrue(
+            is_array($statsRes->json('risk_distribution')) && count($statsRes->json('risk_distribution')) === 5,
+            'S7: Dashboard stats returns 5 risk_distribution zones'
+        );
+        $this->assertTrue(
+            $statsRes->json('active_periode.id') === (string) $this->sandbox['periode']->id,
+            'S7: Dashboard stats returns active_periode metadata'
+        );
+
+        $periodeActiveRes = $this->call('superadmin', 'GET', '/api/perencanaan/periode/active');
+        $this->assertTrue(
+            $periodeActiveRes->json('data.fase_waktu') !== null,
+            'S7: Active period returns fase_waktu'
+        );
+
+        $this->log('S7', 'Dashboard real stats & active period metadata verified');
+
+        return 3;
     }
 
     /**

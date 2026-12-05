@@ -152,5 +152,22 @@ class PengajuanPendingCountsTest extends TestCase
         $resPengawas->assertStatus(200);
         $this->assertEquals(1, $resPengawas->json('data.pengawas_pending'));
         $this->assertEquals(1, $resPengawas->json('data.my_pending_total'));
+
+        // Superadmin checks counts -> must receive populated pending_items matching total
+        $superadmin = User::factory()->create([
+            'name' => 'Superadmin QA',
+            'email' => 'superadmin.pending@pemda.go.id',
+            'status' => 'active',
+        ]);
+        $superadmin->assignRole('Superadmin');
+
+        Sanctum::actingAs($superadmin);
+        $resSuper = $this->getJson('/api/risiko/pengajuan/pending-counts');
+        $resSuper->assertStatus(200);
+        $this->assertEquals(1, $resSuper->json('data.pengawas_pending'));
+        $this->assertEquals(1, $resSuper->json('data.my_pending_total'));
+        $this->assertCount(1, $resSuper->json('data.pending_items'));
+        $this->assertEquals('pengawas_approval', $resSuper->json('data.pending_items.0.action_type'));
+        $this->assertEquals('/pengawasan/review-risiko', $resSuper->json('data.pending_items.0.url'));
     }
 }

@@ -661,6 +661,40 @@ class LaporanRisikoUnifiedTest extends TestCase
             ->assertForbidden();
     }
 
+    public function test_regional_leader_can_view_all_13_laporan_forms_while_administrator_without_permission_is_forbidden(): void
+    {
+        $bupati = User::factory()->create([
+            'name' => 'Bupati Cianjur',
+            'email' => 'bupati.laporan@pemda.test',
+            'jabatan' => 'Bupati',
+            'opd_id' => null,
+            'role' => 'Executive',
+            'status' => 'active',
+        ]);
+        $bupati->assignRole('Executive');
+
+        $administrator = User::factory()->create([
+            'name' => 'Administrator Sistem',
+            'email' => 'admin.laporan@pemda.test',
+            'opd_id' => null,
+            'role' => 'Administrator',
+            'status' => 'active',
+        ]);
+        $administrator->assignRole('Administrator');
+
+        $allForms = ['2b', '2c', '3b', '3c', 'rca', '4', '5', '6', '7', '8', '9', '10', 'fra'];
+
+        foreach ($allForms as $formCode) {
+            $this->actingAs($bupati, 'sanctum')
+                ->getJson("/api/risiko/laporan/{$formCode}?opd_id={$this->opd->id}&tahun=2026")
+                ->assertOk();
+
+            $this->actingAs($administrator, 'sanctum')
+                ->getJson("/api/risiko/laporan/{$formCode}?opd_id={$this->opd->id}&tahun=2026")
+                ->assertForbidden();
+        }
+    }
+
     private function extractXlsxSheetXml(string $binary): string
     {
         $tempPath = tempnam(sys_get_temp_dir(), 'xlsx_test_');

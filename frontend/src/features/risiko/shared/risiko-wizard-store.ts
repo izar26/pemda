@@ -6,7 +6,10 @@ import { perencanaanService } from '@/services/perencanaan-service'
 import { risikoService } from '@/services/risiko-service'
 import { create } from 'zustand'
 import { useAuthStore } from '@/stores/auth-store'
-import { resolvePeriodeTimePhase } from '@/hooks/use-periode-status'
+import {
+  ACTIVE_PERIODE_QUERY_KEY,
+  resolvePeriodeTimePhase,
+} from '@/hooks/use-periode-status'
 
 export type RisikoWizardStepId =
   | '2b'
@@ -245,7 +248,7 @@ export function useRisikoWizardProgress(enabled = true) {
 
   // Fetch active evaluation period
   const { data: activePeriode, isLoading: isLoadingPeriode } = useQuery({
-    queryKey: ['periode-active'],
+    queryKey: ACTIVE_PERIODE_QUERY_KEY,
     queryFn: () => perencanaanService.getActivePeriode(),
     enabled: Boolean(user) && enabled,
     staleTime: 30_000,

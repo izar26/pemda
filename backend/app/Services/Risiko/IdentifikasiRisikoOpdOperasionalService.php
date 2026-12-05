@@ -4,7 +4,10 @@ declare(strict_types=1);
 
 namespace App\Services\Risiko;
 
+use App\Http\Resources\Risiko\KonteksOperasionalItemResource;
 use App\Models\Master\MasterPemilikRisiko;
+use App\Models\Master\MasterPenyebabRisiko;
+use App\Models\Master\MasterUrusanPemerintahan;
 use App\Models\Opd;
 use App\Models\Perencanaan\PeriodePenilaian;
 use App\Models\Risiko\IdentifikasiRisikoOpd;
@@ -148,6 +151,82 @@ class IdentifikasiRisikoOpdOperasionalService
                 'updater',
             ])
             ->first();
+    }
+
+    /**
+     * Build Form 3C reference metadata (Form 2C hierarchy, Form 3B urusan, active masters, and options).
+     *
+     * @return array<string, mixed>
+     */
+    public function getCurrentMetadata(string $opdId, string $periodeId): array
+    {
+        $konteks2c = KonteksOperasional::where('opd_id', $opdId)
+            ->where('periode_penilaian_id', $periodeId)
+            ->with([
+                'programs.indikators',
+                'programs.children.indikators',
+                'programs.children.children.indikators',
+                'items.parent.parent',
+                'items.indikators',
+            ])
+            ->first()
+            ?? $this->konteksService->getKonteksByOpd($opdId, $periodeId);
+
+        $form2cSubKegiatans = [];
+        if ($konteks2c && $konteks2c->items) {
+            foreach ($konteks2c->items->where('jenis', 'sub_kegiatan') as $sub) {
+                $kegiatan = $sub->parent;
+                $program = $kegiatan?->parent;
+
+                $firstIndikator = $sub->indikators->first();
+                $indikatorStr = $firstIndikator
+                    ? $firstIndikator->indikator.($firstIndikator->target ? ' (Target: '.$firstIndikator->target.' '.$firstIndikator->satuan.')' : '')
+                    : null;
+
+                $form2cSubKegiatans[] = [
+                    'id' => $sub->id,
+                    'kode' => $sub->kode,
+                    'nama' => $sub->nama,
+                    'kegiatan_nama' => $kegiatan ? ($kegiatan->kode ? $kegiatan->kode.' ' : '').$kegiatan->nama : null,
+                    'program_nama' => $program ? ($program->kode ? $program->kode.' ' : '').$program->nama : null,
+                    'indikator_keluaran' => $indikatorStr,
+                ];
+            }
+        }
+
+        $doc3b = IdentifikasiRisikoOpd::where('opd_id', $opdId)
+            ->where('periode_penilaian_id', $periodeId)
+            ->with('urusanPemerintahan:id,kode,nama')
+            ->first();
+
+        $urusanList = MasterUrusanPemerintahan::where('is_active', true)
+            ->orderBy('urutan', 'asc')
+            ->select(['id', 'kode', 'nama'])
+            ->get();
+
+        return [
+            'form_2c_exists' => $konteks2c !== null,
+            'konteks_2c_id' => $konteks2c?->id,
+            'programs_from_2c' => $konteks2c ? KonteksOperasionalItemResource::collection($konteks2c->programs)->resolve() : [],
+            'sub_kegiatans_from_2c' => $form2cSubKegiatans,
+            'pemilik_risiko_options' => $this->pemilikRisikoOptions(),
+            'probis_options' => [
+                'Perencanaan',
+                'Penganggaran',
+                'Pelaksanaan',
+                'Pengadaan / Penatausahaan',
+                'Pelaporan',
+                'Pengawasan / Evaluasi',
+            ],
+            'urusan_from_3b' => $doc3b?->urusanPemerintahan ? [
+                'id' => $doc3b->urusanPemerintahan->id,
+                'kode' => $doc3b->urusanPemerintahan->kode,
+                'nama' => $doc3b->urusanPemerintahan->nama,
+            ] : null,
+            'urusan_pemerintahans' => $urusanList,
+            'kategori_options' => array_keys(self::KATEGORI_KODE_MAP),
+            'penyebab_risiko_options' => MasterPenyebabRisiko::activeNames(),
+        ];
     }
 
     /**

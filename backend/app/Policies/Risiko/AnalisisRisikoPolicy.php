@@ -13,10 +13,13 @@ class AnalisisRisikoPolicy
         if (! ($user->can('identifikasi_risiko_opd.view') || $user->can('identifikasi_risiko_opd_operasional.view') || $user->can('review_risiko.view') || $user->can('laporan.view'))) {
             return false;
         }
-        if ($user->hasRole(['Superadmin', 'Admin Office', 'Inspektorat'])) {
+        if ($user->hasRole(['Superadmin', 'Admin Office']) || $user->isRegionalLeader() || $user->isRegionalAdmin()) {
             return true;
         }
-        if ($user->hasRole('Auditor')) {
+        if ($user->isScopedPengawas()) {
+            return in_array($opdId, $user->pengawasAssignedOpdIds(), true);
+        }
+        if ($user->isScopedAuditor() || $user->hasRole('Auditor')) {
             return $user->canReadOpdData($opdId);
         }
 
