@@ -64,9 +64,12 @@ class LaporanRisikoPemdaService
 
         $kategoriOptions = (clone $baseQuery)
             ->reorder()
+            ->select('identifikasi_risiko_opd_items.kategori_risiko')
             ->distinct()
             ->pluck('identifikasi_risiko_opd_items.kategori_risiko')
-            ->filter(fn ($value) => is_string($value) && trim($value) !== '')
+            ->map(fn ($value) => is_string($value) ? trim($value) : '')
+            ->filter(fn (string $value) => $value !== '')
+            ->unique()
             ->sort()
             ->values()
             ->all();

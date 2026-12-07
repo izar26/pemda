@@ -290,6 +290,30 @@ class LaporanRisikoPemdaTest extends TestCase
         $this->getJson('/api/risiko/laporan-seluruh-opd?tahun=2027')->assertStatus(200);
     }
 
+    public function test_kategori_options_are_deduplicated_when_multiple_items_share_the_same_category(): void
+    {
+        $docA = IdentifikasiRisikoOpd::where('opd_id', $this->opdA->id)->firstOrFail();
+        IdentifikasiRisikoOpdItem::create([
+            'identifikasi_risiko_opd_id' => $docA->id,
+            'sasaran_kustom' => 'Sasaran Tambahan',
+            'indikator_kustom' => 'Indikator Tambahan',
+            'kategori_risiko' => 'Risiko Strategis ',
+            'pernyataan_risiko' => 'Risiko kedua dengan kategori sama',
+            'kode_risiko' => 'RSO.27.DPUTR.RS.002',
+            'sifat_risiko' => 'C',
+            'urutan' => 2,
+        ]);
+
+        Sanctum::actingAs($this->bapperidaUser);
+        $response = $this->getJson('/api/risiko/laporan-seluruh-opd?tahun=2027');
+
+        $response->assertStatus(200);
+        $this->assertSame(
+            ['Risiko Operasional', 'Risiko Strategis'],
+            $response->json('data.meta.kategori_options')
+        );
+    }
+
     public function test_unauthorized_roles_and_regional_leaders_are_forbidden_and_dynamic_rbac_grant_works(): void
     {
         Sanctum::actingAs($this->operatorOpdUser);

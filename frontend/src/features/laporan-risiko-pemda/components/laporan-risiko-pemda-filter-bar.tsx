@@ -147,7 +147,9 @@ export function LaporanRisikoPemdaFilterBar({
                 <SelectItem value='all' className='text-xs cursor-pointer'>
                   Semua Kategori Risiko
                 </SelectItem>
-                {kategoriOptions.map((kategori) => (
+                {Array.from(
+                  new Set(kategoriOptions.map((k) => k.trim()).filter(Boolean))
+                ).map((kategori) => (
                   <SelectItem
                     key={kategori}
                     value={kategori}
