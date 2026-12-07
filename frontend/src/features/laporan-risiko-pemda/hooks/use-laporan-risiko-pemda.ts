@@ -9,9 +9,6 @@ import type {
 } from '@/types/laporan-risiko-pemda'
 
 export function useLaporanRisikoPemda() {
-  const [selectedTahun, setSelectedTahun] = useState<number | undefined>(
-    undefined
-  )
   const [selectedOpdId, setSelectedOpdId] = useState<string>('all')
   const [auditStatus, setAuditStatus] =
     useState<LaporanRisikoPemdaAuditFilter>('all')
@@ -29,9 +26,6 @@ export function useLaporanRisikoPemda() {
 
   const queryParams = useMemo<LaporanRisikoPemdaQueryParams>(() => {
     const params: LaporanRisikoPemdaQueryParams = {}
-    if (selectedTahun !== undefined) {
-      params.tahun = selectedTahun
-    }
     if (selectedOpdId !== 'all' && selectedOpdId !== '') {
       params.opd_id = selectedOpdId
     }
@@ -45,13 +39,7 @@ export function useLaporanRisikoPemda() {
       params.search = debouncedSearch
     }
     return params
-  }, [
-    selectedTahun,
-    selectedOpdId,
-    auditStatus,
-    kategoriRisiko,
-    debouncedSearch,
-  ])
+  }, [selectedOpdId, auditStatus, kategoriRisiko, debouncedSearch])
 
   const { data: opdListResp, isLoading: isLoadingOpds } = useQuery({
     queryKey: ['opds', 'all-for-laporan-risiko-pemda'],
@@ -127,8 +115,6 @@ export function useLaporanRisikoPemda() {
     isLoadingData: isLoadingData || isFetching,
     isLoadingOpds,
     isExporting,
-    selectedTahun: selectedTahun ?? resolvedTahun,
-    setSelectedTahun,
     selectedOpdId,
     setSelectedOpdId,
     opdOptions,

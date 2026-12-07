@@ -19,8 +19,6 @@ export function LaporanRisikoSeluruhOpdFeature() {
     isLoadingData,
     isLoadingOpds,
     isExporting,
-    selectedTahun,
-    setSelectedTahun,
     selectedOpdId,
     setSelectedOpdId,
     opdOptions,
@@ -63,9 +61,6 @@ export function LaporanRisikoSeluruhOpdFeature() {
         <PeriodeStatusBanner className='print:hidden' />
 
         <LaporanRisikoPemdaFilterBar
-          selectedTahun={selectedTahun}
-          onSelectTahun={setSelectedTahun}
-          availablePeriodes={report?.meta.available_periodes ?? []}
           selectedOpdId={selectedOpdId}
           onSelectOpdId={setSelectedOpdId}
           opdOptions={opdOptions}

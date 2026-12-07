@@ -255,6 +255,12 @@ describe('Laporan Risiko Seluruh OPD (Bapperida)', () => {
     const screen = await renderFeature()
 
     await expect
+      .element(screen.getByText('SKPD Pengampu (OPD)'))
+      .toBeInTheDocument()
+    expect(screen.getByText('2027 — RPJMD 2026-2030 (Aktif)').query()).toBeNull()
+    expect(laporanRisikoPemdaService.getReport).toHaveBeenCalledWith({})
+
+    await expect
       .element(screen.getByText('Pemerintah Kabupaten Cianjur'))
       .toBeInTheDocument()
     await expect.element(screen.getByText('2027 (27)')).toBeInTheDocument()

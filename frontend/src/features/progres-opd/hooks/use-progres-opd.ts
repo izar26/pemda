@@ -54,8 +54,7 @@ export function useProgresOpd() {
     staleTime: 30 * 1000,
   })
 
-  const activePeriode = report?.meta.periode
-  const resolvedTahun = activePeriode?.tahun_penilaian
+  const resolvedTahun = report?.meta.periode.tahun_penilaian
 
   const activeOpdDetail: ProgresOpdItem | null = activeOpdId
     ? (report?.items.find((item) => item.opd_id === activeOpdId) ?? null)
@@ -99,7 +98,6 @@ export function useProgresOpd() {
     report,
     isLoadingData: isLoadingData || isFetching,
     isExporting,
-    activePeriode,
     selectedKategori,
     setSelectedKategori,
     progressStage,

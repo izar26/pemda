@@ -287,13 +287,10 @@ describe('Progres Pengerjaan OPD', () => {
 
     const screen = await renderFeature()
 
-    const tahunSelect = screen.getByRole('combobox', {
-      name: 'Tahun Penilaian',
-    })
-    await expect.element(tahunSelect).toBeDisabled()
     await expect
-      .element(screen.getByText('2027 — RPJMD 2026-2030 (Aktif)'))
+      .element(screen.getByText('Kategori Perangkat Daerah'))
       .toBeInTheDocument()
+    expect(screen.getByText('Tahun Penilaian').query()).toBeNull()
     expect(progresOpdService.getReport).toHaveBeenCalledWith({})
 
     await expect.element(screen.getByText('57%')).toBeInTheDocument()

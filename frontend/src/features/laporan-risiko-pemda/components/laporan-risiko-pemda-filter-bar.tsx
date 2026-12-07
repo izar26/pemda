@@ -10,15 +10,9 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
-import type {
-  LaporanRisikoPemdaAuditFilter,
-  LaporanRisikoPemdaPeriodeOption,
-} from '@/types/laporan-risiko-pemda'
+import type { LaporanRisikoPemdaAuditFilter } from '@/types/laporan-risiko-pemda'
 
 interface LaporanRisikoPemdaFilterBarProps {
-  selectedTahun?: number
-  onSelectTahun: (tahun: number) => void
-  availablePeriodes: LaporanRisikoPemdaPeriodeOption[]
   selectedOpdId: string
   onSelectOpdId: (opdId: string) => void
   opdOptions: Array<{ value: string; label: string }>
@@ -35,9 +29,6 @@ interface LaporanRisikoPemdaFilterBarProps {
 }
 
 export function LaporanRisikoPemdaFilterBar({
-  selectedTahun,
-  onSelectTahun,
-  availablePeriodes,
   selectedOpdId,
   onSelectOpdId,
   opdOptions,
@@ -55,37 +46,7 @@ export function LaporanRisikoPemdaFilterBar({
   return (
     <Card className='print:hidden border-border/80 shadow-xs'>
       <CardContent className='p-4 space-y-3'>
-        <div className='grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3'>
-          {/* 1. Tahun / Periode Penilaian */}
-          <div className='space-y-1.5'>
-            <label className='text-xs font-semibold text-foreground block'>
-              Tahun Penilaian
-            </label>
-            <Select
-              value={selectedTahun ? String(selectedTahun) : ''}
-              onValueChange={(val) => {
-                const parsed = Number(val)
-                if (!Number.isNaN(parsed)) onSelectTahun(parsed)
-              }}
-              disabled={availablePeriodes.length === 0}
-            >
-              <SelectTrigger className='h-9 text-xs font-medium'>
-                <SelectValue placeholder='Pilih tahun penilaian...' />
-              </SelectTrigger>
-              <SelectContent>
-                {availablePeriodes.map((periode) => (
-                  <SelectItem
-                    key={periode.id}
-                    value={String(periode.tahun_penilaian)}
-                    className='text-xs cursor-pointer'
-                  >
-                    {periode.tahun_penilaian} — {periode.nama}
-                    {periode.status === 'aktif' ? ' (Aktif)' : ''}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
+        <div className='grid grid-cols-1 sm:grid-cols-3 gap-3'>
 
           {/* 2. Filter SKPD / OPD Pengampu */}
           <div className='space-y-1.5'>

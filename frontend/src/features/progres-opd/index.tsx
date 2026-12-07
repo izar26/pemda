@@ -19,7 +19,6 @@ export function ProgresOpdFeature() {
     report,
     isLoadingData,
     isExporting,
-    activePeriode,
     selectedKategori,
     setSelectedKategori,
     progressStage,
@@ -61,7 +60,6 @@ export function ProgresOpdFeature() {
         {report && <ProgresOpdKpiCards summary={report.summary} />}
 
         <ProgresOpdFilterBar
-          activePeriode={activePeriode}
           selectedKategori={selectedKategori}
           onChangeKategori={setSelectedKategori}
           kategoriOptions={report?.meta.kategori_options ?? []}

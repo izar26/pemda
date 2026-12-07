@@ -10,13 +10,11 @@ import {
   SelectValue,
 } from '@/components/ui/select'
 import type {
-  ProgresOpdPeriodeOption,
   ProgresOpdSortOption,
   ProgresOpdStageFilter,
 } from '@/types/progres-opd'
 
 interface ProgresOpdFilterBarProps {
-  activePeriode?: ProgresOpdPeriodeOption
   selectedKategori: string
   onChangeKategori: (kategori: string) => void
   kategoriOptions: string[]
@@ -31,7 +29,6 @@ interface ProgresOpdFilterBarProps {
 }
 
 export function ProgresOpdFilterBar({
-  activePeriode,
   selectedKategori,
   onChangeKategori,
   kategoriOptions,
@@ -44,45 +41,10 @@ export function ProgresOpdFilterBar({
   hasActiveFilters,
   onResetFilters,
 }: ProgresOpdFilterBarProps) {
-  const activePeriodeLabel = activePeriode
-    ? `${activePeriode.tahun_penilaian} — ${activePeriode.nama}${activePeriode.status === 'aktif' ? ' (Aktif)' : ''}`
-    : ''
-
   return (
     <Card className='print:hidden border-border/80 shadow-xs'>
       <CardContent className='p-4 space-y-3'>
-        <div className='grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3'>
-          {/* 1. Tahun Penilaian (terkunci mengikuti periode aktif) */}
-          <div className='space-y-1.5'>
-            <label
-              htmlFor='progres-tahun-penilaian'
-              className='text-xs font-semibold text-foreground block'
-            >
-              Tahun Penilaian
-            </label>
-            <Select
-              value={activePeriode ? String(activePeriode.tahun_penilaian) : ''}
-              disabled
-            >
-              <SelectTrigger
-                id='progres-tahun-penilaian'
-                aria-label='Tahun Penilaian'
-                className='h-9 text-xs font-medium'
-              >
-                <SelectValue placeholder='Memuat tahun aktif...' />
-              </SelectTrigger>
-              <SelectContent>
-                {activePeriode && (
-                  <SelectItem
-                    value={String(activePeriode.tahun_penilaian)}
-                    className='text-xs'
-                  >
-                    {activePeriodeLabel}
-                  </SelectItem>
-                )}
-              </SelectContent>
-            </Select>
-          </div>
+        <div className='grid grid-cols-1 sm:grid-cols-3 gap-3'>
 
           {/* 2. Kategori OPD */}
           <div className='space-y-1.5'>
