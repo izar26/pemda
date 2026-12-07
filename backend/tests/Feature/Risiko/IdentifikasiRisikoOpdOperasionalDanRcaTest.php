@@ -516,4 +516,54 @@ class IdentifikasiRisikoOpdOperasionalDanRcaTest extends TestCase
         $this->assertDatabaseMissing('identifikasi_risiko_opd_operasional_items', ['id' => $item->id]);
         $this->assertDatabaseMissing('analisis_risikos', ['id' => $analisis->id]);
     }
+
+    public function test_3c_kode_risiko_uses_tahun_penilaian_instead_of_tahun_mulai(): void
+    {
+        Sanctum::actingAs($this->opdUser);
+
+        $this->activePeriode->update([
+            'nama_periode' => 'RPJMD 2025 - 2029',
+            'tahun_mulai' => 2025,
+            'tahun_akhir' => 2029,
+            'tahun_penilaian' => 2026,
+        ]);
+
+        $dokumen = IdentifikasiRisikoOpdOperasional::create([
+            'opd_id' => $this->opd->id,
+            'periode_penilaian_id' => $this->activePeriode->id,
+            'master_urusan_pemerintahan_id' => $this->urusan->id,
+            'singkatan_opd' => 'DISKOMINFO',
+        ]);
+
+        $payload = [
+            'operasional_sub_kegiatan_id' => $this->subKegiatan->id,
+            'probis' => 'Pelaporan',
+            'kategori_risiko' => 'Risiko Operasional',
+            'pernyataan_risiko' => 'Risiko operasional tahun penilaian 2026',
+            'pemilik_risiko' => 'Sekretaris',
+            'sifat_risiko' => 'C',
+        ];
+
+        $createRes = $this->postJson("/api/risiko/identifikasi-operasional/{$dokumen->id}/items", $payload);
+        $createRes->assertStatus(201)
+            ->assertJsonPath('data.kode_risiko', 'ROO.26.DISKOMINFO.RO.001');
+
+        $itemId = $createRes->json('data.id');
+
+        $updateRes = $this->putJson("/api/risiko/identifikasi-operasional/{$dokumen->id}/items/{$itemId}", array_merge($payload, [
+            'kategori_risiko' => 'Risiko Kepatuhan',
+        ]));
+        $updateRes->assertOk()
+            ->assertJsonPath('data.kode_risiko', 'ROO.26.DISKOMINFO.RK.001');
+
+        $reorderRes = $this->postJson("/api/risiko/identifikasi-operasional/{$dokumen->id}/items/reorder", [
+            'item_ids' => [$itemId],
+        ]);
+        $reorderRes->assertOk();
+
+        $this->assertDatabaseHas('identifikasi_risiko_opd_operasional_items', [
+            'id' => $itemId,
+            'kode_risiko' => 'ROO.26.DISKOMINFO.RK.001',
+        ]);
+    }
 }

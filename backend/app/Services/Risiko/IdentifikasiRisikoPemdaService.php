@@ -132,7 +132,7 @@ class IdentifikasiRisikoPemdaService
             $nextUrutan = ($dokumen->items()->max('urutan') ?? 0) + 1;
             $nextNomorUrut = ($dokumen->items()->max('nomor_urut') ?? 0) + 1;
 
-            $tahunPenilaian = (string) ($dokumen->periode->tahun_mulai ?? date('Y'));
+            $tahunPenilaian = $this->resolveTahunPenilaian($dokumen);
             $kodeRisiko = $this->generateKodeRisiko($tahunPenilaian, $data['kategori_risiko'], $nextNomorUrut);
 
             $item = new IdentifikasiRisikoPemdaItem;
@@ -174,7 +174,7 @@ class IdentifikasiRisikoPemdaService
         $this->readinessService->assertOpdCanEdit((string) $dokumen->opd_id, (string) $dokumen->periode_penilaian_id, $user, '3a');
 
         return DB::transaction(function () use ($item, $dokumen, $data, $user) {
-            $tahunPenilaian = (string) ($dokumen->periode->tahun_mulai ?? date('Y'));
+            $tahunPenilaian = $this->resolveTahunPenilaian($dokumen);
 
             // If category changed, regenerate code prefix
             if (isset($data['kategori_risiko']) && $data['kategori_risiko'] !== $item->kategori_risiko) {
@@ -231,7 +231,7 @@ class IdentifikasiRisikoPemdaService
 
             // Re-sequence nomor_urut & re-generate codes
             $remainingItems = $dokumen->items()->orderBy('urutan', 'asc')->get();
-            $tahunPenilaian = (string) ($dokumen->periode->tahun_mulai ?? date('Y'));
+            $tahunPenilaian = $this->resolveTahunPenilaian($dokumen);
 
             foreach ($remainingItems as $idx => $remaining) {
                 $newNo = $idx + 1;
@@ -253,7 +253,7 @@ class IdentifikasiRisikoPemdaService
         $this->readinessService->assertOpdCanEdit((string) $dokumen->opd_id, (string) $dokumen->periode_penilaian_id, $user, '3a');
 
         DB::transaction(function () use ($dokumen, $itemIds) {
-            $tahunPenilaian = (string) ($dokumen->periode->tahun_mulai ?? date('Y'));
+            $tahunPenilaian = $this->resolveTahunPenilaian($dokumen);
 
             foreach ($itemIds as $index => $id) {
                 $no = $index + 1;
@@ -266,6 +266,11 @@ class IdentifikasiRisikoPemdaService
                 }
             }
         });
+    }
+
+    private function resolveTahunPenilaian(IdentifikasiRisikoPemda $dokumen): string
+    {
+        return (string) ($dokumen->periode?->tahun_penilaian ?? $dokumen->periode?->tahun_mulai ?? date('Y'));
     }
 
     /**

@@ -207,7 +207,7 @@ class IdentifikasiRisikoOpdService
             $nextUrutan = ($dokumen->items()->max('urutan') ?? 0) + 1;
             $nextNomorUrut = ($dokumen->items()->max('nomor_urut') ?? 0) + 1;
 
-            $tahunPenilaian = (string) ($dokumen->periode->tahun_mulai ?? date('Y'));
+            $tahunPenilaian = $this->resolveTahunPenilaian($dokumen);
             $singkatanOpd = $dokumen->singkatan_opd ?: ($dokumen->opd?->singkatan ?: 'OPD');
             $kodeRisiko = $this->generateKodeRisiko($tahunPenilaian, $singkatanOpd, $data['kategori_risiko'], $nextNomorUrut);
 
@@ -255,7 +255,7 @@ class IdentifikasiRisikoOpdService
         $this->assertReferensiForm2b($dokumen, $data);
 
         return DB::transaction(function () use ($item, $dokumen, $data, $user) {
-            $tahunPenilaian = (string) ($dokumen->periode->tahun_mulai ?? date('Y'));
+            $tahunPenilaian = $this->resolveTahunPenilaian($dokumen);
             $singkatanOpd = $dokumen->singkatan_opd ?: ($dokumen->opd?->singkatan ?: 'OPD');
 
             // If category changed, regenerate code
@@ -319,7 +319,7 @@ class IdentifikasiRisikoOpdService
 
             // Re-sequence nomor_urut & re-generate codes
             $remainingItems = $dokumen->items()->orderBy('urutan', 'asc')->get();
-            $tahunPenilaian = (string) ($dokumen->periode->tahun_mulai ?? date('Y'));
+            $tahunPenilaian = $this->resolveTahunPenilaian($dokumen);
             $singkatanOpd = $dokumen->singkatan_opd ?: ($dokumen->opd?->singkatan ?: 'OPD');
 
             foreach ($remainingItems as $idx => $remaining) {
@@ -342,7 +342,7 @@ class IdentifikasiRisikoOpdService
         $this->readinessService->assertOpdCanEdit((string) $dokumen->opd_id, (string) $dokumen->periode_penilaian_id, $user, '3b');
 
         DB::transaction(function () use ($dokumen, $itemIds) {
-            $tahunPenilaian = (string) ($dokumen->periode->tahun_mulai ?? date('Y'));
+            $tahunPenilaian = $this->resolveTahunPenilaian($dokumen);
             $singkatanOpd = $dokumen->singkatan_opd ?: ($dokumen->opd?->singkatan ?: 'OPD');
 
             foreach ($itemIds as $index => $id) {
@@ -356,6 +356,11 @@ class IdentifikasiRisikoOpdService
                 }
             }
         });
+    }
+
+    private function resolveTahunPenilaian(IdentifikasiRisikoOpd $dokumen): string
+    {
+        return (string) ($dokumen->periode?->tahun_penilaian ?? $dokumen->periode?->tahun_mulai ?? date('Y'));
     }
 
     /**
