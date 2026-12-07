@@ -244,12 +244,21 @@ class RbacSeeder extends Seeder
                     ['name' => 'laporan_iku.export', 'description' => 'Mengekspor Laporan IKU ke berkas Excel (.xlsx) dan cetak dokumen'],
                 ],
             ],
+            [
+                'group' => 'Laporan Risiko Seluruh OPD',
+                'category' => 'Pelaporan & Dokumen',
+                'sort_order' => 20,
+                'permissions' => [
+                    ['name' => 'laporan_risiko_pemda.view', 'description' => 'Melihat Laporan Risiko Seluruh OPD hasil konsolidasi Risiko Strategis OPD (3B) & Analisis Risiko (Form 4)'],
+                    ['name' => 'laporan_risiko_pemda.export', 'description' => 'Mengekspor Laporan Risiko Seluruh OPD ke berkas Excel (.xlsx) dan cetak dokumen'],
+                ],
+            ],
 
             // Kategori: Keamanan & Sistem
             [
                 'group' => 'Log Audit Keamanan',
                 'category' => 'Keamanan & Sistem',
-                'sort_order' => 20,
+                'sort_order' => 21,
                 'permissions' => [
                     ['name' => 'audit.view', 'description' => 'Melihat riwayat aktivitas dan log audit keamanan (Fitur 5)'],
                     ['name' => 'audit.export', 'description' => 'Mengekspor berkas log aktivitas ke Excel (Fitur 5)'],
@@ -261,7 +270,7 @@ class RbacSeeder extends Seeder
             [
                 'group' => 'Banner Login & Publik',
                 'category' => 'Manajemen Konten',
-                'sort_order' => 21,
+                'sort_order' => 22,
                 'permissions' => [
                     ['name' => 'content.view', 'description' => 'Melihat daftar banner portal login dan publik (CMS)'],
                     ['name' => 'content.create', 'description' => 'Mengunggah gambar dan materi banner baru (CMS)'],
@@ -274,7 +283,7 @@ class RbacSeeder extends Seeder
             [
                 'group' => 'Pengaturan Sistem',
                 'category' => 'Pengaturan',
-                'sort_order' => 22,
+                'sort_order' => 23,
                 'permissions' => [
                     ['name' => 'settings.view', 'description' => 'Melihat konfigurasi parameter sistem dan instansi (Fitur 7)'],
                     ['name' => 'settings.edit', 'description' => 'Mengubah konfigurasi keamanan dan parameter sistem (Fitur 7)'],
@@ -329,6 +338,7 @@ class RbacSeeder extends Seeder
                 'permissions' => [
                     'tujuan.view', 'tujuan.create', 'tujuan.edit', 'tujuan.delete', 'tujuan.copy',
                     'laporan_iku.view', 'laporan_iku.export',
+                    'laporan_risiko_pemda.view', 'laporan_risiko_pemda.export',
                     'audit.view', 'audit.export',
                 ],
             ],

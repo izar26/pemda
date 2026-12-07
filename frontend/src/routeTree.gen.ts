@@ -36,6 +36,7 @@ import { Route as AuthenticatedPegawaiIndexRouteImport } from './routes/_authent
 import { Route as AuthenticatedOpdIndexRouteImport } from './routes/_authenticated/opd/index'
 import { Route as AuthenticatedMasterDataIndexRouteImport } from './routes/_authenticated/master-data/index'
 import { Route as AuthenticatedLaporanIndexRouteImport } from './routes/_authenticated/laporan/index'
+import { Route as AuthenticatedLaporanRisikoSeluruhOpdIndexRouteImport } from './routes/_authenticated/laporan-risiko-seluruh-opd/index'
 import { Route as AuthenticatedLaporanIkuIndexRouteImport } from './routes/_authenticated/laporan-iku/index'
 import { Route as AuthenticatedHelpCenterIndexRouteImport } from './routes/_authenticated/help-center/index'
 import { Route as AuthenticatedChatsIndexRouteImport } from './routes/_authenticated/chats/index'
@@ -207,6 +208,12 @@ const AuthenticatedLaporanIndexRoute =
   AuthenticatedLaporanIndexRouteImport.update({
     id: '/laporan/',
     path: '/laporan/',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
+const AuthenticatedLaporanRisikoSeluruhOpdIndexRoute =
+  AuthenticatedLaporanRisikoSeluruhOpdIndexRouteImport.update({
+    id: '/laporan-risiko-seluruh-opd/',
+    path: '/laporan-risiko-seluruh-opd/',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
 const AuthenticatedLaporanIkuIndexRoute =
@@ -437,6 +444,7 @@ export interface FileRoutesByFullPath {
   '/chats/': typeof AuthenticatedChatsIndexRoute
   '/help-center/': typeof AuthenticatedHelpCenterIndexRoute
   '/laporan-iku/': typeof AuthenticatedLaporanIkuIndexRoute
+  '/laporan-risiko-seluruh-opd/': typeof AuthenticatedLaporanRisikoSeluruhOpdIndexRoute
   '/laporan/': typeof AuthenticatedLaporanIndexRoute
   '/master-data/': typeof AuthenticatedMasterDataIndexRoute
   '/opd/': typeof AuthenticatedOpdIndexRoute
@@ -496,6 +504,7 @@ export interface FileRoutesByTo {
   '/chats': typeof AuthenticatedChatsIndexRoute
   '/help-center': typeof AuthenticatedHelpCenterIndexRoute
   '/laporan-iku': typeof AuthenticatedLaporanIkuIndexRoute
+  '/laporan-risiko-seluruh-opd': typeof AuthenticatedLaporanRisikoSeluruhOpdIndexRoute
   '/laporan': typeof AuthenticatedLaporanIndexRoute
   '/master-data': typeof AuthenticatedMasterDataIndexRoute
   '/opd': typeof AuthenticatedOpdIndexRoute
@@ -560,6 +569,7 @@ export interface FileRoutesById {
   '/_authenticated/chats/': typeof AuthenticatedChatsIndexRoute
   '/_authenticated/help-center/': typeof AuthenticatedHelpCenterIndexRoute
   '/_authenticated/laporan-iku/': typeof AuthenticatedLaporanIkuIndexRoute
+  '/_authenticated/laporan-risiko-seluruh-opd/': typeof AuthenticatedLaporanRisikoSeluruhOpdIndexRoute
   '/_authenticated/laporan/': typeof AuthenticatedLaporanIndexRoute
   '/_authenticated/master-data/': typeof AuthenticatedMasterDataIndexRoute
   '/_authenticated/opd/': typeof AuthenticatedOpdIndexRoute
@@ -622,6 +632,7 @@ export interface FileRouteTypes {
     | '/chats/'
     | '/help-center/'
     | '/laporan-iku/'
+    | '/laporan-risiko-seluruh-opd/'
     | '/laporan/'
     | '/master-data/'
     | '/opd/'
@@ -681,6 +692,7 @@ export interface FileRouteTypes {
     | '/chats'
     | '/help-center'
     | '/laporan-iku'
+    | '/laporan-risiko-seluruh-opd'
     | '/laporan'
     | '/master-data'
     | '/opd'
@@ -744,6 +756,7 @@ export interface FileRouteTypes {
     | '/_authenticated/chats/'
     | '/_authenticated/help-center/'
     | '/_authenticated/laporan-iku/'
+    | '/_authenticated/laporan-risiko-seluruh-opd/'
     | '/_authenticated/laporan/'
     | '/_authenticated/master-data/'
     | '/_authenticated/opd/'
@@ -984,6 +997,13 @@ declare module '@tanstack/react-router' {
       path: '/laporan'
       fullPath: '/laporan/'
       preLoaderRoute: typeof AuthenticatedLaporanIndexRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/laporan-risiko-seluruh-opd/': {
+      id: '/_authenticated/laporan-risiko-seluruh-opd/'
+      path: '/laporan-risiko-seluruh-opd'
+      fullPath: '/laporan-risiko-seluruh-opd/'
+      preLoaderRoute: typeof AuthenticatedLaporanRisikoSeluruhOpdIndexRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/laporan-iku/': {
@@ -1254,6 +1274,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedChatsIndexRoute: typeof AuthenticatedChatsIndexRoute
   AuthenticatedHelpCenterIndexRoute: typeof AuthenticatedHelpCenterIndexRoute
   AuthenticatedLaporanIkuIndexRoute: typeof AuthenticatedLaporanIkuIndexRoute
+  AuthenticatedLaporanRisikoSeluruhOpdIndexRoute: typeof AuthenticatedLaporanRisikoSeluruhOpdIndexRoute
   AuthenticatedLaporanIndexRoute: typeof AuthenticatedLaporanIndexRoute
   AuthenticatedMasterDataIndexRoute: typeof AuthenticatedMasterDataIndexRoute
   AuthenticatedOpdIndexRoute: typeof AuthenticatedOpdIndexRoute
@@ -1296,6 +1317,8 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedChatsIndexRoute: AuthenticatedChatsIndexRoute,
   AuthenticatedHelpCenterIndexRoute: AuthenticatedHelpCenterIndexRoute,
   AuthenticatedLaporanIkuIndexRoute: AuthenticatedLaporanIkuIndexRoute,
+  AuthenticatedLaporanRisikoSeluruhOpdIndexRoute:
+    AuthenticatedLaporanRisikoSeluruhOpdIndexRoute,
   AuthenticatedLaporanIndexRoute: AuthenticatedLaporanIndexRoute,
   AuthenticatedMasterDataIndexRoute: AuthenticatedMasterDataIndexRoute,
   AuthenticatedOpdIndexRoute: AuthenticatedOpdIndexRoute,

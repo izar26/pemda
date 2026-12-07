@@ -28,6 +28,7 @@ use App\Http\Controllers\Api\Risiko\KonteksOperasionalController;
 use App\Http\Controllers\Api\Risiko\KonteksPenilaianController;
 use App\Http\Controllers\Api\Risiko\LaporanIkuController;
 use App\Http\Controllers\Api\Risiko\LaporanRisikoController;
+use App\Http\Controllers\Api\Risiko\LaporanRisikoPemdaController;
 use App\Http\Controllers\Api\Risiko\PemantauanPengendalianController;
 use App\Http\Controllers\Api\Risiko\PengajuanRisikoController;
 use App\Http\Controllers\Api\Risiko\PetaRisikoController;
@@ -223,6 +224,10 @@ Route::middleware(['auth:sanctum', 'two_factor.fully_authenticated'])->group(fun
         Route::prefix('risiko')->middleware('periode.not_expired')->group(function () {
             // Laporan IKU save (read-only routes remain open above for Regional Leaders)
             Route::put('/laporan-iku', [LaporanIkuController::class, 'save']);
+
+            // Laporan Risiko Seluruh OPD (konsolidasi Form 3B + RCA + Form 4 untuk Bapperida/RBAC)
+            Route::get('/laporan-seluruh-opd', [LaporanRisikoPemdaController::class, 'show'])->name('risiko.laporan-pemda.show');
+            Route::get('/laporan-seluruh-opd/export', [LaporanRisikoPemdaController::class, 'exportExcel'])->name('risiko.laporan-pemda.export');
 
             // Form 2B: Penetapan Konteks Risiko Strategis OPD
             Route::get('/konteks-strategis/current', [KonteksPenilaianController::class, 'current']);

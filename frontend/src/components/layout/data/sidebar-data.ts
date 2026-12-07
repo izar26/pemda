@@ -221,6 +221,12 @@ export const sidebarData: SidebarData = {
           icon: ClipboardCheck,
           requiredPermission: 'laporan_iku.view',
         },
+        {
+          title: 'Laporan Risiko Seluruh OPD',
+          url: '/laporan-risiko-seluruh-opd',
+          icon: FileSpreadsheet,
+          requiredPermission: 'laporan_risiko_pemda.view',
+        },
       ],
     },
     {
