@@ -10,9 +10,6 @@ import type {
 } from '@/types/progres-opd'
 
 export function useProgresOpd() {
-  const [selectedTahun, setSelectedTahun] = useState<number | undefined>(
-    undefined
-  )
   const [selectedKategori, setSelectedKategori] = useState<string>('all')
   const [progressStage, setProgressStage] =
     useState<ProgresOpdStageFilter>('all')
@@ -31,9 +28,6 @@ export function useProgresOpd() {
 
   const queryParams = useMemo<ProgresOpdQueryParams>(() => {
     const params: ProgresOpdQueryParams = {}
-    if (selectedTahun !== undefined) {
-      params.tahun = selectedTahun
-    }
     if (selectedKategori !== 'all' && selectedKategori !== '') {
       params.kategori = selectedKategori
     }
@@ -47,13 +41,7 @@ export function useProgresOpd() {
       params.search = debouncedSearch
     }
     return params
-  }, [
-    selectedTahun,
-    selectedKategori,
-    progressStage,
-    sortBy,
-    debouncedSearch,
-  ])
+  }, [selectedKategori, progressStage, sortBy, debouncedSearch])
 
   const {
     data: report,
@@ -66,7 +54,8 @@ export function useProgresOpd() {
     staleTime: 30 * 1000,
   })
 
-  const resolvedTahun = report?.meta.periode.tahun_penilaian
+  const activePeriode = report?.meta.periode
+  const resolvedTahun = activePeriode?.tahun_penilaian
 
   const activeOpdDetail: ProgresOpdItem | null = activeOpdId
     ? (report?.items.find((item) => item.opd_id === activeOpdId) ?? null)
@@ -110,8 +99,7 @@ export function useProgresOpd() {
     report,
     isLoadingData: isLoadingData || isFetching,
     isExporting,
-    selectedTahun: selectedTahun ?? resolvedTahun,
-    setSelectedTahun,
+    activePeriode,
     selectedKategori,
     setSelectedKategori,
     progressStage,

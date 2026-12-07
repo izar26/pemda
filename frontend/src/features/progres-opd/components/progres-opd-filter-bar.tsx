@@ -16,9 +16,7 @@ import type {
 } from '@/types/progres-opd'
 
 interface ProgresOpdFilterBarProps {
-  selectedTahun?: number
-  onSelectTahun: (tahun: number) => void
-  availablePeriodes: ProgresOpdPeriodeOption[]
+  activePeriode?: ProgresOpdPeriodeOption
   selectedKategori: string
   onChangeKategori: (kategori: string) => void
   kategoriOptions: string[]
@@ -33,9 +31,7 @@ interface ProgresOpdFilterBarProps {
 }
 
 export function ProgresOpdFilterBar({
-  selectedTahun,
-  onSelectTahun,
-  availablePeriodes,
+  activePeriode,
   selectedKategori,
   onChangeKategori,
   kategoriOptions,
@@ -48,37 +44,42 @@ export function ProgresOpdFilterBar({
   hasActiveFilters,
   onResetFilters,
 }: ProgresOpdFilterBarProps) {
+  const activePeriodeLabel = activePeriode
+    ? `${activePeriode.tahun_penilaian} — ${activePeriode.nama}${activePeriode.status === 'aktif' ? ' (Aktif)' : ''}`
+    : ''
+
   return (
     <Card className='print:hidden border-border/80 shadow-xs'>
       <CardContent className='p-4 space-y-3'>
         <div className='grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3'>
-          {/* 1. Tahun Penilaian */}
+          {/* 1. Tahun Penilaian (terkunci mengikuti periode aktif) */}
           <div className='space-y-1.5'>
-            <label className='text-xs font-semibold text-foreground block'>
+            <label
+              htmlFor='progres-tahun-penilaian'
+              className='text-xs font-semibold text-foreground block'
+            >
               Tahun Penilaian
             </label>
             <Select
-              value={selectedTahun ? String(selectedTahun) : ''}
-              onValueChange={(val) => {
-                const parsed = Number(val)
-                if (!Number.isNaN(parsed)) onSelectTahun(parsed)
-              }}
-              disabled={availablePeriodes.length === 0}
+              value={activePeriode ? String(activePeriode.tahun_penilaian) : ''}
+              disabled
             >
-              <SelectTrigger className='h-9 text-xs font-medium'>
-                <SelectValue placeholder='Pilih tahun penilaian...' />
+              <SelectTrigger
+                id='progres-tahun-penilaian'
+                aria-label='Tahun Penilaian'
+                className='h-9 text-xs font-medium'
+              >
+                <SelectValue placeholder='Memuat tahun aktif...' />
               </SelectTrigger>
               <SelectContent>
-                {availablePeriodes.map((periode) => (
+                {activePeriode && (
                   <SelectItem
-                    key={periode.id}
-                    value={String(periode.tahun_penilaian)}
-                    className='text-xs cursor-pointer'
+                    value={String(activePeriode.tahun_penilaian)}
+                    className='text-xs'
                   >
-                    {periode.tahun_penilaian} — {periode.nama}
-                    {periode.status === 'aktif' ? ' (Aktif)' : ''}
+                    {activePeriodeLabel}
                   </SelectItem>
-                ))}
+                )}
               </SelectContent>
             </Select>
           </div>

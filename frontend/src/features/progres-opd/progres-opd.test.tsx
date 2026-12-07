@@ -68,6 +68,13 @@ const mockProgresData: ProgresOpdData = {
         rentang_tahun: '2026 - 2030',
         status: 'aktif',
       },
+      {
+        id: 'periode-2025',
+        tahun_penilaian: 2025,
+        nama: 'RPJMD 2021-2025',
+        rentang_tahun: '2021 - 2025',
+        status: 'arsip',
+      },
     ],
     kategori_options: ['Dinas', 'Badan'],
     form_definitions: [
@@ -279,6 +286,15 @@ describe('Progres Pengerjaan OPD', () => {
     })
 
     const screen = await renderFeature()
+
+    const tahunSelect = screen.getByRole('combobox', {
+      name: 'Tahun Penilaian',
+    })
+    await expect.element(tahunSelect).toBeDisabled()
+    await expect
+      .element(screen.getByText('2027 — RPJMD 2026-2030 (Aktif)'))
+      .toBeInTheDocument()
+    expect(progresOpdService.getReport).toHaveBeenCalledWith({})
 
     await expect.element(screen.getByText('57%')).toBeInTheDocument()
     await expect
