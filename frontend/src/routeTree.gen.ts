@@ -32,6 +32,7 @@ import { Route as AuthenticatedTasksIndexRouteImport } from './routes/_authentic
 import { Route as AuthenticatedSystemSettingsIndexRouteImport } from './routes/_authenticated/system-settings/index'
 import { Route as AuthenticatedSettingsIndexRouteImport } from './routes/_authenticated/settings/index'
 import { Route as AuthenticatedRolesIndexRouteImport } from './routes/_authenticated/roles/index'
+import { Route as AuthenticatedProgresOpdIndexRouteImport } from './routes/_authenticated/progres-opd/index'
 import { Route as AuthenticatedPegawaiIndexRouteImport } from './routes/_authenticated/pegawai/index'
 import { Route as AuthenticatedOpdIndexRouteImport } from './routes/_authenticated/opd/index'
 import { Route as AuthenticatedMasterDataIndexRouteImport } from './routes/_authenticated/master-data/index'
@@ -187,6 +188,12 @@ const AuthenticatedRolesIndexRoute = AuthenticatedRolesIndexRouteImport.update({
   path: '/roles/',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const AuthenticatedProgresOpdIndexRoute =
+  AuthenticatedProgresOpdIndexRouteImport.update({
+    id: '/progres-opd/',
+    path: '/progres-opd/',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 const AuthenticatedPegawaiIndexRoute =
   AuthenticatedPegawaiIndexRouteImport.update({
     id: '/pegawai/',
@@ -449,6 +456,7 @@ export interface FileRoutesByFullPath {
   '/master-data/': typeof AuthenticatedMasterDataIndexRoute
   '/opd/': typeof AuthenticatedOpdIndexRoute
   '/pegawai/': typeof AuthenticatedPegawaiIndexRoute
+  '/progres-opd/': typeof AuthenticatedProgresOpdIndexRoute
   '/roles/': typeof AuthenticatedRolesIndexRoute
   '/settings/': typeof AuthenticatedSettingsIndexRoute
   '/system-settings/': typeof AuthenticatedSystemSettingsIndexRoute
@@ -509,6 +517,7 @@ export interface FileRoutesByTo {
   '/master-data': typeof AuthenticatedMasterDataIndexRoute
   '/opd': typeof AuthenticatedOpdIndexRoute
   '/pegawai': typeof AuthenticatedPegawaiIndexRoute
+  '/progres-opd': typeof AuthenticatedProgresOpdIndexRoute
   '/roles': typeof AuthenticatedRolesIndexRoute
   '/settings': typeof AuthenticatedSettingsIndexRoute
   '/system-settings': typeof AuthenticatedSystemSettingsIndexRoute
@@ -574,6 +583,7 @@ export interface FileRoutesById {
   '/_authenticated/master-data/': typeof AuthenticatedMasterDataIndexRoute
   '/_authenticated/opd/': typeof AuthenticatedOpdIndexRoute
   '/_authenticated/pegawai/': typeof AuthenticatedPegawaiIndexRoute
+  '/_authenticated/progres-opd/': typeof AuthenticatedProgresOpdIndexRoute
   '/_authenticated/roles/': typeof AuthenticatedRolesIndexRoute
   '/_authenticated/settings/': typeof AuthenticatedSettingsIndexRoute
   '/_authenticated/system-settings/': typeof AuthenticatedSystemSettingsIndexRoute
@@ -637,6 +647,7 @@ export interface FileRouteTypes {
     | '/master-data/'
     | '/opd/'
     | '/pegawai/'
+    | '/progres-opd/'
     | '/roles/'
     | '/settings/'
     | '/system-settings/'
@@ -697,6 +708,7 @@ export interface FileRouteTypes {
     | '/master-data'
     | '/opd'
     | '/pegawai'
+    | '/progres-opd'
     | '/roles'
     | '/settings'
     | '/system-settings'
@@ -761,6 +773,7 @@ export interface FileRouteTypes {
     | '/_authenticated/master-data/'
     | '/_authenticated/opd/'
     | '/_authenticated/pegawai/'
+    | '/_authenticated/progres-opd/'
     | '/_authenticated/roles/'
     | '/_authenticated/settings/'
     | '/_authenticated/system-settings/'
@@ -969,6 +982,13 @@ declare module '@tanstack/react-router' {
       path: '/roles'
       fullPath: '/roles/'
       preLoaderRoute: typeof AuthenticatedRolesIndexRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/progres-opd/': {
+      id: '/_authenticated/progres-opd/'
+      path: '/progres-opd'
+      fullPath: '/progres-opd/'
+      preLoaderRoute: typeof AuthenticatedProgresOpdIndexRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/pegawai/': {
@@ -1279,6 +1299,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedMasterDataIndexRoute: typeof AuthenticatedMasterDataIndexRoute
   AuthenticatedOpdIndexRoute: typeof AuthenticatedOpdIndexRoute
   AuthenticatedPegawaiIndexRoute: typeof AuthenticatedPegawaiIndexRoute
+  AuthenticatedProgresOpdIndexRoute: typeof AuthenticatedProgresOpdIndexRoute
   AuthenticatedRolesIndexRoute: typeof AuthenticatedRolesIndexRoute
   AuthenticatedSystemSettingsIndexRoute: typeof AuthenticatedSystemSettingsIndexRoute
   AuthenticatedTasksIndexRoute: typeof AuthenticatedTasksIndexRoute
@@ -1323,6 +1344,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedMasterDataIndexRoute: AuthenticatedMasterDataIndexRoute,
   AuthenticatedOpdIndexRoute: AuthenticatedOpdIndexRoute,
   AuthenticatedPegawaiIndexRoute: AuthenticatedPegawaiIndexRoute,
+  AuthenticatedProgresOpdIndexRoute: AuthenticatedProgresOpdIndexRoute,
   AuthenticatedRolesIndexRoute: AuthenticatedRolesIndexRoute,
   AuthenticatedSystemSettingsIndexRoute: AuthenticatedSystemSettingsIndexRoute,
   AuthenticatedTasksIndexRoute: AuthenticatedTasksIndexRoute,

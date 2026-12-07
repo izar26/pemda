@@ -32,6 +32,7 @@ use App\Http\Controllers\Api\Risiko\LaporanRisikoPemdaController;
 use App\Http\Controllers\Api\Risiko\PemantauanPengendalianController;
 use App\Http\Controllers\Api\Risiko\PengajuanRisikoController;
 use App\Http\Controllers\Api\Risiko\PetaRisikoController;
+use App\Http\Controllers\Api\Risiko\ProgresOpdController;
 use App\Http\Controllers\Api\Risiko\RootCauseAnalysisController;
 use App\Http\Controllers\Api\Risiko\TindakPengendalianController;
 use App\Http\Controllers\Api\RoleController;
@@ -228,6 +229,10 @@ Route::middleware(['auth:sanctum', 'two_factor.fully_authenticated'])->group(fun
             // Laporan Risiko Seluruh OPD (konsolidasi Form 3B + RCA + Form 4 untuk Bapperida/RBAC)
             Route::get('/laporan-seluruh-opd', [LaporanRisikoPemdaController::class, 'show'])->name('risiko.laporan-pemda.show');
             Route::get('/laporan-seluruh-opd/export', [LaporanRisikoPemdaController::class, 'exportExcel'])->name('risiko.laporan-pemda.export');
+
+            // Monitoring Progres Pengerjaan Seluruh OPD (11 Form + 4 Tahap Approval)
+            Route::get('/progres-opd', [ProgresOpdController::class, 'show'])->name('risiko.progres-opd.show');
+            Route::get('/progres-opd/export', [ProgresOpdController::class, 'exportExcel'])->name('risiko.progres-opd.export');
 
             // Form 2B: Penetapan Konteks Risiko Strategis OPD
             Route::get('/konteks-strategis/current', [KonteksPenilaianController::class, 'current']);

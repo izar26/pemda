@@ -27,6 +27,7 @@ import {
   Eye,
   AlertOctagon,
   FileSearch,
+  ListChecks,
 } from 'lucide-react'
 import { type SidebarData } from '../types'
 
@@ -226,6 +227,12 @@ export const sidebarData: SidebarData = {
           url: '/laporan-risiko-seluruh-opd',
           icon: FileSpreadsheet,
           requiredPermission: 'laporan_risiko_pemda.view',
+        },
+        {
+          title: 'Progres Pengerjaan OPD',
+          url: '/progres-opd',
+          icon: ListChecks,
+          requiredPermission: 'progres_opd.view',
         },
       ],
     },

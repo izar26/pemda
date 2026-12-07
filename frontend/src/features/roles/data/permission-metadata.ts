@@ -67,6 +67,7 @@ export const NAV_CATEGORIES: NavCategoryDefinition[] = [
       'Laporan Risiko OPD',
       'Laporan IKU',
       'Laporan Risiko Seluruh OPD',
+      'Progres Pengerjaan OPD',
     ],
   },
   {
@@ -614,6 +615,20 @@ export const PERMISSION_METADATA: Record<string, PermissionMetadata> = {
   'laporan_risiko_pemda.export': {
     label: 'Ekspor Laporan Risiko Seluruh OPD',
     description: 'Mengekspor Kertas Kerja Laporan Risiko Seluruh OPD ke Excel (.xlsx) dan Cetak dokumen.',
+    risk: 'low',
+    badgeLabel: 'Aman',
+  },
+
+  // 19. Progres Pengerjaan OPD (Pelaporan & Dokumen)
+  'progres_opd.view': {
+    label: 'Lihat Progres Pengerjaan OPD',
+    description: 'Memantau persentase progres pengerjaan 11 form SPIP dan tahapan approval seluruh perangkat daerah.',
+    risk: 'low',
+    badgeLabel: 'Aman',
+  },
+  'progres_opd.export': {
+    label: 'Ekspor Progres Pengerjaan OPD',
+    description: 'Mengekspor rekapitulasi persentase progres pengerjaan seluruh OPD ke Excel (.xlsx).',
     risk: 'low',
     badgeLabel: 'Aman',
   },
