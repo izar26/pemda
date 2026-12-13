@@ -5,8 +5,8 @@ import {
 } from './laporan-sheet-registry'
 
 describe('LaporanSheetRegistry', () => {
-  it('returns valid renderers for all 13 forms: 2b, 2c, 3b, 3c, rca, 4, 5, 6, 7, 8, 9, 10, and fra', () => {
-    const registeredCodes = ['2b', '2c', '3b', '3c', 'rca', '4', '5', '6', '7', '8', '9', '10', 'fra']
+  it('returns valid renderers for all 11 forms: 2b, 2c, 3b, 3c, rca, 4, 5, 6, 7, 8, and fra', () => {
+    const registeredCodes = ['2b', '2c', '3b', '3c', 'rca', '4', '5', '6', '7', '8', 'fra']
     registeredCodes.forEach((code) => {
       expect(LAPORAN_SHEET_REGISTRY[code]).toBeDefined()
       expect(typeof getLaporanSheetRenderer(code)).toBe('function')
@@ -24,8 +24,6 @@ describe('LaporanSheetRegistry', () => {
     expect(getLaporanSheetRenderer('6')).toBe(LAPORAN_SHEET_REGISTRY['6'].render)
     expect(getLaporanSheetRenderer('7')).toBe(LAPORAN_SHEET_REGISTRY['7'].render)
     expect(getLaporanSheetRenderer('8')).toBe(LAPORAN_SHEET_REGISTRY['8'].render)
-    expect(getLaporanSheetRenderer('9')).toBe(LAPORAN_SHEET_REGISTRY['9'].render)
-    expect(getLaporanSheetRenderer('10')).toBe(LAPORAN_SHEET_REGISTRY['10'].render)
     expect(getLaporanSheetRenderer('FRA')).toBe(LAPORAN_SHEET_REGISTRY['fra'].render)
   })
 

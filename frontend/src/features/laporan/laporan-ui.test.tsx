@@ -41,13 +41,15 @@ function makeSampleLaporan(overrides?: Partial<LaporanData>): LaporanData {
 }
 
 describe('Laporan UI Components', () => {
-  it('renders 13 form quick-switcher pills and supports prev/next navigation', async () => {
+  it('renders 11 form quick-switcher pills and supports prev/next navigation', async () => {
     const onSelect = vi.fn()
     const screen = await render(
       <LaporanFormNavigator selectedFormId='4' onSelectFormId={onSelect} />
     )
 
-    await expect.element(screen.getByText('6 / 13')).toBeVisible()
+    await expect.element(screen.getByText('6 / 11')).toBeVisible()
+    await expect.element(screen.getByRole('button', { name: '9', exact: true })).not.toBeInTheDocument()
+    await expect.element(screen.getByRole('button', { name: '10', exact: true })).not.toBeInTheDocument()
 
     // Clicking FRA pill calls onSelect('fra')
     await userEvent.click(screen.getByRole('button', { name: 'FRA' }))

@@ -24,7 +24,7 @@ export type RisikoWizardStepId =
   | '8'
   | 'fra'
 
-export type LaporanFormStepId = RisikoWizardStepId | '9' | '10'
+export type LaporanFormStepId = RisikoWizardStepId
 
 export interface RisikoWizardStepConfig<TId extends string = RisikoWizardStepId> {
   stepNumber: number
@@ -164,39 +164,11 @@ export const RISIKO_WIZARD_STEPS: RisikoWizardStepConfig<RisikoWizardStepId>[] =
   },
 ]
 
-const POST_APPROVAL_LAPORAN_FORMS: RisikoWizardStepConfig<LaporanFormStepId>[] = [
-  {
-    stepNumber: 12,
-    id: '9',
-    code: '9',
-    title: 'Pemantauan Pengendalian (9)',
-    shortTitle: 'Pemantauan',
-    subtitle: 'Rancangan Metode & Jadwal Pemantauan Pengendalian Intern',
-    url: '/pemantauan/pengendalian',
-    requiredPermission: 'pemantauan_pengendalian.view',
-    isImplemented: true,
-  },
-  {
-    stepNumber: 13,
-    id: '10',
-    code: '10',
-    title: 'Pencatatan Kejadian Risiko (10)',
-    shortTitle: 'Kejadian Risiko',
-    subtitle: 'Pencatatan Kejadian Nyata Risiko Tahun Berjalan & Realisasi RTP',
-    url: '/pemantauan/kejadian-risiko',
-    requiredPermission: 'kejadian_risiko.view',
-    isImplemented: true,
-  },
-]
-
 /**
- * Complete 13 forms available in Laporan Risiko OPD (11 workflow forms + Form 9 & 10 post-approval).
+ * Complete 11 forms available in Laporan Risiko OPD.
  */
-export const LAPORAN_FORM_STEPS: RisikoWizardStepConfig<LaporanFormStepId>[] = [
-  ...RISIKO_WIZARD_STEPS.slice(0, 10),
-  ...POST_APPROVAL_LAPORAN_FORMS,
-  { ...RISIKO_WIZARD_STEPS[10], stepNumber: 13 },
-].map((step, idx) => ({ ...step, stepNumber: idx + 1 }))
+export const LAPORAN_FORM_STEPS: RisikoWizardStepConfig<LaporanFormStepId>[] =
+  RISIKO_WIZARD_STEPS.map((step, idx) => ({ ...step, stepNumber: idx + 1 }))
 
 interface RisikoWizardStoreState {
   selectedOpdId: string

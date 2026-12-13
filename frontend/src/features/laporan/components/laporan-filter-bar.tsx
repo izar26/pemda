@@ -60,7 +60,7 @@ export function LaporanFilterBar({
             <label className='text-xs font-semibold text-foreground flex items-center justify-between'>
               <span>Pilih Formulir Laporan</span>
               <span className='text-[10px] text-muted-foreground'>
-                14 Formulir SPIP
+                11 Formulir SPIP
               </span>
             </label>
             <Select value={selectedFormId} onValueChange={onSelectFormId}>
