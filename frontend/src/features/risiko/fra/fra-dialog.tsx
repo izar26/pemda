@@ -12,6 +12,7 @@ import {
 } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { SearchableSelect } from '@/components/searchable-select'
 import {
   Select,
   SelectContent,
@@ -97,11 +98,16 @@ export function FraDialog({
         setDampakSkor(initialData.dampak_skor || 3)
         setMitigasi(initialData.mitigasi || '')
       } else {
+        const defaultPemilik =
+          referenceOptions?.pemilik_risiko?.find((p) => {
+            const lower = p.nama.trim().toLowerCase()
+            return lower === 'kepala skpd' || lower === 'kepala opd'
+          })?.nama || 'Kepala SKPD'
         setProsesBisnis(referenceOptions?.preset_proses_bisnis?.[0] || 'Pengadaan Barang dan Jasa (PBJ)')
         setIdentifikasiRisiko('')
         setSkenario('')
         setJenisFraudId(referenceOptions?.jenis_fraud?.[0]?.id || '')
-        setPemilikRisiko(referenceOptions?.pemilik_risiko?.[0]?.nama || 'Kepala SKPD')
+        setPemilikRisiko(defaultPemilik)
         setPenyebab(referenceOptions?.penyebab?.[0] || 'Kesempatan (Opportunity)')
         setExistingControl('')
         setKemungkinanKriteria(referenceOptions?.kriteria_kemungkinan?.[0] || 'Persentase (dlm 1 tahun)')
@@ -271,16 +277,23 @@ export function FraDialog({
             </div>
 
             <div className='space-y-1.5 min-w-0'>
-              <Label htmlFor='pemilik_risiko'>Pemilik Risiko</Label>
-              <Input
-                id='pemilik_risiko'
-                value={pemilikRisiko || 'Kepala SKPD'}
-                disabled
-                readOnly
-                className='text-xs bg-muted/50 cursor-not-allowed font-medium'
+              <Label htmlFor='pemilik_risiko'>
+                Pemilik Risiko <span className='text-rose-500'>*</span>
+              </Label>
+              <SearchableSelect
+                options={(referenceOptions?.pemilik_risiko || []).map((p) => ({
+                  value: p.nama,
+                  label: p.nama,
+                }))}
+                value={pemilikRisiko}
+                onValueChange={setPemilikRisiko}
+                placeholder='Pilih pemilik risiko...'
+                searchPlaceholder='Cari pemilik risiko...'
+                allowClear={false}
+                className='text-xs h-9'
               />
               <p className='text-[10px] text-muted-foreground'>
-                Terkunci otomatis sebagai Kepala SKPD.
+                Default Kepala SKPD, dapat disesuaikan dari Master Pemilik Risiko.
               </p>
             </div>
           </div>

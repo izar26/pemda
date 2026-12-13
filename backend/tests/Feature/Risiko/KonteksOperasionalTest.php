@@ -9,6 +9,8 @@ use App\Models\Opd;
 use App\Models\Pengawasan\AuditorOpdAssignment;
 use App\Models\Perencanaan\PeriodePenilaian;
 use App\Models\Perencanaan\TujuanPenilaian;
+use App\Models\Risiko\IdentifikasiRisikoOpdOperasional;
+use App\Models\Risiko\IdentifikasiRisikoOpdOperasionalItem;
 use App\Models\Risiko\KonteksOperasional;
 use App\Models\Risiko\KonteksOperasionalItem;
 use App\Models\Risiko\KonteksPenilaian;
@@ -643,5 +645,80 @@ class KonteksOperasionalTest extends TestCase
 
         $res->assertStatus(422)
             ->assertJsonValidationErrors(['ids.0']);
+    }
+
+    public function test_can_manage_multiple_indicators_preserving_ids_and_blocking_delete_when_referenced_by_3c(): void
+    {
+        $konteks = KonteksOperasional::create([
+            'periode_penilaian_id' => $this->activePeriode->id,
+            'opd_id' => $this->puprOpd->id,
+            'nama_pemda' => 'Pemerintah Kabupaten Cianjur',
+            'status' => 'draft',
+            'created_by' => $this->admin->id,
+        ]);
+
+        // Create Program with 2 indicators
+        $createRes = $this->actingAs($this->opdPuprUser)
+            ->postJson("/api/risiko/konteks-operasional/{$konteks->id}/items", [
+                'jenis' => 'program',
+                'nama' => 'Program Infrastruktur Jalan',
+                'indikators' => [
+                    ['indikator' => 'Panjang jalan mantap', 'target' => '85', 'satuan' => '%'],
+                    ['indikator' => 'Jumlah jembatan layak', 'target' => '12', 'satuan' => 'Unit'],
+                ],
+            ]);
+
+        $createRes->assertStatus(201)
+            ->assertJsonCount(2, 'data.indikators');
+
+        $itemId = $createRes->json('data.id');
+        $ind1Id = $createRes->json('data.indikators.0.id');
+        $ind2Id = $createRes->json('data.indikators.1.id');
+
+        // Update item keeping ind1Id & adding a 3rd indicator -> ind1Id UUID must remain stable
+        $updateRes = $this->actingAs($this->opdPuprUser)
+            ->putJson("/api/risiko/konteks-operasional/{$konteks->id}/items/{$itemId}", [
+                'jenis' => 'program',
+                'nama' => 'Program Infrastruktur Jalan',
+                'indikators' => [
+                    ['id' => $ind1Id, 'indikator' => 'Panjang jalan mantap (Revisi)', 'target' => '88', 'satuan' => '%'],
+                    ['id' => $ind2Id, 'indikator' => 'Jumlah jembatan layak', 'target' => '12', 'satuan' => 'Unit'],
+                    ['indikator' => 'Persentase drainase terawat', 'target' => '90', 'satuan' => '%'],
+                ],
+            ]);
+
+        $updateRes->assertOk()
+            ->assertJsonCount(3, 'data.indikators')
+            ->assertJsonPath('data.indikators.0.id', $ind1Id)
+            ->assertJsonPath('data.indikators.0.indikator', 'Panjang jalan mantap (Revisi)');
+
+        // Link Form 3C item to ind1Id, then attempt removing ind1Id -> must be blocked (422)
+        $doc3c = IdentifikasiRisikoOpdOperasional::create([
+            'opd_id' => $this->puprOpd->id,
+            'periode_penilaian_id' => $this->activePeriode->id,
+        ]);
+        IdentifikasiRisikoOpdOperasionalItem::create([
+            'identifikasi_risiko_opd_operasional_id' => $doc3c->id,
+            'operasional_sub_kegiatan_id' => $itemId,
+            'konteks_operasional_indikator_id' => $ind1Id,
+            'kategori_risiko' => 'Risiko Operasional',
+            'nomor_urut' => 1,
+            'pernyataan_risiko' => 'Risiko jalan rusak',
+            'kode_risiko' => 'ROO.26.PUPR.RO.001',
+            'sifat_risiko' => 'C',
+            'urutan' => 1,
+        ]);
+
+        $blockedRes = $this->actingAs($this->opdPuprUser)
+            ->putJson("/api/risiko/konteks-operasional/{$konteks->id}/items/{$itemId}", [
+                'jenis' => 'program',
+                'nama' => 'Program Infrastruktur Jalan',
+                'indikators' => [
+                    ['id' => $ind2Id, 'indikator' => 'Jumlah jembatan layak', 'target' => '12', 'satuan' => 'Unit'],
+                ],
+            ]);
+
+        $blockedRes->assertStatus(422)
+            ->assertJsonValidationErrors(['indikators']);
     }
 }

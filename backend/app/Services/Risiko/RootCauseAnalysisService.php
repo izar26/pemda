@@ -74,6 +74,7 @@ class RootCauseAnalysisService
                 'itemOpd.indikator',
                 'itemOperasional.subKegiatan.parent.parent',
                 'itemOperasional.subKegiatan.indikators',
+                'itemOperasional.konteksIndikator',
                 'creator',
                 'updater',
             ]);
@@ -121,7 +122,7 @@ class RootCauseAnalysisService
                     'created_by' => $user?->id ?? auth()->id(),
                     'updated_by' => $user?->id ?? auth()->id(),
                 ]
-            )->load(['itemOperasional.subKegiatan.parent.parent', 'itemOperasional.subKegiatan.indikators']);
+            )->load(['itemOperasional.subKegiatan.parent.parent', 'itemOperasional.subKegiatan.indikators', 'itemOperasional.konteksIndikator']);
         }
 
         abort(404, 'Butir risiko tidak ditemukan.');
@@ -177,6 +178,7 @@ class RootCauseAnalysisService
                 'itemOpd.indikator',
                 'itemOperasional.subKegiatan.parent.parent',
                 'itemOperasional.subKegiatan.indikators',
+                'itemOperasional.konteksIndikator',
             ]);
         });
     }

@@ -26,6 +26,7 @@ import type {
   IdentifikasiRisikoOpdOperasionalItem,
   IdentifikasiRisikoOpdOperasionalMeta,
   KategoriRisikoPemda,
+  KonteksOperasionalIndikator,
   KonteksOperasionalItemNode,
   SifatRisiko,
 } from '@/types/risiko'
@@ -49,12 +50,20 @@ interface TargetOption {
   programNama: string | null
   kegiatanNama: string | null
   indikatorNama: string | null
+  indikators: KonteksOperasionalIndikator[]
+}
+
+function formatIndikatorText(ind?: KonteksOperasionalIndikator | null): string | null {
+  if (!ind) return null
+  if (!ind.target) return ind.indikator
+  const satuan = ind.satuan ? ` ${ind.satuan}` : ''
+  return `${ind.indikator} (Target: ${ind.target}${satuan})`
 }
 
 function flattenHierarchyTargets(programs: KonteksOperasionalItemNode[]): TargetOption[] {
   const opts: TargetOption[] = []
   for (const prog of programs) {
-    const pInd = prog.indikators?.[0]
+    const pInds = prog.indikators || []
     const pLabel = `${prog.kode ? `${prog.kode} ` : ''}${prog.nama}`
     opts.push({
       value: prog.id,
@@ -62,10 +71,11 @@ function flattenHierarchyTargets(programs: KonteksOperasionalItemNode[]): Target
       jenisLabel: 'Program',
       programNama: pLabel,
       kegiatanNama: null,
-      indikatorNama: pInd ? `${pInd.indikator}${pInd.target ? ` (Target: ${pInd.target} ${pInd.satuan || ''})` : ''}` : null,
+      indikatorNama: formatIndikatorText(pInds[0]),
+      indikators: pInds,
     })
     for (const keg of prog.children || []) {
-      const kInd = keg.indikators?.[0]
+      const kInds = keg.indikators || []
       const kLabel = `${keg.kode ? `${keg.kode} ` : ''}${keg.nama}`
       opts.push({
         value: keg.id,
@@ -73,10 +83,11 @@ function flattenHierarchyTargets(programs: KonteksOperasionalItemNode[]): Target
         jenisLabel: 'Kegiatan',
         programNama: pLabel,
         kegiatanNama: kLabel,
-        indikatorNama: kInd ? `${kInd.indikator}${kInd.target ? ` (Target: ${kInd.target} ${kInd.satuan || ''})` : ''}` : null,
+        indikatorNama: formatIndikatorText(kInds[0]),
+        indikators: kInds,
       })
       for (const sub of keg.children || []) {
-        const sInd = sub.indikators?.[0]
+        const sInds = sub.indikators || []
         const sLabel = `${sub.kode ? `${sub.kode} ` : ''}${sub.nama}`
         opts.push({
           value: sub.id,
@@ -84,7 +95,8 @@ function flattenHierarchyTargets(programs: KonteksOperasionalItemNode[]): Target
           jenisLabel: 'Sub-Kegiatan',
           programNama: pLabel,
           kegiatanNama: kLabel,
-          indikatorNama: sInd ? `${sInd.indikator}${sInd.target ? ` (Target: ${sInd.target} ${sInd.satuan || ''})` : ''}` : null,
+          indikatorNama: formatIndikatorText(sInds[0]),
+          indikators: sInds,
         })
       }
     }
@@ -124,6 +136,7 @@ export function IdentifikasiOperasionalItemDialog({
   const [isSubmitting, setIsSubmitting] = useState(false)
 
   const [selectedSubKegiatanId, setSelectedSubKegiatanId] = useState<string>('')
+  const [selectedIndikatorId, setSelectedIndikatorId] = useState<string>('')
 
   // Probis & Risk fields
   const [probis, setProbis] = useState<string>('Pelaksanaan')
@@ -149,6 +162,7 @@ export function IdentifikasiOperasionalItemDialog({
       programNama: sub.program_nama,
       kegiatanNama: sub.kegiatan_nama,
       indikatorNama: sub.indikator_keluaran,
+      indikators: [],
     }))
   }, [meta?.programs_from_2c, meta?.sub_kegiatans_from_2c])
 
@@ -161,7 +175,13 @@ export function IdentifikasiOperasionalItemDialog({
     setPrevSyncKey(syncKey)
     if (open) {
       if (itemToEdit) {
-        setSelectedSubKegiatanId(itemToEdit.operasional_sub_kegiatan_id || '')
+        const nextNodeId = itemToEdit.operasional_sub_kegiatan_id || ''
+        setSelectedSubKegiatanId(nextNodeId)
+        const matchedNode = targetOptions.find((t) => t.value === nextNodeId)
+        const fallbackIndId = matchedNode?.indikators?.[0]?.id || ''
+        setSelectedIndikatorId(
+          itemToEdit.konteks_operasional_indikator_id || fallbackIndId
+        )
 
         const knownProbis = (meta?.probis_options || DEFAULT_PROBIS_OPTIONS).includes(itemToEdit.probis)
         if (knownProbis) {
@@ -183,7 +203,10 @@ export function IdentifikasiOperasionalItemDialog({
         setUraianDampak(itemToEdit.uraian_dampak || '')
         setPihakTerkena(itemToEdit.pihak_terkena || '')
       } else {
-        setSelectedSubKegiatanId(defaultTargetId || targetOptions[0]?.value || '')
+        const initialNodeId = defaultTargetId || targetOptions[0]?.value || ''
+        setSelectedSubKegiatanId(initialNodeId)
+        const initialNode = targetOptions.find((t) => t.value === initialNodeId)
+        setSelectedIndikatorId(initialNode?.indikators?.[0]?.id || '')
         setProbis('Pelaksanaan')
         setIsCustomProbis(false)
         setCustomProbisText('')
@@ -209,6 +232,21 @@ export function IdentifikasiOperasionalItemDialog({
     return targetOptions.find((s) => s.value === selectedSubKegiatanId) || null
   }, [selectedSubKegiatanId, targetOptions])
 
+  const indikatorOptions = useMemo(() => {
+    return (selectedSubKegiatanDetail?.indikators || [])
+      .filter((ind) => Boolean(ind.id))
+      .map((ind) => ({
+        value: String(ind.id),
+        label: formatIndikatorText(ind) || ind.indikator,
+      }))
+  }, [selectedSubKegiatanDetail])
+
+  function handleSelectTargetNode(nextNodeId: string) {
+    setSelectedSubKegiatanId(nextNodeId)
+    const nextNode = targetOptions.find((t) => t.value === nextNodeId)
+    setSelectedIndikatorId(nextNode?.indikators?.[0]?.id || '')
+  }
+
   const probisList = meta?.probis_options || DEFAULT_PROBIS_OPTIONS
 
   async function handleSubmit(e: React.FormEvent) {
@@ -216,6 +254,10 @@ export function IdentifikasiOperasionalItemDialog({
 
     if (!selectedSubKegiatanId) {
       toast.warning('Pilih Program, Kegiatan, atau Sub-Kegiatan terlebih dahulu.')
+      return
+    }
+    if (indikatorOptions.length > 0 && !selectedIndikatorId) {
+      toast.warning('Pilih Indikator Kinerja dari Form 2C terlebih dahulu.')
       return
     }
     if (!pemilikRisiko) {
@@ -244,6 +286,7 @@ export function IdentifikasiOperasionalItemDialog({
 
       const payload = {
         operasional_sub_kegiatan_id: selectedSubKegiatanId,
+        konteks_operasional_indikator_id: selectedIndikatorId || null,
         sub_kegiatan_kustom: null,
         indikator_keluaran_kustom: null,
         probis: finalProbis,
@@ -299,15 +342,32 @@ export function IdentifikasiOperasionalItemDialog({
             <Label className='text-xs font-bold'>1. Program / Kegiatan / Sub-Kegiatan <span className='text-destructive'>*</span></Label>
             {itemToEdit?.sub_kegiatan_kustom && <p className='text-xs text-muted-foreground'>Sub-kegiatan sebelumnya: {itemToEdit.sub_kegiatan_kustom}</p>}
             {itemToEdit?.indikator_keluaran_kustom && <p className='text-xs text-muted-foreground'>Indikator sebelumnya: {itemToEdit.indikator_keluaran_kustom}</p>}
-            <SearchableSelect options={subKegiatanOptions} value={selectedSubKegiatanId} onValueChange={setSelectedSubKegiatanId} placeholder='Pilih Program, Kegiatan, atau Sub-Kegiatan...' searchPlaceholder='Cari kode atau nama program/kegiatan/sub-kegiatan...' className='text-xs' />
+            <SearchableSelect options={subKegiatanOptions} value={selectedSubKegiatanId} onValueChange={handleSelectTargetNode} placeholder='Pilih Program, Kegiatan, atau Sub-Kegiatan...' searchPlaceholder='Cari kode atau nama program/kegiatan/sub-kegiatan...' className='text-xs' />
             {selectedSubKegiatanDetail && (
-              <div className='space-y-1 rounded-md border bg-background p-3 text-xs text-muted-foreground'>
+              <div className='space-y-2 rounded-md border bg-background p-3 text-xs text-muted-foreground'>
                 <p><strong className='text-foreground'>Level:</strong> {selectedSubKegiatanDetail.jenisLabel}</p>
                 <p><strong className='text-foreground'>Program:</strong> {selectedSubKegiatanDetail.programNama || '-'}</p>
                 {selectedSubKegiatanDetail.kegiatanNama && (
                   <p><strong className='text-foreground'>Kegiatan:</strong> {selectedSubKegiatanDetail.kegiatanNama}</p>
                 )}
-                <p><strong className='text-foreground'>Indikator / Keluaran:</strong> {selectedSubKegiatanDetail.indikatorNama || 'Belum tersedia'}</p>
+                {indikatorOptions.length > 0 ? (
+                  <div className='space-y-1.5 pt-1 border-t'>
+                    <Label className='text-xs font-bold text-foreground'>
+                      Indikator Kinerja (Form 2C) <span className='text-destructive'>*</span>
+                    </Label>
+                    <SearchableSelect
+                      options={indikatorOptions}
+                      value={selectedIndikatorId}
+                      onValueChange={setSelectedIndikatorId}
+                      placeholder='Pilih Indikator Kinerja...'
+                      searchPlaceholder='Cari indikator kinerja...'
+                      allowClear={false}
+                      className='text-xs'
+                    />
+                  </div>
+                ) : (
+                  <p><strong className='text-foreground'>Indikator / Keluaran:</strong> {selectedSubKegiatanDetail.indikatorNama || 'Belum tersedia'}</p>
+                )}
               </div>
             )}
             {subKegiatanOptions.length === 0 && <p className='text-xs text-amber-600'>Tambahkan Program, Kegiatan, atau Sub-Kegiatan di Form 3C atau Form 2C terlebih dahulu.</p>}

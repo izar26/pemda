@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { useForm } from 'react-hook-form'
+import { useFieldArray, useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
 import { isAxiosError } from 'axios'
@@ -8,8 +8,10 @@ import {
   FileText,
   FolderTree,
   Loader2,
+  Plus,
   Save,
   Target,
+  Trash2,
 } from 'lucide-react'
 import { risikoService } from '@/services/risiko-service'
 import type {
@@ -38,13 +40,8 @@ import {
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
 
-const itemFormSchema = z.object({
-  jenis: z.enum(['program', 'kegiatan', 'sub_kegiatan']),
-  parent_id: z.string().nullable().optional(),
-  nama: z
-    .string()
-    .min(3, 'Nama harus diisi minimal 3 karakter.')
-    .max(2000, 'Nama maksimal 2000 karakter.'),
+const indikatorItemSchema = z.object({
+  id: z.string().optional(),
   indikator: z
     .string()
     .min(1, 'Nama indikator kinerja wajib diisi.')
@@ -53,6 +50,19 @@ const itemFormSchema = z.object({
     .string()
     .min(1, 'Target wajib diisi.')
     .max(100, 'Target maksimal 100 karakter.'),
+  satuan: z.string().max(50, 'Satuan maksimal 50 karakter.').optional(),
+})
+
+const itemFormSchema = z.object({
+  jenis: z.enum(['program', 'kegiatan', 'sub_kegiatan']),
+  parent_id: z.string().nullable().optional(),
+  nama: z
+    .string()
+    .min(3, 'Nama harus diisi minimal 3 karakter.')
+    .max(2000, 'Nama maksimal 2000 karakter.'),
+  indikators: z
+    .array(indikatorItemSchema)
+    .min(1, 'Minimal harus ada 1 indikator kinerja.'),
 })
 
 type ItemFormValues = z.infer<typeof itemFormSchema>
@@ -115,29 +125,39 @@ export function OperasionalItemDialog({
       jenis: activeJenis,
       parent_id: null,
       nama: '',
-      indikator: '',
-      target: '',
+      indikators: [{ indikator: '', target: '', satuan: '' }],
     },
+  })
+
+  const { fields, append, remove } = useFieldArray({
+    control: form.control,
+    name: 'indikators',
   })
 
   useEffect(() => {
     if (open) {
       if (editingItem) {
-        const firstInd = editingItem.indikators?.[0]
+        const existingIndikators =
+          editingItem.indikators && editingItem.indikators.length > 0
+            ? editingItem.indikators.map((ind) => ({
+                id: ind.id,
+                indikator: ind.indikator || '',
+                target: ind.target || '',
+                satuan: ind.satuan || '',
+              }))
+            : [{ indikator: '', target: '', satuan: '' }]
         form.reset({
           jenis: editingItem.jenis,
           parent_id: editingItem.parent_id,
           nama: editingItem.nama,
-          indikator: firstInd?.indikator || '',
-          target: firstInd?.target || '',
+          indikators: existingIndikators,
         })
       } else {
         form.reset({
           jenis: targetJenis,
           parent_id: parentItem?.id || null,
           nama: '',
-          indikator: '',
-          target: '',
+          indikators: [{ indikator: '', target: '', satuan: '' }],
         })
       }
     }
@@ -157,21 +177,18 @@ export function OperasionalItemDialog({
   async function onSubmit(values: ItemFormValues) {
     setIsSubmitting(true)
     try {
-      const existingIndikatorId = editingItem?.indikators?.[0]?.id
-
       const payload: KonteksOperasionalItemFormData = {
         jenis: values.jenis,
         parent_id: values.jenis === 'program' ? null : values.parent_id || null,
         kode: previewCode,
         nama: values.nama.trim(),
-        indikators: [
-          {
-            ...(existingIndikatorId ? { id: existingIndikatorId } : {}),
-            indikator: values.indikator.trim(),
-            target: values.target.trim(),
-            urutan: 1,
-          },
-        ],
+        indikators: values.indikators.map((ind, idx) => ({
+          ...(ind.id ? { id: ind.id } : {}),
+          indikator: ind.indikator.trim(),
+          target: ind.target.trim(),
+          satuan: ind.satuan?.trim() || null,
+          urutan: idx + 1,
+        })),
       }
 
       if (editingItem) {
@@ -298,50 +315,123 @@ export function OperasionalItemDialog({
                 )}
               />
 
-              {/* Single Indikator & Target Section */}
-              <div className='grid grid-cols-1 sm:grid-cols-12 gap-3 pt-3 border-t'>
-                <div className='sm:col-span-8'>
-                  <FormField
-                    control={form.control}
-                    name='indikator'
-                    render={({ field }) => (
-                      <FormItem>
-                        <FormLabel className='text-xs font-bold'>
-                          Indikator Kinerja <span className='text-destructive'>*</span>
-                        </FormLabel>
-                        <FormControl>
-                          <Input
-                            placeholder='Contoh: Indeks Kepuasan Layanan Informasi Publik'
-                            className='text-xs h-9 bg-background'
-                            {...field}
-                          />
-                        </FormControl>
-                        <FormMessage />
-                      </FormItem>
-                    )}
-                  />
+              {/* Dynamic Multiple Indikators & Target Section */}
+              <div className='space-y-3 pt-3 border-t'>
+                <div className='flex items-center justify-between gap-2'>
+                  <div>
+                    <span className='text-xs font-bold text-foreground'>
+                      Daftar Indikator Kinerja &amp; Target <span className='text-destructive'>*</span>
+                    </span>
+                    <p className='text-[11px] text-muted-foreground'>
+                      Tambahkan satu atau lebih indikator untuk {getItemJenisLabel(activeJenis).toLowerCase()} ini.
+                    </p>
+                  </div>
+                  <Button
+                    type='button'
+                    variant='outline'
+                    size='sm'
+                    onClick={() => append({ indikator: '', target: '', satuan: '' })}
+                    className='h-7 px-2.5 text-xs gap-1 shrink-0'
+                  >
+                    <Plus className='h-3.5 w-3.5' />
+                    Tambah Indikator
+                  </Button>
                 </div>
 
-                <div className='sm:col-span-4'>
-                  <FormField
-                    control={form.control}
-                    name='target'
-                    render={({ field }) => (
-                      <FormItem>
-                        <FormLabel className='text-xs font-bold'>
-                          Target <span className='text-destructive'>*</span>
-                        </FormLabel>
-                        <FormControl>
-                          <Input
-                            placeholder='Contoh: 85.50 atau 100%'
-                            className='text-xs h-9 font-mono bg-background'
-                            {...field}
+                <div className='space-y-2.5'>
+                  {fields.map((fieldItem, idx) => (
+                    <div
+                      key={fieldItem.id}
+                      className='rounded-lg border bg-muted/20 p-3 space-y-2.5'
+                    >
+                      <div className='flex items-center justify-between'>
+                        <Badge variant='outline' className='font-mono text-[10px]'>
+                          Indikator #{idx + 1}
+                        </Badge>
+                        {fields.length > 1 && (
+                          <Button
+                            type='button'
+                            variant='ghost'
+                            size='sm'
+                            onClick={() => remove(idx)}
+                            className='h-6 px-2 text-[11px] text-destructive hover:text-destructive gap-1'
+                            aria-label={`Hapus Indikator ${idx + 1}`}
+                          >
+                            <Trash2 className='h-3 w-3' />
+                            Hapus
+                          </Button>
+                        )}
+                      </div>
+
+                      <div className='grid grid-cols-1 sm:grid-cols-12 gap-2.5'>
+                        <div className='sm:col-span-6'>
+                          <FormField
+                            control={form.control}
+                            name={`indikators.${idx}.indikator`}
+                            render={({ field }) => (
+                              <FormItem>
+                                <FormLabel className='text-[11px] font-semibold'>
+                                  Indikator Kinerja <span className='text-destructive'>*</span>
+                                </FormLabel>
+                                <FormControl>
+                                  <Input
+                                    placeholder='Contoh: Indeks Kepuasan Layanan Informasi Publik'
+                                    className='text-xs h-8.5 bg-background'
+                                    {...field}
+                                  />
+                                </FormControl>
+                                <FormMessage />
+                              </FormItem>
+                            )}
                           />
-                        </FormControl>
-                        <FormMessage />
-                      </FormItem>
-                    )}
-                  />
+                        </div>
+
+                        <div className='sm:col-span-3'>
+                          <FormField
+                            control={form.control}
+                            name={`indikators.${idx}.target`}
+                            render={({ field }) => (
+                              <FormItem>
+                                <FormLabel className='text-[11px] font-semibold'>
+                                  Target <span className='text-destructive'>*</span>
+                                </FormLabel>
+                                <FormControl>
+                                  <Input
+                                    placeholder='85.50 / 100%'
+                                    className='text-xs h-8.5 font-mono bg-background'
+                                    {...field}
+                                  />
+                                </FormControl>
+                                <FormMessage />
+                              </FormItem>
+                            )}
+                          />
+                        </div>
+
+                        <div className='sm:col-span-3'>
+                          <FormField
+                            control={form.control}
+                            name={`indikators.${idx}.satuan`}
+                            render={({ field }) => (
+                              <FormItem>
+                                <FormLabel className='text-[11px] font-semibold'>
+                                  Satuan
+                                </FormLabel>
+                                <FormControl>
+                                  <Input
+                                    placeholder='Dokumen / %'
+                                    className='text-xs h-8.5 bg-background'
+                                    {...field}
+                                  />
+                                </FormControl>
+                                <FormMessage />
+                              </FormItem>
+                            )}
+                          />
+                        </div>
+                      </div>
+                    </div>
+                  ))}
                 </div>
               </div>
             </div>

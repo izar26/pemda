@@ -566,4 +566,80 @@ class IdentifikasiRisikoOpdOperasionalDanRcaTest extends TestCase
             'kode_risiko' => 'ROO.26.DISKOMINFO.RK.001',
         ]);
     }
+
+    public function test_3c_selects_and_validates_specific_2c_indicator_when_node_has_multiple_indicators(): void
+    {
+        Sanctum::actingAs($this->opdUser);
+
+        $ind1 = $this->subKegiatan->indikators()->firstOrFail();
+        $ind2 = KonteksOperasionalIndikator::create([
+            'item_id' => $this->subKegiatan->id,
+            'indikator' => 'Persentase ketepatan waktu penyusunan Renja',
+            'target' => '100',
+            'satuan' => '%',
+            'urutan' => 2,
+        ]);
+
+        $otherNode = KonteksOperasionalItem::create([
+            'konteks_operasional_id' => $this->konteks2c->id,
+            'jenis' => 'program',
+            'kode' => 'B',
+            'nama' => 'Program Lain',
+            'urutan' => 2,
+        ]);
+        $otherInd = KonteksOperasionalIndikator::create([
+            'item_id' => $otherNode->id,
+            'indikator' => 'Indikator Program Lain',
+            'target' => '50',
+            'satuan' => '%',
+            'urutan' => 1,
+        ]);
+
+        $dokumen = IdentifikasiRisikoOpdOperasional::create([
+            'opd_id' => $this->opd->id,
+            'periode_penilaian_id' => $this->activePeriode->id,
+            'master_urusan_pemerintahan_id' => $this->urusan->id,
+            'singkatan_opd' => 'DPUTR',
+        ]);
+
+        // Omitting indicator when node has >1 indicators is rejected
+        $this->postJson("/api/risiko/identifikasi-operasional/{$dokumen->id}/items", [
+            'operasional_sub_kegiatan_id' => $this->subKegiatan->id,
+            'probis' => 'Perencanaan',
+            'kategori_risiko' => 'Risiko Operasional',
+            'pernyataan_risiko' => 'Risiko tanpa indikator',
+            'pemilik_risiko' => 'Sekretaris',
+            'sifat_risiko' => 'C',
+        ])->assertStatus(422)
+            ->assertJsonValidationErrors(['konteks_operasional_indikator_id']);
+
+        // Selecting indicator from a different 2C node is rejected
+        $this->postJson("/api/risiko/identifikasi-operasional/{$dokumen->id}/items", [
+            'operasional_sub_kegiatan_id' => $this->subKegiatan->id,
+            'konteks_operasional_indikator_id' => $otherInd->id,
+            'probis' => 'Perencanaan',
+            'kategori_risiko' => 'Risiko Operasional',
+            'pernyataan_risiko' => 'Risiko salah indikator',
+            'pemilik_risiko' => 'Sekretaris',
+            'sifat_risiko' => 'C',
+        ])->assertStatus(422)
+            ->assertJsonValidationErrors(['konteks_operasional_indikator_id']);
+
+        // Selecting ind2 stores it and resolves resolved_indikator to ind2
+        $res = $this->postJson("/api/risiko/identifikasi-operasional/{$dokumen->id}/items", [
+            'operasional_sub_kegiatan_id' => $this->subKegiatan->id,
+            'konteks_operasional_indikator_id' => $ind2->id,
+            'probis' => 'Perencanaan',
+            'kategori_risiko' => 'Risiko Operasional',
+            'pernyataan_risiko' => 'Keterlambatan penyusunan Renja',
+            'pemilik_risiko' => 'Sekretaris',
+            'sifat_risiko' => 'C',
+        ]);
+
+        $res->assertStatus(201)
+            ->assertJsonPath('data.konteks_operasional_indikator_id', $ind2->id)
+            ->assertJsonPath('data.resolved_indikator', 'Persentase ketepatan waktu penyusunan Renja (Target: 100 %)');
+
+        $this->assertNotEquals($ind1->id, $res->json('data.konteks_operasional_indikator_id'));
+    }
 }

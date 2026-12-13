@@ -99,33 +99,38 @@ export function SubKegiatanTreeRow({
       </div>
 
       {/* Baris 2: Indikator & Target Sub Kegiatan */}
-      {subKegiatan.indikators?.[0] && (
-        <div className='pl-0 sm:pl-7'>
-          <div className='flex flex-col sm:flex-row sm:items-center justify-between gap-2 rounded-md border border-sky-500/20 bg-sky-500/[0.04] px-2.5 py-1.5 text-xs'>
-            <div className='flex items-start gap-1.5 min-w-0 flex-1'>
-              <Target className='h-3.5 w-3.5 text-sky-600 dark:text-sky-400 shrink-0 mt-0.5' />
-              <div className='text-[11px] leading-relaxed break-words min-w-0 flex-1'>
-                <span className='font-semibold text-foreground mr-1.5'>
-                  Indikator Kinerja:
+      {subKegiatan.indikators && subKegiatan.indikators.length > 0 && (
+        <div className='pl-0 sm:pl-7 space-y-1'>
+          {subKegiatan.indikators.map((ind, idx) => (
+            <div
+              key={ind.id || `sub-ind-${subKegiatan.id}-${idx}`}
+              className='flex flex-col sm:flex-row sm:items-center justify-between gap-2 rounded-md border border-sky-500/20 bg-sky-500/[0.04] px-2.5 py-1.5 text-xs'
+            >
+              <div className='flex items-start gap-1.5 min-w-0 flex-1'>
+                <Target className='h-3.5 w-3.5 text-sky-600 dark:text-sky-400 shrink-0 mt-0.5' />
+                <div className='text-[11px] leading-relaxed break-words min-w-0 flex-1'>
+                  <span className='font-semibold text-foreground mr-1.5'>
+                    Indikator Kinerja{subKegiatan.indikators && subKegiatan.indikators.length > 1 ? ` ${idx + 1}` : ''}:
+                  </span>
+                  <span className='text-muted-foreground'>
+                    {ind.indikator}
+                  </span>
+                </div>
+              </div>
+
+              <div className='flex items-center gap-1.5 shrink-0 self-start sm:self-center pl-5 sm:pl-0 pt-0.5 sm:pt-0'>
+                <span className='text-[10px] uppercase font-bold text-muted-foreground tracking-wider'>
+                  Target:
                 </span>
-                <span className='text-muted-foreground'>
-                  {subKegiatan.indikators[0].indikator}
-                </span>
+                <Badge
+                  variant='outline'
+                  className='font-mono font-bold text-xs h-5 px-2 text-foreground bg-background border-sky-500/30 shadow-2xs'
+                >
+                  {ind.target}{ind.satuan ? ` ${ind.satuan}` : ''}
+                </Badge>
               </div>
             </div>
-
-            <div className='flex items-center gap-1.5 shrink-0 self-start sm:self-center pl-5 sm:pl-0 pt-0.5 sm:pt-0'>
-              <span className='text-[10px] uppercase font-bold text-muted-foreground tracking-wider'>
-                Target:
-              </span>
-              <Badge
-                variant='outline'
-                className='font-mono font-bold text-xs h-5 px-2 text-foreground bg-background border-sky-500/30 shadow-2xs'
-              >
-                {subKegiatan.indikators[0].target}
-              </Badge>
-            </div>
-          </div>
+          ))}
         </div>
       )}
     </div>

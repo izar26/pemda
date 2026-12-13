@@ -1,5 +1,4 @@
 import { useMemo, useState } from 'react'
-import { useNavigate } from '@tanstack/react-router'
 import {
   BrainCircuit,
   ChevronDown,
@@ -32,14 +31,19 @@ import type {
   IdentifikasiRisikoOpdOperasionalItem,
   KonteksOperasionalItemJenis,
   KonteksOperasionalItemNode,
+  RootCauseAnalysis,
 } from '@/types/risiko'
 import { risikoService } from '@/services/risiko-service'
+import { RcaDialog } from '@/features/risiko/rca/components/rca-dialog'
+import { resolveRowRca } from '@/features/risiko/shared/resolve-row-rca'
 
 interface IdentifikasiOperasionalTreeTableProps {
   dokumenId: string
   programs: KonteksOperasionalItemNode[]
   items: IdentifikasiRisikoOpdOperasionalItem[]
   canEdit: boolean
+  canEditRca?: boolean
+  penyebabOptions?: string[]
   onAddKonteksNode: (targetJenis: KonteksOperasionalItemJenis, parent?: KonteksOperasionalItemNode | null) => void
   onEditKonteksNode: (item: KonteksOperasionalItemNode) => void
   onAddRisk: (targetNodeId?: string) => void
@@ -99,6 +103,12 @@ function RiskItemRow({
 
       <p className='font-medium text-foreground leading-snug'>{item.pernyataan_risiko}</p>
 
+      {item.resolved_indikator && (
+        <p className='text-[11px] text-muted-foreground'>
+          <strong className='text-primary/80'>Indikator:</strong> {item.resolved_indikator}
+        </p>
+      )}
+
       <div className='grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2 pt-1 border-t border-border/50 text-[11px]'>
         <div>
           <span className='text-muted-foreground block'>Pemilik Risiko:</span>
@@ -129,18 +139,21 @@ export function IdentifikasiOperasionalTreeTable({
   programs,
   items,
   canEdit,
+  canEditRca,
+  penyebabOptions = [],
   onAddKonteksNode,
   onEditKonteksNode,
   onAddRisk,
   onEditRisk,
   onRefresh,
 }: IdentifikasiOperasionalTreeTableProps) {
-  const navigate = useNavigate()
   const [search, setSearch] = useState('')
   const [collapsedIds, setCollapsedIds] = useState<Record<string, boolean>>({})
   const [riskToDelete, setRiskToDelete] = useState<IdentifikasiRisikoOpdOperasionalItem | null>(null)
   const [nodeToDelete, setNodeToDelete] = useState<KonteksOperasionalItemNode | null>(null)
   const [isDeleting, setIsDeleting] = useState(false)
+  const [activeRca, setActiveRca] = useState<RootCauseAnalysis | null>(null)
+  const [isRcaDialogOpen, setIsRcaDialogOpen] = useState(false)
   const { isSuperadmin } = usePermissions()
   const { forceDeleteTarget, openForceDelete, closeForceDelete } = useForceDeleteModal()
 
@@ -256,7 +269,15 @@ export function IdentifikasiOperasionalTreeTable({
     }
   }
 
-  const goRca = () => navigate({ to: '/risiko/rca' })
+  async function handleOpenRowRca(risk: IdentifikasiRisikoOpdOperasionalItem) {
+    try {
+      const rca = await resolveRowRca('3c', risk)
+      setActiveRca(rca)
+      setIsRcaDialogOpen(true)
+    } catch (err: unknown) {
+      toast.error(extractRiskApiErrorMessage(err, 'Gagal memuat form analisis RCA untuk risiko ini.'))
+    }
+  }
 
   return (
     <div className='min-w-0 space-y-4'>
@@ -336,7 +357,7 @@ export function IdentifikasiOperasionalTreeTable({
           {filteredPrograms.map((prog) => {
             const isProgCollapsed = Boolean(collapsedIds[prog.id])
             const progRisks = risksByTarget.get(prog.id) || []
-            const progIndikator = prog.indikators?.[0]
+            const progIndikators = prog.indikators || []
 
             return (
               <div key={prog.id} className='rounded-lg border bg-card overflow-hidden shadow-2xs'>
@@ -358,11 +379,11 @@ export function IdentifikasiOperasionalTreeTable({
                         </Badge>
                         <span className='text-xs sm:text-sm font-bold text-foreground'>{prog.nama}</span>
                       </div>
-                      {progIndikator && (
-                        <p className='text-[11px] text-muted-foreground'>
-                          Indikator: {progIndikator.indikator} (Target: {progIndikator.target})
+                      {progIndikators.map((ind, idx) => (
+                        <p key={ind.id || `p-ind-${prog.id}-${idx}`} className='text-[11px] text-muted-foreground'>
+                          Indikator{progIndikators.length > 1 ? ` ${idx + 1}` : ''}: {ind.indikator} (Target: {ind.target}{ind.satuan ? ` ${ind.satuan}` : ''})
                         </p>
-                      )}
+                      ))}
                     </div>
                   </div>
 
@@ -396,7 +417,7 @@ export function IdentifikasiOperasionalTreeTable({
                             canEdit={canEdit}
                             onEdit={onEditRisk}
                             onDelete={setRiskToDelete}
-                            onOpenRca={goRca}
+                            onOpenRca={() => void handleOpenRowRca(risk)}
                           />
                         ))}
                       </div>
@@ -411,7 +432,7 @@ export function IdentifikasiOperasionalTreeTable({
                     {(prog.children || []).map((keg) => {
                       const isKegCollapsed = Boolean(collapsedIds[keg.id])
                       const kegRisks = risksByTarget.get(keg.id) || []
-                      const kegIndikator = keg.indikators?.[0]
+                      const kegIndikators = keg.indikators || []
 
                       return (
                         <div key={keg.id} className='rounded-md border bg-background overflow-hidden'>
@@ -432,11 +453,11 @@ export function IdentifikasiOperasionalTreeTable({
                                   </Badge>
                                   <span className='text-xs font-semibold text-foreground'>{keg.nama}</span>
                                 </div>
-                                {kegIndikator && (
-                                  <p className='text-[11px] text-muted-foreground'>
-                                    Indikator: {kegIndikator.indikator} (Target: {kegIndikator.target})
+                                {kegIndikators.map((ind, idx) => (
+                                  <p key={ind.id || `k-ind-${keg.id}-${idx}`} className='text-[11px] text-muted-foreground'>
+                                    Indikator{kegIndikators.length > 1 ? ` ${idx + 1}` : ''}: {ind.indikator} (Target: {ind.target}{ind.satuan ? ` ${ind.satuan}` : ''})
                                   </p>
-                                )}
+                                ))}
                               </div>
                             </div>
 
@@ -469,7 +490,7 @@ export function IdentifikasiOperasionalTreeTable({
                                       canEdit={canEdit}
                                       onEdit={onEditRisk}
                                       onDelete={setRiskToDelete}
-                                      onOpenRca={goRca}
+                                      onOpenRca={() => void handleOpenRowRca(risk)}
                                     />
                                   ))}
                                 </div>
@@ -477,7 +498,7 @@ export function IdentifikasiOperasionalTreeTable({
 
                               {(keg.children || []).map((sub) => {
                                 const subRisks = risksByTarget.get(sub.id) || []
-                                const subIndikator = sub.indikators?.[0]
+                                const subIndikators = sub.indikators || []
 
                                 return (
                                   <div key={sub.id} className='rounded border bg-muted/20 p-2.5 space-y-2'>
@@ -489,11 +510,11 @@ export function IdentifikasiOperasionalTreeTable({
                                           </Badge>
                                           <span className='text-xs font-medium text-foreground'>{sub.nama}</span>
                                         </div>
-                                        {subIndikator && (
-                                          <p className='text-[11px] text-muted-foreground'>
-                                            Keluaran: {subIndikator.indikator} (Target: {subIndikator.target})
+                                        {subIndikators.map((ind, idx) => (
+                                          <p key={ind.id || `s-ind-${sub.id}-${idx}`} className='text-[11px] text-muted-foreground'>
+                                            Keluaran{subIndikators.length > 1 ? ` ${idx + 1}` : ''}: {ind.indikator} (Target: {ind.target}{ind.satuan ? ` ${ind.satuan}` : ''})
                                           </p>
-                                        )}
+                                        ))}
                                       </div>
 
                                       {canEdit && (
@@ -520,7 +541,7 @@ export function IdentifikasiOperasionalTreeTable({
                                             canEdit={canEdit}
                                             onEdit={onEditRisk}
                                             onDelete={setRiskToDelete}
-                                            onOpenRca={goRca}
+                                            onOpenRca={() => void handleOpenRowRca(risk)}
                                           />
                                         ))}
                                       </div>
@@ -553,7 +574,7 @@ export function IdentifikasiOperasionalTreeTable({
                   canEdit={canEdit}
                   onEdit={onEditRisk}
                   onDelete={setRiskToDelete}
-                  onOpenRca={goRca}
+                  onOpenRca={() => void handleOpenRowRca(risk)}
                 />
               ))}
             </div>
@@ -591,6 +612,15 @@ export function IdentifikasiOperasionalTreeTable({
       />
 
       <ForceDeleteDialog target={forceDeleteTarget} onClose={closeForceDelete} />
+
+      <RcaDialog
+        open={isRcaDialogOpen}
+        onOpenChange={setIsRcaDialogOpen}
+        rca={activeRca}
+        penyebabOptions={penyebabOptions}
+        canEdit={canEditRca ?? canEdit}
+        onSuccess={onRefresh}
+      />
     </div>
   )
 }

@@ -502,6 +502,7 @@ export interface IdentifikasiRisikoOpdOperasionalItem {
   id: string
   identifikasi_risiko_opd_operasional_id: string
   operasional_sub_kegiatan_id?: string | null
+  konteks_operasional_indikator_id?: string | null
   sub_kegiatan_kustom?: string | null
   resolved_program: string
   resolved_kegiatan: string
@@ -532,6 +533,12 @@ export interface IdentifikasiRisikoOpdOperasionalItem {
   konteks_item_jenis?: KonteksOperasionalItemJenis | string | null
   konteks_item_kode?: string | null
   konteks_item_nama?: string | null
+  konteks_indikator?: {
+    id: string
+    indikator: string
+    target: string
+    satuan?: string | null
+  } | null
   sub_kegiatan?: {
     id: string
     kode: string

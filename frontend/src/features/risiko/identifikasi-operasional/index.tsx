@@ -170,6 +170,12 @@ export function IdentifikasiOperasionalPage() {
                 programs={meta3C?.programs_from_2c || []}
                 items={dokumen3C.items || []}
                 canEdit={canEdit}
+                canEditRca={
+                  canEdit &&
+                  !readiness?.is_rca_approved &&
+                  (readiness?.unlocked_forms?.includes('rca') ?? true)
+                }
+                penyebabOptions={meta3C?.penyebab_risiko_options || []}
                 onAddKonteksNode={handleAddKonteksNode}
                 onEditKonteksNode={handleEditKonteksNode}
                 onAddRisk={handleOpenAdd}

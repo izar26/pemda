@@ -130,26 +130,33 @@ export function ProgramTreeRow({
             </div>
 
             {/* Indikator & Target Program */}
-            {program.indikators?.[0] && (
-              <div className='pt-0.5'>
-                <div className='flex flex-col sm:flex-row sm:items-center justify-between gap-1.5 rounded-md border border-primary/20 bg-primary/[0.04] px-2.5 py-1 text-xs'>
-                  <div className='flex items-start gap-1.5 min-w-0 flex-1'>
-                    <Target className='h-3.5 w-3.5 text-primary shrink-0 mt-0.5' />
-                    <span className='text-[11px] text-muted-foreground leading-relaxed break-words'>
-                      <strong className='font-medium text-foreground mr-1'>Indikator:</strong>
-                      {program.indikators[0].indikator}
-                    </span>
+            {program.indikators && program.indikators.length > 0 && (
+              <div className='pt-0.5 space-y-1'>
+                {program.indikators.map((ind, idx) => (
+                  <div
+                    key={ind.id || `prog-ind-${program.id}-${idx}`}
+                    className='flex flex-col sm:flex-row sm:items-center justify-between gap-1.5 rounded-md border border-primary/20 bg-primary/[0.04] px-2.5 py-1 text-xs'
+                  >
+                    <div className='flex items-start gap-1.5 min-w-0 flex-1'>
+                      <Target className='h-3.5 w-3.5 text-primary shrink-0 mt-0.5' />
+                      <span className='text-[11px] text-muted-foreground leading-relaxed break-words'>
+                        <strong className='font-medium text-foreground mr-1'>
+                          Indikator{program.indikators && program.indikators.length > 1 ? ` ${idx + 1}` : ''}:
+                        </strong>
+                        {ind.indikator}
+                      </span>
+                    </div>
+                    <div className='flex items-center gap-1.5 shrink-0 self-start sm:self-center pl-4 sm:pl-0'>
+                      <span className='text-[10px] text-muted-foreground font-semibold'>Target:</span>
+                      <Badge
+                        variant='secondary'
+                        className='font-mono font-bold text-xs h-5 px-2 text-primary bg-primary/15 border-primary/20'
+                      >
+                        {ind.target}{ind.satuan ? ` ${ind.satuan}` : ''}
+                      </Badge>
+                    </div>
                   </div>
-                  <div className='flex items-center gap-1.5 shrink-0 self-start sm:self-center pl-4 sm:pl-0'>
-                    <span className='text-[10px] text-muted-foreground font-semibold'>Target:</span>
-                    <Badge
-                      variant='secondary'
-                      className='font-mono font-bold text-xs h-5 px-2 text-primary bg-primary/15 border-primary/20'
-                    >
-                      {program.indikators[0].target}
-                    </Badge>
-                  </div>
-                </div>
+                ))}
               </div>
             )}
           </div>

@@ -33,7 +33,7 @@ class ReviewFormService
             if (! $document) {
                 return ['data' => null, 'meta' => null];
             }
-            $relations = $form === '3c' ? ['subKegiatan.parent.parent', 'subKegiatan.indikators', 'rca'] : ['sasaran', 'indikator', 'rca'];
+            $relations = $form === '3c' ? ['subKegiatan.parent.parent', 'subKegiatan.indikators', 'konteksIndikator', 'rca'] : ['sasaran', 'indikator', 'rca'];
             $query = $document->items()->with($relations)->reorder()->orderBy('urutan')->orderBy('id');
             if ($search !== null && $search !== '') {
                 $term = '%'.mb_strtolower($search).'%';

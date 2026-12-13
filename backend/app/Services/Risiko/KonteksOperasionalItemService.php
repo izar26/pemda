@@ -127,16 +127,49 @@ class KonteksOperasionalItemService
             }
 
             if (isset($data['indikators']) && is_array($data['indikators'])) {
-                $item->indikators()->delete();
+                $existingIndikators = $item->indikators()->get()->keyBy('id');
+                $keptIds = [];
                 $u = 1;
+
                 foreach ($data['indikators'] as $ind) {
-                    KonteksOperasionalIndikator::create([
-                        'item_id' => $item->id,
-                        'indikator' => $ind['indikator'],
-                        'target' => (string) $ind['target'],
-                        'satuan' => $ind['satuan'] ?? null,
-                        'urutan' => $ind['urutan'] ?? $u++,
-                    ]);
+                    $indId = isset($ind['id']) && is_string($ind['id']) ? $ind['id'] : null;
+                    $urutan = $ind['urutan'] ?? $u;
+                    $u++;
+
+                    if ($indId && $existingIndikators->has($indId)) {
+                        $existingIndikators->get($indId)->update([
+                            'indikator' => $ind['indikator'],
+                            'target' => (string) $ind['target'],
+                            'satuan' => $ind['satuan'] ?? null,
+                            'urutan' => $urutan,
+                        ]);
+                        $keptIds[] = $indId;
+                    } else {
+                        $created = KonteksOperasionalIndikator::create([
+                            'item_id' => $item->id,
+                            'indikator' => $ind['indikator'],
+                            'target' => (string) $ind['target'],
+                            'satuan' => $ind['satuan'] ?? null,
+                            'urutan' => $urutan,
+                        ]);
+                        $keptIds[] = (string) $created->id;
+                    }
+                }
+
+                $toRemove = $existingIndikators->keys()->diff($keptIds);
+                if ($toRemove->isNotEmpty()) {
+                    $referencedIndikator = KonteksOperasionalIndikator::whereIn('id', $toRemove)
+                        ->whereIn('id', IdentifikasiRisikoOpdOperasionalItem::whereNotNull('konteks_operasional_indikator_id')
+                            ->select('konteks_operasional_indikator_id'))
+                        ->first();
+
+                    if ($referencedIndikator) {
+                        throw ValidationException::withMessages([
+                            'indikators' => "Indikator '{$referencedIndikator->indikator}' tidak dapat dihapus karena masih digunakan pada Form 3C.",
+                        ]);
+                    }
+
+                    KonteksOperasionalIndikator::whereIn('id', $toRemove)->delete();
                 }
             }
 

@@ -137,6 +137,7 @@ export const identifikasiRisikoService = {
     dokumenId: string,
     data: {
       operasional_sub_kegiatan_id?: string | null
+      konteks_operasional_indikator_id?: string | null
       sub_kegiatan_kustom?: string | null
       indikator_keluaran_kustom?: string | null
       probis: string
@@ -163,6 +164,7 @@ export const identifikasiRisikoService = {
     itemId: string,
     data: {
       operasional_sub_kegiatan_id?: string | null
+      konteks_operasional_indikator_id?: string | null
       sub_kegiatan_kustom?: string | null
       indikator_keluaran_kustom?: string | null
       probis?: string

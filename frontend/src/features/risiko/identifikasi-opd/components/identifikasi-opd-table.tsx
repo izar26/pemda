@@ -1,5 +1,4 @@
 import { useState } from 'react'
-import { useNavigate } from '@tanstack/react-router'
 import {
   BrainCircuit,
   Edit2,
@@ -28,13 +27,20 @@ import {
   isValidationBlockerError,
   useForceDeleteModal,
 } from '@/lib/force-delete-helpers'
-import type { IdentifikasiRisikoOpdItem } from '@/types/risiko'
+import type {
+  IdentifikasiRisikoOpdItem,
+  RootCauseAnalysis,
+} from '@/types/risiko'
 import { risikoService } from '@/services/risiko-service'
+import { RcaDialog } from '@/features/risiko/rca/components/rca-dialog'
+import { resolveRowRca } from '@/features/risiko/shared/resolve-row-rca'
 
 interface IdentifikasiOpdTableProps {
   dokumenId: string
   items: IdentifikasiRisikoOpdItem[]
   canEdit: boolean
+  canEditRca?: boolean
+  penyebabOptions?: string[]
   onAddItem: () => void
   onEditItem: (item: IdentifikasiRisikoOpdItem) => void
   onRefresh: () => void
@@ -44,15 +50,28 @@ export function IdentifikasiOpdTable({
   dokumenId,
   items,
   canEdit,
+  canEditRca,
+  penyebabOptions = [],
   onAddItem,
   onEditItem,
   onRefresh,
 }: IdentifikasiOpdTableProps) {
-  const navigate = useNavigate()
   const [itemToDelete, setItemToDelete] = useState<IdentifikasiRisikoOpdItem | null>(null)
   const [isDeleting, setIsDeleting] = useState(false)
+  const [activeRca, setActiveRca] = useState<RootCauseAnalysis | null>(null)
+  const [isRcaDialogOpen, setIsRcaDialogOpen] = useState(false)
   const { isSuperadmin } = usePermissions()
   const { forceDeleteTarget, openForceDelete, closeForceDelete } = useForceDeleteModal()
+
+  async function handleOpenRowRca(item: IdentifikasiRisikoOpdItem) {
+    try {
+      const rca = await resolveRowRca('3b', item)
+      setActiveRca(rca)
+      setIsRcaDialogOpen(true)
+    } catch (err: unknown) {
+      toast.error(extractRiskApiErrorMessage(err, 'Gagal memuat form analisis RCA untuk risiko ini.'))
+    }
+  }
 
   async function handleDeleteConfirm() {
     if (!itemToDelete) return
@@ -280,7 +299,7 @@ export function IdentifikasiOpdTable({
                               </DropdownMenuItem>
                             )}
                             <DropdownMenuItem
-                              onClick={() => navigate({ to: '/risiko/rca' })}
+                              onClick={() => void handleOpenRowRca(item)}
                               className='gap-2 cursor-pointer'
                             >
                               <BrainCircuit className='h-3.5 w-3.5 text-primary' />
@@ -320,6 +339,15 @@ export function IdentifikasiOpdTable({
       />
 
       <ForceDeleteDialog target={forceDeleteTarget} onClose={closeForceDelete} />
+
+      <RcaDialog
+        open={isRcaDialogOpen}
+        onOpenChange={setIsRcaDialogOpen}
+        rca={activeRca}
+        penyebabOptions={penyebabOptions}
+        canEdit={canEditRca ?? canEdit}
+        onSuccess={onRefresh}
+      />
     </div>
   )
 }

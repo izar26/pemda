@@ -114,26 +114,33 @@ export function KegiatanTreeRow({
             </div>
 
             {/* Indikator & Target Kegiatan */}
-            {kegiatan.indikators?.[0] && (
-              <div className='pt-0.5'>
-                <div className='flex flex-col sm:flex-row sm:items-center justify-between gap-1.5 rounded-md border border-emerald-500/20 bg-emerald-500/[0.04] px-2.5 py-1 text-xs'>
-                  <div className='flex items-start gap-1.5 min-w-0 flex-1'>
-                    <Target className='h-3 w-3 text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5' />
-                    <span className='text-[11px] text-muted-foreground leading-relaxed break-words'>
-                      <strong className='font-medium text-foreground mr-1'>Indikator:</strong>
-                      {kegiatan.indikators[0].indikator}
-                    </span>
+            {kegiatan.indikators && kegiatan.indikators.length > 0 && (
+              <div className='pt-0.5 space-y-1'>
+                {kegiatan.indikators.map((ind, idx) => (
+                  <div
+                    key={ind.id || `keg-ind-${kegiatan.id}-${idx}`}
+                    className='flex flex-col sm:flex-row sm:items-center justify-between gap-1.5 rounded-md border border-emerald-500/20 bg-emerald-500/[0.04] px-2.5 py-1 text-xs'
+                  >
+                    <div className='flex items-start gap-1.5 min-w-0 flex-1'>
+                      <Target className='h-3 w-3 text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5' />
+                      <span className='text-[11px] text-muted-foreground leading-relaxed break-words'>
+                        <strong className='font-medium text-foreground mr-1'>
+                          Indikator{kegiatan.indikators && kegiatan.indikators.length > 1 ? ` ${idx + 1}` : ''}:
+                        </strong>
+                        {ind.indikator}
+                      </span>
+                    </div>
+                    <div className='flex items-center gap-1.5 shrink-0 self-start sm:self-center pl-4 sm:pl-0'>
+                      <span className='text-[10px] text-muted-foreground font-semibold'>Target:</span>
+                      <Badge
+                        variant='outline'
+                        className='font-mono font-bold text-[10px] h-4.5 px-1.5 text-foreground bg-background border-emerald-500/30'
+                      >
+                        {ind.target}{ind.satuan ? ` ${ind.satuan}` : ''}
+                      </Badge>
+                    </div>
                   </div>
-                  <div className='flex items-center gap-1.5 shrink-0 self-start sm:self-center pl-4 sm:pl-0'>
-                    <span className='text-[10px] text-muted-foreground font-semibold'>Target:</span>
-                    <Badge
-                      variant='outline'
-                      className='font-mono font-bold text-[10px] h-4.5 px-1.5 text-foreground bg-background border-emerald-500/30'
-                    >
-                      {kegiatan.indikators[0].target}
-                    </Badge>
-                  </div>
-                </div>
+                ))}
               </div>
             )}
           </div>

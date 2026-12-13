@@ -1,5 +1,4 @@
 import { useState } from 'react'
-import { useNavigate } from '@tanstack/react-router'
 import {
   BrainCircuit,
   CheckCircle2,
@@ -29,13 +28,20 @@ import {
   isValidationBlockerError,
   useForceDeleteModal,
 } from '@/lib/force-delete-helpers'
-import type { IdentifikasiRisikoOpdOperasionalItem } from '@/types/risiko'
+import type {
+  IdentifikasiRisikoOpdOperasionalItem,
+  RootCauseAnalysis,
+} from '@/types/risiko'
 import { risikoService } from '@/services/risiko-service'
+import { RcaDialog } from '@/features/risiko/rca/components/rca-dialog'
+import { resolveRowRca } from '@/features/risiko/shared/resolve-row-rca'
 
 interface IdentifikasiOperasionalTableProps {
   dokumenId: string
   items: IdentifikasiRisikoOpdOperasionalItem[]
   canEdit: boolean
+  canEditRca?: boolean
+  penyebabOptions?: string[]
   onAddItem: () => void
   onEditItem: (item: IdentifikasiRisikoOpdOperasionalItem) => void
   onRefresh: () => void
@@ -45,15 +51,28 @@ export function IdentifikasiOperasionalTable({
   dokumenId,
   items,
   canEdit,
+  canEditRca,
+  penyebabOptions = [],
   onAddItem,
   onEditItem,
   onRefresh,
 }: IdentifikasiOperasionalTableProps) {
-  const navigate = useNavigate()
   const [itemToDelete, setItemToDelete] = useState<IdentifikasiRisikoOpdOperasionalItem | null>(null)
   const [isDeleting, setIsDeleting] = useState(false)
+  const [activeRca, setActiveRca] = useState<RootCauseAnalysis | null>(null)
+  const [isRcaDialogOpen, setIsRcaDialogOpen] = useState(false)
   const { isSuperadmin } = usePermissions()
   const { forceDeleteTarget, openForceDelete, closeForceDelete } = useForceDeleteModal()
+
+  async function handleOpenRowRca(item: IdentifikasiRisikoOpdOperasionalItem) {
+    try {
+      const rca = await resolveRowRca('3c', item)
+      setActiveRca(rca)
+      setIsRcaDialogOpen(true)
+    } catch (err: unknown) {
+      toast.error(extractRiskApiErrorMessage(err, 'Gagal memuat form analisis RCA untuk risiko ini.'))
+    }
+  }
 
   async function handleDeleteConfirm() {
     if (!itemToDelete) return
@@ -258,7 +277,7 @@ export function IdentifikasiOperasionalTable({
                               type='button'
                               variant='link'
                               size='sm'
-                              onClick={() => navigate({ to: '/risiko/rca' })}
+                              onClick={() => void handleOpenRowRca(item)}
                               className='h-auto p-0 text-[11px] text-primary font-semibold hover:underline'
                             >
                               Buka Analisis RCA (5-Whys) &rarr;
@@ -310,7 +329,7 @@ export function IdentifikasiOperasionalTable({
                                 Ubah Butir
                               </DropdownMenuItem>
                               <DropdownMenuItem
-                                onClick={() => navigate({ to: '/risiko/rca' })}
+                                onClick={() => void handleOpenRowRca(item)}
                                 className='gap-2 text-xs font-medium cursor-pointer'
                               >
                                 <BrainCircuit className='h-3.5 w-3.5 text-amber-500' />
@@ -350,6 +369,15 @@ export function IdentifikasiOperasionalTable({
       />
 
       <ForceDeleteDialog target={forceDeleteTarget} onClose={closeForceDelete} />
+
+      <RcaDialog
+        open={isRcaDialogOpen}
+        onOpenChange={setIsRcaDialogOpen}
+        rca={activeRca}
+        penyebabOptions={penyebabOptions}
+        canEdit={canEditRca ?? canEdit}
+        onSuccess={onRefresh}
+      />
     </div>
   )
 }

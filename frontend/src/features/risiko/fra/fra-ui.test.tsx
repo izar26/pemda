@@ -140,4 +140,50 @@ describe('Fase 4: Penilaian Risiko Kecurangan (FRA) UI', () => {
       })
     )
   })
+
+  it('defaults new FRA Pemilik Risiko to Kepala SKPD (not Kepala Daerah) and allows changing it', async () => {
+    const onSubmit = vi.fn()
+    const multiOwnerOptions: FraReferenceOptions = {
+      ...sampleReferenceOptions,
+      pemilik_risiko: [
+        { id: 'pr-0', nama: 'Kepala Daerah', urutan: 1 },
+        { id: 'pr-1', nama: 'Kepala SKPD', urutan: 2 },
+        { id: 'pr-2', nama: 'Sekretaris', urutan: 3 },
+      ],
+    }
+
+    const screen = await render(
+      <FraDialog
+        isOpen={true}
+        onClose={vi.fn()}
+        initialData={null}
+        referenceOptions={multiOwnerOptions}
+        onSubmit={onSubmit}
+        isLoading={false}
+        opdId='opd-1'
+        periodeId='per-1'
+      />
+    )
+
+    // Default should be Kepala SKPD even though Kepala Daerah is index 0
+    const ownerTrigger = screen.getByRole('combobox').filter({ hasText: 'Kepala SKPD' })
+    await expect.element(ownerTrigger).toBeVisible()
+
+    // Change owner to Sekretaris
+    await userEvent.click(ownerTrigger)
+    await userEvent.click(screen.getByText('Sekretaris'))
+
+    await userEvent.fill(screen.getByLabelText(/Pernyataan Risiko Kecurangan/i), 'Manipulasi dokumen')
+    await userEvent.fill(screen.getByLabelText(/Skenario Kecurangan/i), 'Dokumen dipalsukan')
+    await userEvent.fill(screen.getByLabelText(/Existing Control/i), 'Verifikasi berjenjang')
+    await userEvent.fill(screen.getByLabelText(/Rencana Mitigasi/i), 'Audit kepatuhan rutin')
+
+    await userEvent.click(screen.getByRole('button', { name: 'Tambahkan Catatan FRA' }))
+
+    expect(onSubmit).toHaveBeenCalledWith(
+      expect.objectContaining({
+        pemilik_risiko: 'Sekretaris',
+      })
+    )
+  })
 })

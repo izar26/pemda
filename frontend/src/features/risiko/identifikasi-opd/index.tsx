@@ -140,6 +140,12 @@ export function IdentifikasiOpdPage() {
                 dokumenId={dokumen3B.id}
                 items={dokumen3B.items || []}
                 canEdit={canEdit}
+                canEditRca={
+                  canEdit &&
+                  !readiness?.is_rca_approved &&
+                  (readiness?.unlocked_forms?.includes('rca') ?? true)
+                }
+                penyebabOptions={meta3B?.penyebab_risiko_options || []}
                 onAddItem={handleOpenAdd}
                 onEditItem={handleOpenEdit}
                 onRefresh={refetchWizardProgress}

@@ -14,6 +14,7 @@ use App\Models\Risiko\IdentifikasiRisikoOpd;
 use App\Models\Risiko\IdentifikasiRisikoOpdOperasional;
 use App\Models\Risiko\IdentifikasiRisikoOpdOperasionalItem;
 use App\Models\Risiko\KonteksOperasional;
+use App\Models\Risiko\KonteksOperasionalIndikator;
 use App\Models\Risiko\KonteksOperasionalItem;
 use App\Models\Risiko\RootCauseAnalysis;
 use App\Models\User;
@@ -143,6 +144,7 @@ class IdentifikasiRisikoOpdOperasionalService
                 'urusanPemerintahan',
                 'items.subKegiatan.parent.parent',
                 'items.subKegiatan.indikators',
+                'items.konteksIndikator',
                 'items.rca',
                 'items.analisis.tindakPengendalian',
                 'items.analisis.komunikasi',
@@ -286,16 +288,43 @@ class IdentifikasiRisikoOpdOperasionalService
         return MasterPemilikRisiko::where('is_active', true)->orderBy('urutan')->get(['id', 'nama']);
     }
 
-    private function assertSubKegiatanForm2c(IdentifikasiRisikoOpdOperasional $dokumen, array $data): void
+    private function resolveAndAssertKonteksNodeAndIndikator(IdentifikasiRisikoOpdOperasional $dokumen, array $data): ?string
     {
-        $exists = KonteksOperasionalItem::whereKey($data['operasional_sub_kegiatan_id'])
+        $konteksItem = KonteksOperasionalItem::whereKey($data['operasional_sub_kegiatan_id'])
             ->whereIn('jenis', ['program', 'kegiatan', 'sub_kegiatan'])
             ->whereHas('konteks', fn ($query) => $query->where('opd_id', $dokumen->opd_id)
                 ->where('periode_penilaian_id', $dokumen->periode_penilaian_id))
-            ->exists();
-        if (! $exists) {
+            ->with('indikators')
+            ->first();
+
+        if (! $konteksItem) {
             throw ValidationException::withMessages(['operasional_sub_kegiatan_id' => 'Program, kegiatan, atau sub-kegiatan harus berasal dari Form 2C OPD dan periode ini.']);
         }
+
+        $indikatorId = ! empty($data['konteks_operasional_indikator_id'])
+            ? (string) $data['konteks_operasional_indikator_id']
+            : null;
+
+        if ($indikatorId !== null) {
+            $belongsToNode = $konteksItem->indikators->contains(fn (KonteksOperasionalIndikator $ind) => (string) $ind->id === $indikatorId);
+            if (! $belongsToNode) {
+                throw ValidationException::withMessages([
+                    'konteks_operasional_indikator_id' => 'Indikator kinerja yang dipilih tidak termasuk pada Program/Kegiatan/Sub-Kegiatan Form 2C tersebut.',
+                ]);
+            }
+
+            return $indikatorId;
+        }
+
+        if ($konteksItem->indikators->count() > 1) {
+            throw ValidationException::withMessages([
+                'konteks_operasional_indikator_id' => 'Pilih salah satu indikator kinerja dari Form 2C untuk butir risiko ini.',
+            ]);
+        }
+
+        $firstIndikator = $konteksItem->indikators->first();
+
+        return $firstIndikator ? (string) $firstIndikator->id : null;
     }
 
     /**
@@ -305,9 +334,9 @@ class IdentifikasiRisikoOpdOperasionalService
     {
         $this->readinessService->assertOpdCanEdit((string) $dokumen->opd_id, (string) $dokumen->periode_penilaian_id, $user, '3c');
 
-        $this->assertSubKegiatanForm2c($dokumen, $data);
+        $resolvedIndikatorId = $this->resolveAndAssertKonteksNodeAndIndikator($dokumen, $data);
 
-        return DB::transaction(function () use ($dokumen, $data, $user) {
+        return DB::transaction(function () use ($dokumen, $data, $user, $resolvedIndikatorId) {
             $lastItem = $dokumen->items()->orderBy('urutan', 'desc')->first();
             $nextNumber = $lastItem ? ((int) $lastItem->nomor_urut + 1) : 1;
             $nextUrutan = $lastItem ? ((int) $lastItem->urutan + 1) : 1;
@@ -326,6 +355,7 @@ class IdentifikasiRisikoOpdOperasionalService
             $item = new IdentifikasiRisikoOpdOperasionalItem;
             $item->identifikasi_risiko_opd_operasional_id = $dokumen->id;
             $item->operasional_sub_kegiatan_id = $data['operasional_sub_kegiatan_id'] ?? null;
+            $item->konteks_operasional_indikator_id = $resolvedIndikatorId;
             $item->sub_kegiatan_kustom = $data['sub_kegiatan_kustom'] ?? null;
             $item->indikator_keluaran_kustom = $data['indikator_keluaran_kustom'] ?? null;
             $item->probis = $data['probis'] ?? null;
@@ -351,7 +381,7 @@ class IdentifikasiRisikoOpdOperasionalService
                 'created_by' => $user?->id,
             ]);
 
-            return $item->load(['subKegiatan.parent.parent', 'subKegiatan.indikators', 'rca']);
+            return $item->load(['subKegiatan.parent.parent', 'subKegiatan.indikators', 'konteksIndikator', 'rca']);
         });
     }
 
@@ -363,9 +393,9 @@ class IdentifikasiRisikoOpdOperasionalService
         $dokumen = $item->dokumen;
         $this->readinessService->assertOpdCanEdit((string) $dokumen->opd_id, (string) $dokumen->periode_penilaian_id, $user, '3c');
 
-        $this->assertSubKegiatanForm2c($dokumen, $data);
+        $resolvedIndikatorId = $this->resolveAndAssertKonteksNodeAndIndikator($dokumen, $data);
 
-        return DB::transaction(function () use ($item, $dokumen, $data, $user) {
+        return DB::transaction(function () use ($item, $dokumen, $data, $user, $resolvedIndikatorId) {
             $tahunPenilaian = $this->resolveTahunPenilaian($dokumen);
             $singkatanOpd = $dokumen->singkatan_opd ?: ($dokumen->opd?->singkatan ?: 'OPD');
             $kategoriRisiko = $data['kategori_risiko'] ?? $item->kategori_risiko;
@@ -381,6 +411,7 @@ class IdentifikasiRisikoOpdOperasionalService
             }
 
             $item->operasional_sub_kegiatan_id = array_key_exists('operasional_sub_kegiatan_id', $data) ? $data['operasional_sub_kegiatan_id'] : $item->operasional_sub_kegiatan_id;
+            $item->konteks_operasional_indikator_id = $resolvedIndikatorId;
             $item->sub_kegiatan_kustom = null;
             $item->indikator_keluaran_kustom = null;
             $item->probis = array_key_exists('probis', $data) ? $data['probis'] : $item->probis;
@@ -399,7 +430,7 @@ class IdentifikasiRisikoOpdOperasionalService
             $item->updated_by = $user?->id;
             $item->save();
 
-            return $item->load(['subKegiatan.parent.parent', 'subKegiatan.indikators', 'rca']);
+            return $item->load(['subKegiatan.parent.parent', 'subKegiatan.indikators', 'konteksIndikator', 'rca']);
         });
     }
 

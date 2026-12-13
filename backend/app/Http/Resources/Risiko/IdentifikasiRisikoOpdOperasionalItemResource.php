@@ -27,6 +27,7 @@ class IdentifikasiRisikoOpdOperasionalItemResource extends JsonResource
             'id' => $this->id,
             'identifikasi_risiko_opd_operasional_id' => $this->identifikasi_risiko_opd_operasional_id,
             'operasional_sub_kegiatan_id' => $this->operasional_sub_kegiatan_id,
+            'konteks_operasional_indikator_id' => $this->konteks_operasional_indikator_id,
             'sub_kegiatan_kustom' => $this->sub_kegiatan_kustom,
             'resolved_program' => $this->resolved_program,
             'resolved_kegiatan' => $this->resolved_kegiatan,
@@ -55,6 +56,14 @@ class IdentifikasiRisikoOpdOperasionalItemResource extends JsonResource
             ...$this->downstreamRiskFlags(),
             'rca' => $this->whenLoaded('rca', function () {
                 return new RootCauseAnalysisResource($this->rca);
+            }),
+            'konteks_indikator' => $this->whenLoaded('konteksIndikator', function () {
+                return $this->konteksIndikator ? [
+                    'id' => $this->konteksIndikator->id,
+                    'indikator' => $this->konteksIndikator->indikator,
+                    'target' => $this->konteksIndikator->target,
+                    'satuan' => $this->konteksIndikator->satuan,
+                ] : null;
             }),
             'sub_kegiatan' => $this->whenLoaded('subKegiatan', function () {
                 return [

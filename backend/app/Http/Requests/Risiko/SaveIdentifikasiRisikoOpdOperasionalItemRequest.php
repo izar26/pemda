@@ -67,6 +67,7 @@ class SaveIdentifikasiRisikoOpdOperasionalItemRequest extends FormRequest
 
         return [
             'operasional_sub_kegiatan_id' => ['required', 'uuid', 'exists:konteks_operasional_items,id'],
+            'konteks_operasional_indikator_id' => ['nullable', 'uuid', 'exists:konteks_operasional_indikators,id'],
             'sub_kegiatan_kustom' => ['prohibited'],
             'indikator_keluaran_kustom' => ['prohibited'],
             'probis' => ['nullable', 'string', 'max:150'],
@@ -91,6 +92,7 @@ class SaveIdentifikasiRisikoOpdOperasionalItemRequest extends FormRequest
     {
         return [
             'operasional_sub_kegiatan_id' => 'Sub-Kegiatan Form 2C',
+            'konteks_operasional_indikator_id' => 'Indikator Kinerja Form 2C',
             'sub_kegiatan_kustom' => 'Sub-Kegiatan Kustom',
             'indikator_keluaran_kustom' => 'Indikator Keluaran Kustom',
             'probis' => 'Proses Bisnis (PROBIS)',

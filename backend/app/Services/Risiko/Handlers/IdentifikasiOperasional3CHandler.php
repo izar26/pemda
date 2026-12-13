@@ -72,7 +72,7 @@ class IdentifikasiOperasional3CHandler implements LaporanFormHandlerInterface, R
         $perPage = (int) ($params['per_page'] ?? 20);
         $search = trim((string) ($params['search'] ?? ''));
 
-        $query = $document->items()->with(['subKegiatan.parent.parent', 'subKegiatan.indikators', 'rca'])->reorder()->orderBy('urutan')->orderBy('id');
+        $query = $document->items()->with(['subKegiatan.parent.parent', 'subKegiatan.indikators', 'konteksIndikator', 'rca'])->reorder()->orderBy('urutan')->orderBy('id');
         if ($search !== '') {
             $term = '%'.mb_strtolower($search).'%';
             $query->where(fn ($q) => $q->whereRaw('LOWER(kode_risiko) LIKE ?', [$term])->orWhereRaw('LOWER(pernyataan_risiko) LIKE ?', [$term]));
@@ -129,7 +129,7 @@ class IdentifikasiOperasional3CHandler implements LaporanFormHandlerInterface, R
         }
 
         $items = $document->items()
-            ->with(['subKegiatan.parent.parent', 'subKegiatan.indikators', 'rca'])
+            ->with(['subKegiatan.parent.parent', 'subKegiatan.indikators', 'konteksIndikator', 'rca'])
             ->reorder()
             ->orderBy('urutan')
             ->orderBy('id')

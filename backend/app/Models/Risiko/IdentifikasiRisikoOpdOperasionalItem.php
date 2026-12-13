@@ -25,6 +25,7 @@ class IdentifikasiRisikoOpdOperasionalItem extends Model
     protected $fillable = [
         'identifikasi_risiko_opd_operasional_id',
         'operasional_sub_kegiatan_id',
+        'konteks_operasional_indikator_id',
         'sub_kegiatan_kustom',
         'indikator_keluaran_kustom',
         'probis',
@@ -56,6 +57,11 @@ class IdentifikasiRisikoOpdOperasionalItem extends Model
     public function subKegiatan(): BelongsTo
     {
         return $this->belongsTo(KonteksOperasionalItem::class, 'operasional_sub_kegiatan_id');
+    }
+
+    public function konteksIndikator(): BelongsTo
+    {
+        return $this->belongsTo(KonteksOperasionalIndikator::class, 'konteks_operasional_indikator_id');
     }
 
     public function rca(): HasOne
@@ -133,13 +139,33 @@ class IdentifikasiRisikoOpdOperasionalItem extends Model
             return $this->indikator_keluaran_kustom;
         }
 
+        $selectedIndikator = $this->relationLoaded('konteksIndikator')
+            ? $this->konteksIndikator
+            : ($this->konteks_operasional_indikator_id ? $this->konteksIndikator()->first() : null);
+
+        if ($selectedIndikator) {
+            return $this->formatIndikatorLabel($selectedIndikator);
+        }
+
         if ($this->subKegiatan && $this->subKegiatan->relationLoaded('indikators')) {
             $firstIndikator = $this->subKegiatan->indikators->first();
             if ($firstIndikator) {
-                return $firstIndikator->indikator.($firstIndikator->target ? ' (Target: '.$firstIndikator->target.' '.$firstIndikator->satuan.')' : '');
+                return $this->formatIndikatorLabel($firstIndikator);
             }
         }
 
         return null;
+    }
+
+    private function formatIndikatorLabel(KonteksOperasionalIndikator $indikator): string
+    {
+        if (! $indikator->target) {
+            return $indikator->indikator;
+        }
+
+        $satuan = trim((string) ($indikator->satuan ?? ''));
+        $targetText = $satuan !== '' ? "{$indikator->target} {$satuan}" : $indikator->target;
+
+        return "{$indikator->indikator} (Target: {$targetText})";
     }
 }
