@@ -8,6 +8,7 @@ use App\Models\Risiko\PengajuanPenilaianRisiko;
 use App\Models\Risiko\PengajuanPenilaianRisikoItem;
 use App\Models\User;
 use App\Services\Audit\AuditLogService;
+use App\Services\Risiko\KepalaOpdResolver;
 use App\Services\Risiko\Pengajuan\Support\SubmissionAuthorizationGuard;
 use App\Services\Risiko\Pengajuan\Support\SubmissionStageTransition;
 use Illuminate\Support\Facades\DB;
@@ -190,7 +191,7 @@ class KepalaOpdReviewStage
         }
 
         return DB::transaction(function () use ($submission, $catatan, $kepalaOpdUser, $signatureData) {
-            $lockedSubmission = PengajuanPenilaianRisiko::with('opd')->lockForUpdate()->find($submission->id);
+            $lockedSubmission = PengajuanPenilaianRisiko::with(['opd', 'periodePenilaian'])->lockForUpdate()->find($submission->id);
             if (! $lockedSubmission || $lockedSubmission->current_tier !== PengajuanPenilaianRisiko::TIER_KEPALA_OPD) {
                 throw ValidationException::withMessages(['status' => ['Pengajuan tidak berada pada tahap persetujuan Kepala OPD.']]);
             }
@@ -202,15 +203,19 @@ class KepalaOpdReviewStage
                 'Seluruh formulir wajib disetujui (100% hijau dan tidak ada yang sedang direvisi) sebelum dapat dikirim ke Evaluator.'
             );
 
+            $resolvedKepala = $lockedSubmission->opd
+                ? app(KepalaOpdResolver::class)->resolve($lockedSubmission->opd, $lockedSubmission->periodePenilaian)
+                : ['nama' => null, 'nip' => null, 'jabatan' => 'Kepala SKPD'];
+
             $ttdNama = isset($signatureData['ttd_nama']) && trim((string) $signatureData['ttd_nama']) !== ''
                 ? trim((string) $signatureData['ttd_nama'])
-                : ($lockedSubmission->kepala_opd_ttd_nama ?? $kepalaOpdUser->name);
+                : ($lockedSubmission->kepala_opd_ttd_nama ?: ($kepalaOpdUser->name ?: $resolvedKepala['nama']));
             $ttdNip = isset($signatureData['ttd_nip']) && trim((string) $signatureData['ttd_nip']) !== ''
                 ? trim((string) $signatureData['ttd_nip'])
-                : ($lockedSubmission->kepala_opd_ttd_nip ?? $kepalaOpdUser->nip);
+                : ($lockedSubmission->kepala_opd_ttd_nip ?: ($kepalaOpdUser->nip ?: $resolvedKepala['nip']));
             $ttdJabatan = isset($signatureData['ttd_jabatan']) && trim((string) $signatureData['ttd_jabatan']) !== ''
                 ? trim((string) $signatureData['ttd_jabatan'])
-                : ($lockedSubmission->kepala_opd_ttd_jabatan ?? ($lockedSubmission->opd ? 'Kepala '.$lockedSubmission->opd->nama : null));
+                : ($lockedSubmission->kepala_opd_ttd_jabatan ?? $resolvedKepala['jabatan']);
             $ttdTempat = isset($signatureData['ttd_tempat']) && trim((string) $signatureData['ttd_tempat']) !== ''
                 ? trim((string) $signatureData['ttd_tempat'])
                 : ($lockedSubmission->kepala_opd_ttd_tempat ?? 'Cianjur');

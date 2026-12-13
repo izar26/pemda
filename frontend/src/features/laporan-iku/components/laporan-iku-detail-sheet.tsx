@@ -102,6 +102,11 @@ export function LaporanIkuDetailSheet({
             <Badge variant='outline' className='font-mono text-[11px]'>
               IKU #{row.no} ({rowPosition} dari {totalRows})
             </Badge>
+            {row.opd_nama && (
+              <Badge variant='outline' className='text-[11px]'>
+                {row.opd_nama}
+              </Badge>
+            )}
             {row.kode_indikator && (
               <Badge variant='secondary' className='font-mono text-[11px]'>
                 {row.kode_indikator}

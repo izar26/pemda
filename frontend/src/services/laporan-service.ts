@@ -1,5 +1,6 @@
 import apiClient from '@/lib/api-client'
 import { toast } from 'sonner'
+import type { PeriodeOptionItem } from '@/types/perencanaan'
 
 export interface LaporanOpd {
   id: string
@@ -37,6 +38,7 @@ export interface LaporanData<TContent = unknown> {
   form_title: string
   opd: LaporanOpd
   periode: LaporanPeriode
+  available_periodes?: PeriodeOptionItem[]
   audit_status: LaporanAuditStatus
   penandatangan: LaporanPenandatangan
   content: TContent | null

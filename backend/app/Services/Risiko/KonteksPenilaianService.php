@@ -124,9 +124,7 @@ class KonteksPenilaianService
     {
         $resolvedPeriodeId = $this->resolveOptionalPeriodeId($periodeId);
         $opd = Opd::find($opdId);
-        $kepalaPegawai = User::where('opd_id', $opdId)
-            ->where('jabatan', 'Kepala OPD')
-            ->first();
+        $kepalaPegawai = app(KepalaOpdResolver::class)->findKepalaUser((string) $opdId);
 
         $operasional = $resolvedPeriodeId ? KonteksOperasional::withCount([
             'items as total_items_count',
@@ -168,9 +166,7 @@ class KonteksPenilaianService
 
         return DB::transaction(function () use ($data, $periodeId, $opdId, $userId, $user) {
             $opd = Opd::find($opdId);
-            $kepalaPegawai = User::where('opd_id', $opdId)
-                ->where('jabatan', 'Kepala OPD')
-                ->first();
+            $kepalaPegawai = app(KepalaOpdResolver::class)->findKepalaUser((string) $opdId);
 
             $attributes = [
                 'periode_penilaian_id' => $periodeId,

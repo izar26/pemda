@@ -7,6 +7,7 @@ import type {
   IndikatorStats,
   PeriodeFilterParams,
   PeriodeFormData,
+  PeriodeOptionItem,
   PeriodePenilaianItem,
   PeriodeStats,
   SasaranCopyFormData,
@@ -55,6 +56,16 @@ export const perencanaanService = {
       data: PeriodePenilaianItem | null
       server_time?: string
     }>('/perencanaan/periode/active')
+    return response.data.data
+  },
+
+  /**
+   * Get lightweight list of all evaluation periods for report year selectors
+   */
+  async getPeriodeOptions(): Promise<PeriodeOptionItem[]> {
+    const response = await apiClient.get<{
+      data: PeriodeOptionItem[]
+    }>('/perencanaan/periode/options')
     return response.data.data
   },
 

@@ -15,6 +15,7 @@ use App\Models\Risiko\KonteksOperasionalIndikator;
 use App\Models\Risiko\KonteksOperasionalItem;
 use App\Models\Risiko\PengajuanPenilaianRisiko;
 use App\Models\User;
+use App\Services\Risiko\Handlers\RootCauseAnalysisHandler;
 use Database\Seeders\RbacSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -693,6 +694,52 @@ class LaporanRisikoUnifiedTest extends TestCase
                 ->getJson("/api/risiko/laporan/{$formCode}?opd_id={$this->opd->id}&tahun=2026")
                 ->assertForbidden();
         }
+    }
+
+    public function test_laporan_resolves_kepala_nip_fallback_and_periode_options_and_rca_sequential_excel_numbers(): void
+    {
+        // Draft/unapproved report still resolves NIP Kepala OPD from Kepala OPD user record
+        $kepalaUser = User::factory()->create([
+            'name' => 'Dr. H. Ahmad Fauzi, M.Kes',
+            'nip' => '197001011998031099',
+            'opd_id' => $this->opd->id,
+            'jabatan' => 'Kepala OPD',
+            'status' => 'active',
+        ]);
+        $kepalaUser->assignRole('Executive');
+
+        $draftRes = $this->actingAs($this->superadmin, 'sanctum')
+            ->getJson("/api/risiko/laporan/2b?opd_id={$this->opd->id}&tahun=2026");
+        $draftRes->assertOk()
+            ->assertJsonPath('data.penandatangan.nama', 'Dr. H. Ahmad Fauzi, M.Kes')
+            ->assertJsonPath('data.penandatangan.nip', '197001011998031099')
+            ->assertJsonPath('data.available_periodes.0.tahun_penilaian', 2026)
+            ->assertJsonPath('data.available_periodes.0.status', 'aktif');
+
+        // Periode options endpoint is accessible to Operator OPD (who lacks periode.view)
+        $operator = User::factory()->create([
+            'opd_id' => $this->opd->id,
+            'status' => 'active',
+        ]);
+        $operator->assignRole('Operator OPD');
+
+        $this->actingAs($operator, 'sanctum')
+            ->getJson('/api/perencanaan/periode/options')
+            ->assertOk()
+            ->assertJsonPath('data.0.tahun_penilaian', 2026)
+            ->assertJsonPath('data.0.status', 'aktif');
+
+        // RCA Excel rows must number sequentially 1, 2, 3 regardless of source item nomor_urut
+        $rcaHandler = app(RootCauseAnalysisHandler::class);
+        $excelRows = $rcaHandler->getExcelRows([
+            'raw' => [
+                ['source_type' => '3b', 'item' => ['nomor_urut' => 4, 'kode_risiko' => 'RSO.004', 'pernyataan_risiko' => 'Risiko 4', 'sifat_risiko' => 'C'], 'why_1' => 'W1'],
+                ['source_type' => '3c', 'item' => ['nomor_urut' => 1, 'kode_risiko' => 'ROO.001', 'pernyataan_risiko' => 'Risiko 1', 'sifat_risiko' => 'C'], 'why_1' => 'W2'],
+                ['source_type' => '3c', 'item' => ['nomor_urut' => 2, 'kode_risiko' => 'ROO.002', 'pernyataan_risiko' => 'Risiko 2', 'sifat_risiko' => 'C'], 'why_1' => 'W3'],
+            ],
+        ]);
+        $rowsArray = is_array($excelRows) ? $excelRows : iterator_to_array($excelRows);
+        $this->assertSame(['1', '2', '3'], array_column($rowsArray, 0));
     }
 
     private function extractXlsxSheetXml(string $binary): string

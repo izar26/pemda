@@ -1,4 +1,5 @@
 import { RotateCcw, Search } from 'lucide-react'
+import { TahunPenilaianSelect } from '@/components/tahun-penilaian-select'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
@@ -13,8 +14,14 @@ import type {
   ProgresOpdSortOption,
   ProgresOpdStageFilter,
 } from '@/types/progres-opd'
+import type { PeriodeOptionItem } from '@/types/perencanaan'
 
 interface ProgresOpdFilterBarProps {
+  selectedTahun?: number
+  activeTahun?: number
+  onSelectTahun?: (tahun: number) => void
+  periodeOptions?: PeriodeOptionItem[]
+  isLoadingPeriodes?: boolean
   selectedKategori: string
   onChangeKategori: (kategori: string) => void
   kategoriOptions: string[]
@@ -29,6 +36,11 @@ interface ProgresOpdFilterBarProps {
 }
 
 export function ProgresOpdFilterBar({
+  selectedTahun,
+  activeTahun,
+  onSelectTahun,
+  periodeOptions = [],
+  isLoadingPeriodes = false,
   selectedKategori,
   onChangeKategori,
   kategoriOptions,
@@ -44,7 +56,15 @@ export function ProgresOpdFilterBar({
   return (
     <Card className='print:hidden border-border/80 shadow-xs'>
       <CardContent className='p-4 space-y-3'>
-        <div className='grid grid-cols-1 sm:grid-cols-3 gap-3'>
+        <div className='grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3'>
+          {/* 1. Tahun Penilaian */}
+          <TahunPenilaianSelect
+            periodes={periodeOptions}
+            value={selectedTahun ?? activeTahun}
+            activeTahun={activeTahun}
+            onValueChange={(tahun) => onSelectTahun?.(tahun)}
+            isLoading={isLoadingPeriodes}
+          />
 
           {/* 2. Kategori OPD */}
           <div className='space-y-1.5'>

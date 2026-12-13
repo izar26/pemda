@@ -1,11 +1,21 @@
 import { useQuery } from '@tanstack/react-query'
 import { perencanaanService } from '@/services/perencanaan-service'
-import type { PeriodePenilaianItem, PeriodeTimePhase } from '@/types/perencanaan'
+import type {
+  PeriodeOptionItem,
+  PeriodePenilaianItem,
+  PeriodeTimePhase,
+} from '@/types/perencanaan'
 
 export const ACTIVE_PERIODE_QUERY_KEY = [
   'perencanaan',
   'periode',
   'active',
+] as const
+
+export const PERIODE_OPTIONS_QUERY_KEY = [
+  'perencanaan',
+  'periode',
+  'options',
 ] as const
 
 export function resolvePeriodeTimePhase(
@@ -109,5 +119,52 @@ export function usePeriodeStatus(
     hasScheduledExtension,
     effectiveDeadline,
     sisaHariEfektif,
+  }
+}
+
+export function usePeriodeOptions(
+  fallbackPeriodes?: PeriodeOptionItem[],
+  activePeriode?: PeriodePenilaianItem | null
+) {
+  const hasFetcher = typeof perencanaanService.getPeriodeOptions === 'function'
+
+  const { data: fetchedOptions, isLoading } = useQuery({
+    queryKey: PERIODE_OPTIONS_QUERY_KEY,
+    queryFn: () => perencanaanService.getPeriodeOptions(),
+    staleTime: 5 * 60 * 1000,
+    enabled: hasFetcher,
+  })
+
+  const rawList =
+    Array.isArray(fetchedOptions) && fetchedOptions.length > 0
+      ? fetchedOptions
+      : Array.isArray(fallbackPeriodes) && fallbackPeriodes.length > 0
+        ? fallbackPeriodes
+        : activePeriode
+          ? [
+              {
+                id: String(activePeriode.id),
+                tahun_penilaian: Number(activePeriode.tahun_penilaian),
+                nama: activePeriode.nama_periode,
+                rentang_tahun:
+                  activePeriode.rentang_tahun ||
+                  String(activePeriode.tahun_penilaian),
+                status: activePeriode.status,
+              },
+            ]
+          : []
+
+  const seenYears = new Set<number>()
+  const periodeOptions = rawList
+    .filter((item) => {
+      if (seenYears.has(item.tahun_penilaian)) return false
+      seenYears.add(item.tahun_penilaian)
+      return true
+    })
+    .sort((a, b) => b.tahun_penilaian - a.tahun_penilaian)
+
+  return {
+    periodeOptions,
+    isLoading,
   }
 }

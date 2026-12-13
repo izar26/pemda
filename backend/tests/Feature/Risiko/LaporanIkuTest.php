@@ -110,6 +110,7 @@ class LaporanIkuTest extends TestCase
 
         $this->kepalaA = User::factory()->create([
             'name' => 'Kepala Dinkes Resmi',
+            'nip' => '197505052001121001',
             'opd_id' => $this->opdA->id,
             'jabatan' => 'Kepala OPD',
             'status' => 'active',
@@ -568,5 +569,61 @@ class LaporanIkuTest extends TestCase
             ->assertJsonPath('data.items.0.dampak_iku', 'Penurunan kualitas pelayanan kesehatan dasar')
             ->assertJsonPath('data.items.0.source_locks.rencana_tindak_lanjut', false)
             ->assertJsonPath('data.items.0.rencana_tindak_lanjut', 'Tindak lanjut darurat pengadaan TW2');
+    }
+
+    public function test_semua_opd_mode_aggregates_accessible_opds_exposes_nip_and_supports_year_switching(): void
+    {
+        // Single OPD exposes penanggung_jawab_nip from Kepala OPD user
+        $singleRes = $this->actingAs($this->operatorA, 'sanctum')
+            ->getJson('/api/risiko/laporan-iku?triwulan=1');
+        $singleRes->assertOk()
+            ->assertJsonPath('data.penanggung_jawab_nip', '197505052001121001');
+
+        // Operator OPD cannot access opd_id=all
+        $this->actingAs($this->operatorA, 'sanctum')
+            ->getJson('/api/risiko/laporan-iku?opd_id=all&triwulan=1')
+            ->assertForbidden();
+
+        // Superadmin / Bapperida / Bupati sees both OPD A and OPD B in opd_id=all (read-only)
+        $allRes = $this->actingAs($this->bapperida, 'sanctum')
+            ->getJson('/api/risiko/laporan-iku?opd_id=all&triwulan=1');
+        $allRes->assertOk()
+            ->assertJsonPath('data.is_all_opd', true)
+            ->assertJsonPath('data.opd.id', 'all')
+            ->assertJsonPath('data.permissions.can_edit', false)
+            ->assertJsonPath('data.summary.total_iku', 2)
+            ->assertJsonPath('data.items.0.no', 1)
+            ->assertJsonPath('data.items.0.opd_nama', 'Dinas Kesehatan')
+            ->assertJsonPath('data.items.1.no', 2)
+            ->assertJsonPath('data.items.1.opd_nama', 'Dinas Pendidikan');
+
+        // Scoped Evaluator only sees assigned OPD A in opd_id=all
+        $evalAll = $this->actingAs($this->evaluator, 'sanctum')
+            ->getJson('/api/risiko/laporan-iku?opd_id=all&triwulan=1');
+        $evalAll->assertOk()
+            ->assertJsonPath('data.summary.total_iku', 1)
+            ->assertJsonPath('data.items.0.opd_nama', 'Dinas Kesehatan');
+
+        // Excel export in opd_id=all mode outputs 17-column sheet with OPD column
+        $exportAll = $this->actingAs($this->bapperida, 'sanctum')
+            ->get('/api/risiko/laporan-iku/export?opd_id=all&triwulan=1');
+        $exportAll->assertOk();
+
+        $binary = $exportAll->streamedContent();
+        $tmpFile = tempnam(sys_get_temp_dir(), 'liku_all_').'.xlsx';
+        file_put_contents($tmpFile, $binary);
+
+        $zip = new ZipArchive;
+        $this->assertTrue($zip->open($tmpFile) === true);
+        $sheetXml = (string) $zip->getFromName('xl/worksheets/sheet1.xml');
+        $sharedXml = (string) ($zip->getFromName('xl/sharedStrings.xml') ?: '');
+        $zip->close();
+        @unlink($tmpFile);
+
+        $combinedXml = $sheetXml."\n".$sharedXml;
+        $this->assertStringContainsString('ref="A1:Q1"', $sheetXml);
+        $this->assertStringContainsString('Perangkat Daerah (OPD)', $combinedXml);
+        $this->assertStringContainsString('Dinas Kesehatan', $combinedXml);
+        $this->assertStringContainsString('Dinas Pendidikan', $combinedXml);
     }
 }

@@ -75,7 +75,7 @@ export function ReviewStepRca({ rcaList = [], isLoading }: ReviewStepRcaProps) {
                   return (
                     <tr key={rca.id} className='hover:bg-muted/20'>
                       <td className='p-2.5 text-center font-mono text-muted-foreground'>
-                        {rca.item?.nomor_urut || idx + 1}
+                        {idx + 1}
                       </td>
                       <td className='space-y-1 p-2.5 align-top'>
                         <Badge variant='outline' className='mr-1 text-[9px]'>

@@ -154,10 +154,12 @@ class IdentifikasiRisikoOpdService
                 throw ValidationException::withMessages(['master_urusan_pemerintahan_id' => 'Pilih urusan pemerintahan pada Form 3B terlebih dahulu.']);
             }
 
+            $kepalaResolved = $opd ? app(KepalaOpdResolver::class)->resolve($opd) : ['nama' => null, 'nip' => null, 'jabatan' => 'Kepala Perangkat Daerah'];
             $dokumen->master_urusan_pemerintahan_id = $urusanId;
             $dokumen->nama_pemda = $data['nama_pemda'] ?? $dokumen->nama_pemda ?? 'Pemerintah Kabupaten Cianjur';
             $dokumen->singkatan_opd = $data['singkatan_opd'] ?? $dokumen->singkatan_opd ?? $opd?->singkatan ?? 'OPD';
-            $dokumen->nama_kepala_opd = $data['nama_kepala_opd'] ?? $dokumen->nama_kepala_opd ?? $opd?->kepala;
+            $dokumen->nama_kepala_opd = $data['nama_kepala_opd'] ?? $dokumen->nama_kepala_opd ?? $kepalaResolved['nama'];
+            $dokumen->nip_kepala_opd = $data['nip_kepala_opd'] ?? $dokumen->nip_kepala_opd ?? $kepalaResolved['nip'];
             $dokumen->updated_by = $user?->id;
 
             if ($isNew) {

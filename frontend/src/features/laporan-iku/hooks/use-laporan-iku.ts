@@ -79,8 +79,20 @@ export function useLaporanIku() {
     }
   }
 
-  const { isExpired: isPeriodeExpired } = usePeriodeStatus()
-  const canEdit = Boolean(serverData?.permissions?.can_edit) && !isPeriodeExpired
+  const { isExpired: isActivePeriodeExpired } = usePeriodeStatus(
+    scope.activePeriode
+  )
+  const isSelectedExpired =
+    serverData?.periode?.is_kadaluarsa ??
+    (scope.activeTahun &&
+    scope.resolvedTahun &&
+    scope.resolvedTahun !== scope.activeTahun
+      ? true
+      : isActivePeriodeExpired)
+  const canEdit =
+    !scope.isAllOpd &&
+    Boolean(serverData?.permissions?.can_edit) &&
+    !isSelectedExpired
   const canExport = Boolean(serverData?.permissions?.can_export ?? true)
 
   useEffect(() => {
@@ -186,6 +198,16 @@ export function useLaporanIku() {
     }
     setActiveDetailId(null)
     scope.setTriwulan(nextTriwulan)
+  }
+
+  function requestSelectTahun(nextTahun: number) {
+    if (nextTahun === scope.resolvedTahun) return
+    if (canEdit && isDirty) {
+      scope.setPendingSwitch({ type: 'tahun', value: nextTahun })
+      return
+    }
+    setActiveDetailId(null)
+    scope.setSelectedTahun(nextTahun)
   }
 
   function cancelPendingSwitch() {
@@ -322,10 +344,6 @@ export function useLaporanIku() {
     refetch()
   }
 
-  function handlePrint() {
-    window.print()
-  }
-
   async function handleExportExcel() {
     if (!scope.effectiveOpdId) {
       toast.error('Silakan pilih Perangkat Daerah terlebih dahulu.')
@@ -353,14 +371,20 @@ export function useLaporanIku() {
   return {
     isOpdLocked: scope.isOpdLocked,
     isScopedAuditor: scope.isScopedAuditor,
+    isAllOpd: scope.isAllOpd || Boolean(serverData?.is_all_opd),
     effectiveOpdId: scope.effectiveOpdId,
     setSelectedOpdId: requestSelectOpdId,
     selectedOpdName: scope.selectedOpdName,
     opdOptions: scope.opdOptions,
+    actualOpdCount: scope.actualOpdCount,
     isLoadingOpds: scope.isLoadingOpds,
     triwulan: scope.triwulan,
     setTriwulan: requestSelectTriwulan,
-    resolvedTahun: scope.resolvedTahun,
+    activeTahun: scope.activeTahun,
+    resolvedTahun: scope.resolvedTahun ?? serverData?.periode?.tahun,
+    setSelectedTahun: requestSelectTahun,
+    periodeOptions: scope.resolvePeriodeOptions(serverData?.available_periodes),
+    isLoadingPeriodes: scope.isLoadingPeriodes,
     serverData,
     isLoadingData,
     canEdit,
@@ -398,7 +422,6 @@ export function useLaporanIku() {
     handleChangeKeterjadian,
     handleSave,
     handleRefresh,
-    handlePrint,
     handleExportExcel,
   }
 }

@@ -30,14 +30,20 @@ export function LaporanIkuFeature() {
   const {
     isOpdLocked,
     isScopedAuditor,
+    isAllOpd,
     effectiveOpdId,
     setSelectedOpdId,
     selectedOpdName,
     opdOptions,
+    actualOpdCount,
     isLoadingOpds,
     triwulan,
     setTriwulan,
+    activeTahun,
     resolvedTahun,
+    setSelectedTahun,
+    periodeOptions,
+    isLoadingPeriodes,
     serverData,
     isLoadingData,
     canEdit,
@@ -75,7 +81,6 @@ export function LaporanIkuFeature() {
     handleChangeKeterjadian,
     handleSave,
     handleRefresh,
-    handlePrint,
     handleExportExcel,
   } = useLaporanIku()
 
@@ -99,7 +104,6 @@ export function LaporanIkuFeature() {
           isExporting={isExporting}
           onRefresh={handleRefresh}
           onSave={() => void handleSave()}
-          onPrint={handlePrint}
           onExportExcel={handleExportExcel}
         />
 
@@ -109,12 +113,19 @@ export function LaporanIkuFeature() {
           effectiveOpdId={effectiveOpdId}
           onSelectOpdId={setSelectedOpdId}
           opdOptions={opdOptions}
+          actualOpdCount={actualOpdCount}
           isLoadingOpds={isLoadingOpds}
           isOpdLocked={isOpdLocked}
           isScopedAuditor={isScopedAuditor}
           triwulan={triwulan}
           onSelectTriwulan={setTriwulan}
           penanggungJawab={draftPenanggungJawab}
+          penanggungJawabNip={serverData?.penanggung_jawab_nip}
+          activeTahun={activeTahun}
+          selectedTahun={resolvedTahun}
+          onSelectTahun={setSelectedTahun}
+          periodeOptions={periodeOptions}
+          isLoadingPeriodes={isLoadingPeriodes}
         />
 
         {isLoadingData ? (
@@ -152,6 +163,7 @@ export function LaporanIkuFeature() {
 
             <LaporanIkuTable
               opdNama={serverData?.opd?.nama || selectedOpdName}
+              isAllOpd={isAllOpd}
               periodeNama={
                 serverData?.periode
                   ? `${serverData.periode.nama} (${serverData.periode.tahun})`
@@ -161,6 +173,7 @@ export function LaporanIkuFeature() {
                 serverData?.triwulan_label || `Triwulan ${triwulan}`
               }
               penanggungJawab={draftPenanggungJawab}
+              penanggungJawabNip={serverData?.penanggung_jawab_nip}
               hasForm2B={Boolean(serverData?.has_form_2b)}
               canEdit={canEdit}
               viewMode={viewMode}
@@ -255,7 +268,9 @@ export function LaporanIkuFeature() {
               Anda memiliki pengisian yang belum disimpan pada{' '}
               {pendingSwitch?.type === 'triwulan'
                 ? `Triwulan ${triwulan}`
-                : selectedOpdName}
+                : pendingSwitch?.type === 'tahun'
+                  ? `Tahun ${resolvedTahun ?? ''}`
+                  : selectedOpdName}
               . Simpan perubahan terlebih dahulu sebelum berpindah?
             </AlertDialogDescription>
           </AlertDialogHeader>

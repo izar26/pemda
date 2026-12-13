@@ -7,10 +7,12 @@ import {
   SelectValue,
 } from '@/components/ui/select'
 import { SearchableSelect } from '@/components/searchable-select'
+import { TahunPenilaianSelect } from '@/components/tahun-penilaian-select'
 import {
   RISIKO_WIZARD_STEPS,
   type RisikoWizardStepConfig,
 } from '@/features/risiko/shared/risiko-wizard-store'
+import type { PeriodeOptionItem } from '@/types/perencanaan'
 
 interface LaporanFilterBarProps {
   selectedFormId: string
@@ -23,6 +25,10 @@ interface LaporanFilterBarProps {
   isScopedAuditor?: boolean
   isScopedPengawas?: boolean
   tahunAktif?: string | number
+  selectedTahun?: number
+  onSelectTahun?: (tahun: number) => void
+  periodeOptions?: PeriodeOptionItem[]
+  isLoadingPeriodes?: boolean
 }
 
 export function LaporanFilterBar({
@@ -36,6 +42,10 @@ export function LaporanFilterBar({
   isScopedAuditor,
   isScopedPengawas,
   tahunAktif,
+  selectedTahun,
+  onSelectTahun,
+  periodeOptions = [],
+  isLoadingPeriodes = false,
 }: LaporanFilterBarProps) {
   const isAssignmentScoped = Boolean(isScopedAuditor || isScopedPengawas)
   const scopedLabel = isScopedPengawas
@@ -115,18 +125,14 @@ export function LaporanFilterBar({
             </div>
           )}
 
-          {/* 3. Status Tahun Penilaian */}
-          <div className='space-y-1.5'>
-            <label className='text-xs font-semibold text-foreground block'>
-              Tahun Anggaran & Format
-            </label>
-            <div className='h-9 px-3 flex items-center justify-between rounded-md border bg-muted/20 text-xs'>
-              <span className='text-muted-foreground'>Tahun Penilaian:</span>
-              <span className='font-bold text-foreground'>
-                {tahunAktif || '-'} (Aktif)
-              </span>
-            </div>
-          </div>
+          {/* 3. Pilih Tahun Penilaian */}
+          <TahunPenilaianSelect
+            periodes={periodeOptions}
+            value={selectedTahun ?? (tahunAktif ? Number(tahunAktif) : undefined)}
+            activeTahun={tahunAktif ? Number(tahunAktif) : undefined}
+            onValueChange={(tahun) => onSelectTahun?.(tahun)}
+            isLoading={isLoadingPeriodes}
+          />
         </div>
       </CardContent>
     </Card>

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { toast } from 'sonner'
+import { usePeriodeOptions } from '@/hooks/use-periode-status'
 import { laporanRisikoPemdaService } from '@/services/laporan-risiko-pemda-service'
 import { opdService } from '@/services/opd-service'
 import type {
@@ -9,6 +10,9 @@ import type {
 } from '@/types/laporan-risiko-pemda'
 
 export function useLaporanRisikoPemda() {
+  const [selectedTahun, setSelectedTahun] = useState<number | undefined>(
+    undefined
+  )
   const [selectedOpdId, setSelectedOpdId] = useState<string>('all')
   const [auditStatus, setAuditStatus] =
     useState<LaporanRisikoPemdaAuditFilter>('all')
@@ -26,6 +30,9 @@ export function useLaporanRisikoPemda() {
 
   const queryParams = useMemo<LaporanRisikoPemdaQueryParams>(() => {
     const params: LaporanRisikoPemdaQueryParams = {}
+    if (selectedTahun !== undefined) {
+      params.tahun = selectedTahun
+    }
     if (selectedOpdId !== 'all' && selectedOpdId !== '') {
       params.opd_id = selectedOpdId
     }
@@ -39,7 +46,7 @@ export function useLaporanRisikoPemda() {
       params.search = debouncedSearch
     }
     return params
-  }, [selectedOpdId, auditStatus, kategoriRisiko, debouncedSearch])
+  }, [selectedTahun, selectedOpdId, auditStatus, kategoriRisiko, debouncedSearch])
 
   const { data: opdListResp, isLoading: isLoadingOpds } = useQuery({
     queryKey: ['opds', 'all-for-laporan-risiko-pemda'],
@@ -70,7 +77,13 @@ export function useLaporanRisikoPemda() {
     staleTime: 30 * 1000,
   })
 
-  const resolvedTahun = report?.meta.periode.tahun_penilaian
+  const { periodeOptions, isLoading: isLoadingPeriodes } = usePeriodeOptions(
+    report?.meta.available_periodes
+  )
+  const activeTahun =
+    periodeOptions.find((p) => p.status === 'aktif')?.tahun_penilaian ??
+    report?.meta.periode.tahun_penilaian
+  const resolvedTahun = selectedTahun ?? report?.meta.periode.tahun_penilaian
 
   const hasActiveFilters = Boolean(
     selectedOpdId !== 'all' ||
@@ -115,6 +128,11 @@ export function useLaporanRisikoPemda() {
     isLoadingData: isLoadingData || isFetching,
     isLoadingOpds,
     isExporting,
+    selectedTahun: resolvedTahun,
+    setSelectedTahun,
+    activeTahun,
+    periodeOptions,
+    isLoadingPeriodes,
     selectedOpdId,
     setSelectedOpdId,
     opdOptions,

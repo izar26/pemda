@@ -1,7 +1,10 @@
 import { useState, useMemo } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { toast } from 'sonner'
-import { ACTIVE_PERIODE_QUERY_KEY } from '@/hooks/use-periode-status'
+import {
+  ACTIVE_PERIODE_QUERY_KEY,
+  usePeriodeOptions,
+} from '@/hooks/use-periode-status'
 import { useAuthStore } from '@/stores/auth-store'
 import { opdService } from '@/services/opd-service'
 import { perencanaanService } from '@/services/perencanaan-service'
@@ -73,6 +76,9 @@ export function useLaporanData() {
   const [selectedOpdId, setSelectedOpdId] = useState<string>(
     user?.opd_id ? String(user.opd_id) : ''
   )
+  const [selectedTahun, setSelectedTahun] = useState<number | undefined>(
+    undefined
+  )
   const [isExporting, setIsExporting] = useState<boolean>(false)
 
   // 1. Fetch Active Periode
@@ -117,7 +123,8 @@ export function useLaporanData() {
       user?.opd?.nama ||
       'Perangkat Daerah'
 
-  const resolvedTahun = activePeriode?.tahun_penilaian
+  const activeTahun = activePeriode?.tahun_penilaian
+  const resolvedTahun = selectedTahun ?? activeTahun
 
   // 3. Unified Fetch Laporan Data via LaporanRisikoService
   const {
@@ -142,6 +149,11 @@ export function useLaporanData() {
   })
 
   const laporanData: LaporanData | null = laporanResp?.data || null
+  const { periodeOptions, isLoading: isLoadingPeriodes } = usePeriodeOptions(
+    laporanData?.available_periodes,
+    activePeriode
+  )
+  const effectiveTahun = resolvedTahun ?? laporanData?.periode?.tahun
   const isApproved = Boolean(laporanData?.audit_status?.is_approved)
 
   const currentStage: RisikoWizardStepConfig<LaporanFormStepId> =
@@ -205,7 +217,11 @@ export function useLaporanData() {
     isLoadingOpds,
     currentStage,
     activePeriode,
-    resolvedTahun,
+    activeTahun,
+    periodeOptions,
+    isLoadingPeriodes,
+    resolvedTahun: effectiveTahun,
+    setSelectedTahun,
     laporanData,
     isApproved,
     isLoadingData,

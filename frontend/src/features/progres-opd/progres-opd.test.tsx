@@ -51,6 +51,27 @@ vi.mock('@/services/progres-opd-service', () => ({
   },
 }))
 
+vi.mock('@/services/perencanaan-service', () => ({
+  perencanaanService: {
+    getPeriodeOptions: vi.fn().mockResolvedValue([
+      {
+        id: 'periode-2027',
+        tahun_penilaian: 2027,
+        nama: 'RPJMD 2026-2030',
+        rentang_tahun: '2026 - 2030',
+        status: 'aktif',
+      },
+      {
+        id: 'periode-2025',
+        tahun_penilaian: 2025,
+        nama: 'RPJMD 2021-2025',
+        rentang_tahun: '2021 - 2025',
+        status: 'arsip',
+      },
+    ]),
+  },
+}))
+
 const mockProgresData: ProgresOpdData = {
   meta: {
     periode: {
@@ -290,7 +311,8 @@ describe('Progres Pengerjaan OPD', () => {
     await expect
       .element(screen.getByText('Kategori Perangkat Daerah'))
       .toBeInTheDocument()
-    expect(screen.getByText('Tahun Penilaian').query()).toBeNull()
+    const tahunTrigger = screen.getByRole('combobox', { name: 'Tahun Penilaian' })
+    await expect.element(tahunTrigger).toBeEnabled()
     expect(progresOpdService.getReport).toHaveBeenCalledWith({})
 
     await expect.element(screen.getByText('57%')).toBeInTheDocument()
@@ -329,5 +351,10 @@ describe('Progres Pengerjaan OPD', () => {
       screen.getByRole('button', { name: /Unduh Excel/i })
     )
     expect(progresOpdService.exportExcel).toHaveBeenCalledTimes(1)
+
+    // Switch Tahun Penilaian
+    await userEvent.click(tahunTrigger)
+    await userEvent.click(page.getByRole('option', { name: '2025' }))
+    expect(progresOpdService.getReport).toHaveBeenCalledWith({ tahun: 2025 })
   })
 })

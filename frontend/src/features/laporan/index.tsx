@@ -28,7 +28,11 @@ export function LaporanFeature() {
     opdOptions,
     isLoadingOpds,
     currentStage,
+    activeTahun,
+    periodeOptions,
+    isLoadingPeriodes,
     resolvedTahun,
+    setSelectedTahun,
     laporanData,
     isApproved,
     isLoadingData,
@@ -72,7 +76,11 @@ export function LaporanFeature() {
           isOpdLocked={isOpdLocked}
           isScopedAuditor={isScopedAuditor}
           isScopedPengawas={isScopedPengawas}
-          tahunAktif={resolvedTahun}
+          tahunAktif={activeTahun}
+          selectedTahun={resolvedTahun}
+          onSelectTahun={setSelectedTahun}
+          periodeOptions={periodeOptions}
+          isLoadingPeriodes={isLoadingPeriodes}
         />
 
         {/* Quick Cluster Switcher & Prev/Next Stepper */}

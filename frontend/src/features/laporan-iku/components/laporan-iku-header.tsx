@@ -1,4 +1,4 @@
-import { Download, Loader2, Printer, RefreshCw, Save } from 'lucide-react'
+import { Download, Loader2, RefreshCw, Save } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { PageHeader } from '@/components/layout/page-header'
@@ -12,7 +12,6 @@ interface LaporanIkuHeaderProps {
   isExporting: boolean
   onRefresh: () => void
   onSave: () => void
-  onPrint: () => void
   onExportExcel: () => void
 }
 
@@ -25,7 +24,6 @@ export function LaporanIkuHeader({
   isExporting,
   onRefresh,
   onSave,
-  onPrint,
   onExportExcel,
 }: LaporanIkuHeaderProps) {
   return (
@@ -70,17 +68,6 @@ export function LaporanIkuHeader({
             className={`h-3.5 w-3.5 mr-1.5 ${isLoadingData ? 'animate-spin' : ''}`}
           />
           Segarkan
-        </Button>
-
-        <Button
-          variant='outline'
-          size='sm'
-          className='h-9 text-xs gap-1.5'
-          onClick={onPrint}
-          disabled={isLoadingData}
-        >
-          <Printer className='h-3.5 w-3.5' />
-          Cetak
         </Button>
 
         {canExport && (

@@ -102,6 +102,7 @@ Route::middleware(['auth:sanctum', 'two_factor.fully_authenticated'])->group(fun
 
     // Read-only Active Period & Cross-OPD Reports accessible to Regional Leaders (Bupati / Sekda)
     Route::get('/perencanaan/periode/active', [PeriodePenilaianController::class, 'active']);
+    Route::get('/perencanaan/periode/options', [PeriodePenilaianController::class, 'options']);
     Route::prefix('risiko')->middleware('periode.not_expired')->group(function () {
         Route::get('/laporan/{form_code}', [LaporanRisikoController::class, 'show'])->where('form_code', '[a-zA-Z0-9_-]+');
         Route::get('/laporan/{form_code}/export', [LaporanRisikoController::class, 'exportExcel'])->where('form_code', '[a-zA-Z0-9_-]+');

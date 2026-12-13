@@ -1,5 +1,6 @@
 import { RotateCcw, Search } from 'lucide-react'
 import { SearchableSelect } from '@/components/searchable-select'
+import { TahunPenilaianSelect } from '@/components/tahun-penilaian-select'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
@@ -11,8 +12,14 @@ import {
   SelectValue,
 } from '@/components/ui/select'
 import type { LaporanRisikoPemdaAuditFilter } from '@/types/laporan-risiko-pemda'
+import type { PeriodeOptionItem } from '@/types/perencanaan'
 
 interface LaporanRisikoPemdaFilterBarProps {
+  selectedTahun?: number
+  activeTahun?: number
+  onSelectTahun?: (tahun: number) => void
+  periodeOptions?: PeriodeOptionItem[]
+  isLoadingPeriodes?: boolean
   selectedOpdId: string
   onSelectOpdId: (opdId: string) => void
   opdOptions: Array<{ value: string; label: string }>
@@ -29,6 +36,11 @@ interface LaporanRisikoPemdaFilterBarProps {
 }
 
 export function LaporanRisikoPemdaFilterBar({
+  selectedTahun,
+  activeTahun,
+  onSelectTahun,
+  periodeOptions = [],
+  isLoadingPeriodes = false,
   selectedOpdId,
   onSelectOpdId,
   opdOptions,
@@ -46,7 +58,15 @@ export function LaporanRisikoPemdaFilterBar({
   return (
     <Card className='print:hidden border-border/80 shadow-xs'>
       <CardContent className='p-4 space-y-3'>
-        <div className='grid grid-cols-1 sm:grid-cols-3 gap-3'>
+        <div className='grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3'>
+          {/* 1. Tahun Penilaian */}
+          <TahunPenilaianSelect
+            periodes={periodeOptions}
+            value={selectedTahun ?? activeTahun}
+            activeTahun={activeTahun}
+            onValueChange={(tahun) => onSelectTahun?.(tahun)}
+            isLoading={isLoadingPeriodes}
+          />
 
           {/* 2. Filter SKPD / OPD Pengampu */}
           <div className='space-y-1.5'>

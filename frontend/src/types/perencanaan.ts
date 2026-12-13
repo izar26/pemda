@@ -86,6 +86,14 @@ export interface PeriodeFormData {
   keterangan?: string
 }
 
+export interface PeriodeOptionItem {
+  id: string
+  tahun_penilaian: number
+  nama: string
+  rentang_tahun: string
+  status: string
+}
+
 export interface PeriodeFilterParams {
   search?: string
   status?: string

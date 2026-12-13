@@ -28,14 +28,16 @@ class LaporanIkuExcelExporter
      */
     public function export(array $report): StreamedResponse
     {
+        $isAllOpd = (bool) ($report['is_all_opd'] ?? false) || (($report['opd']['id'] ?? null) === 'all');
         $opdNama = (string) ($report['opd']['nama'] ?? 'OPD');
         $tahunVal = (string) ($report['periode']['tahun'] ?? date('Y'));
         $triwulanVal = (int) $report['triwulan'];
-        $cleanOpd = preg_replace('/[^a-zA-Z0-9_\-]/', '_', $opdNama);
+        $cleanOpd = $isAllOpd ? 'Semua_OPD' : preg_replace('/[^a-zA-Z0-9_\-]/', '_', $opdNama);
         $filename = sprintf('Laporan_IKU_%s_%s_TW%d_%s.xlsx', $cleanOpd, $tahunVal, $triwulanVal, date('Ymd_His'));
 
-        return new StreamedResponse(function () use ($report) {
-            $options = $this->buildSheetOptions();
+        return new StreamedResponse(function () use ($report, $isAllOpd) {
+            $options = $this->buildSheetOptions($isAllOpd);
+            $totalCols = $isAllOpd ? 17 : 16;
             $writer = new Writer($options);
             $writer->openToFile('php://output');
             $writer->getCurrentSheet()->setName('Laporan Manajemen Risiko');
@@ -114,7 +116,7 @@ class LaporanIkuExcelExporter
                 ->withBorder($cellBorder);
 
             $writer->addRow($this->styledRow(
-                array_merge(['LAPORAN HASIL PEMANTAUAN MANAJEMEN RISIKO'], array_fill(0, 15, '')),
+                array_merge(['LAPORAN HASIL PEMANTAUAN MANAJEMEN RISIKO'], array_fill(0, $totalCols - 1, '')),
                 $titleStyle,
                 30.0
             ));
@@ -122,10 +124,12 @@ class LaporanIkuExcelExporter
 
             $opdText = (string) ($report['opd']['nama'] ?? '-');
             $periodeText = ': '.($report['periode']['nama'] ?? (string) ($report['periode']['tahun'] ?? '-'));
-            $pjText = ': '.($report['penanggung_jawab'] ?: '-');
+            $pjNama = (string) ($report['penanggung_jawab'] ?: '-');
+            $pjNip = $report['penanggung_jawab_nip'] ?? null;
+            $pjText = ': '.$pjNama.($pjNip ? " (NIP. {$pjNip})" : '');
             $twText = ': '.($report['triwulan_label'] ?? "Triwulan {$report['triwulan']}");
 
-            $writer->addRow(new Row([
+            $metaRow1 = [
                 Cell::fromValue('Perangkat Daerah / Unit Kerja', $metaLabelStyle),
                 Cell::fromValue('', $metaLabelStyle),
                 Cell::fromValue(':', $metaColonStyle),
@@ -142,7 +146,11 @@ class LaporanIkuExcelExporter
                 Cell::fromValue($pjText, $metaValueStyle),
                 Cell::fromValue('', $metaValueStyle),
                 Cell::fromValue('', $metaValueStyle),
-            ], 22.0));
+            ];
+            if ($isAllOpd) {
+                $metaRow1[] = Cell::fromValue('', $metaValueStyle);
+            }
+            $writer->addRow(new Row($metaRow1, 22.0));
 
             $writer->addRow(new Row([
                 Cell::fromValue(''),
@@ -166,7 +174,7 @@ class LaporanIkuExcelExporter
             $kpiRose = $kpiBaseLabelStyle->withBackgroundColor(Color::rgb(255, 241, 242));
             $kpiBlue = $kpiBaseLabelStyle->withBackgroundColor(Color::rgb(239, 246, 255));
 
-            $writer->addRow(new Row([
+            $kpiRow = [
                 Cell::fromValue('Jumlah IKU dipantau', $kpiSlate),
                 Cell::fromValue('', $kpiSlate),
                 Cell::fromValue((int) ($summary['total_iku'] ?? 0), $kpiValueStyle),
@@ -183,31 +191,55 @@ class LaporanIkuExcelExporter
                 Cell::fromValue((int) ($summary['risiko_tidak_terjadi'] ?? 0), $kpiValueStyle),
                 Cell::fromValue('', $kpiValueStyle),
                 Cell::fromValue('', $kpiValueStyle),
-            ], 30.0));
+            ];
+            if ($isAllOpd) {
+                $kpiRow[] = Cell::fromValue('', $kpiValueStyle);
+            }
+            $writer->addRow(new Row($kpiRow, 30.0));
 
             $writer->addRow(new Row([], 10.0));
 
-            $headers = [
-                'No.',
-                'Sasaran Perangkat Daerah',
-                'Indikator Kinerja Utama (IKU)',
-                'Satuan',
-                'Target',
-                'Realisasi',
-                'Capaian IKU (%)',
-                'Status Capaian',
-                'Hambatan/Kendala Pencapaian',
-                'Risiko Teridentifikasi',
-                'Keterjadian Risiko? (Ya/Tidak)',
-                'Uraian Keterjadian Risiko / Kondisi Aktual',
-                'Dampak terhadap IKU/Tujuan',
-                'Pengendalian/Mitigasi yang Dilaksanakan',
-                'Rencana Tindak Lanjut',
-                'PIC dan Batas Waktu',
-            ];
+            $headers = $isAllOpd
+                ? [
+                    'No.',
+                    'Perangkat Daerah (OPD)',
+                    'Sasaran Perangkat Daerah',
+                    'Indikator Kinerja Utama (IKU)',
+                    'Satuan',
+                    'Target',
+                    'Realisasi',
+                    'Capaian IKU (%)',
+                    'Status Capaian',
+                    'Hambatan/Kendala Pencapaian',
+                    'Risiko Teridentifikasi',
+                    'Keterjadian Risiko? (Ya/Tidak)',
+                    'Uraian Keterjadian Risiko / Kondisi Aktual',
+                    'Dampak terhadap IKU/Tujuan',
+                    'Pengendalian/Mitigasi yang Dilaksanakan',
+                    'Rencana Tindak Lanjut',
+                    'PIC dan Batas Waktu',
+                ]
+                : [
+                    'No.',
+                    'Sasaran Perangkat Daerah',
+                    'Indikator Kinerja Utama (IKU)',
+                    'Satuan',
+                    'Target',
+                    'Realisasi',
+                    'Capaian IKU (%)',
+                    'Status Capaian',
+                    'Hambatan/Kendala Pencapaian',
+                    'Risiko Teridentifikasi',
+                    'Keterjadian Risiko? (Ya/Tidak)',
+                    'Uraian Keterjadian Risiko / Kondisi Aktual',
+                    'Dampak terhadap IKU/Tujuan',
+                    'Pengendalian/Mitigasi yang Dilaksanakan',
+                    'Rencana Tindak Lanjut',
+                    'PIC dan Batas Waktu',
+                ];
             $writer->addRow($this->styledRow($headers, $tableHeaderStyle, 54.0));
 
-            $centerCols = [0, 3, 4, 5, 6, 7, 10];
+            $centerCols = $isAllOpd ? [0, 4, 5, 6, 7, 8, 11] : [0, 3, 4, 5, 6, 7, 10];
             $buildDataRow = function (array $vals) use ($centerCols, $dataCenterStyle, $dataLeftStyle): Row {
                 $cells = [];
                 foreach ($vals as $colIdx => $val) {
@@ -219,7 +251,10 @@ class LaporanIkuExcelExporter
             };
 
             if (empty($report['items'])) {
-                $writer->addRow($buildDataRow(['1', 'Belum ada IKU pada Form 2B OPD periode ini', '-', '-', '-', '-', '0%', '-', '-', '-', '-', '-', '-', '-', '-', '-']));
+                $emptyRow = $isAllOpd
+                    ? ['1', '-', 'Belum ada IKU pada Form 2B OPD periode ini', '-', '-', '-', '-', '0%', '-', '-', '-', '-', '-', '-', '-', '-', '-']
+                    : ['1', 'Belum ada IKU pada Form 2B OPD periode ini', '-', '-', '-', '-', '0%', '-', '-', '-', '-', '-', '-', '-', '-', '-'];
+                $writer->addRow($buildDataRow($emptyRow));
             } else {
                 foreach ($report['items'] as $item) {
                     $keterjadianLabel = match ($item['keterjadian_risiko'] ?? null) {
@@ -231,8 +266,14 @@ class LaporanIkuExcelExporter
                         ? rtrim(rtrim(number_format((float) $item['capaian_persen'], 2, '.', ''), '0'), '.').'%'
                         : '0%';
 
-                    $writer->addRow($buildDataRow([
+                    $rowVals = [
                         $item['no'],
+                    ];
+                    if ($isAllOpd) {
+                        $rowVals[] = $item['opd_nama'] ?? '-';
+                    }
+                    array_push(
+                        $rowVals,
                         $item['sasaran'] ?? '-',
                         $item['indikator'] ?? '-',
                         $item['satuan'] ?? '-',
@@ -248,7 +289,8 @@ class LaporanIkuExcelExporter
                         $item['pengendalian_dilaksanakan'] ?? '-',
                         $item['rencana_tindak_lanjut'] ?? '-',
                         $item['pic_batas_waktu'] ?? '-',
-                    ]));
+                    );
+                    $writer->addRow($buildDataRow($rowVals));
                 }
             }
 
@@ -261,21 +303,24 @@ class LaporanIkuExcelExporter
         ]);
     }
 
-    private function buildSheetOptions(): Options
+    private function buildSheetOptions(bool $isAllOpd = false): Options
     {
         $options = new Options;
-        $widths = [6, 26, 32, 13, 14, 14, 15, 18, 28, 30, 18, 32, 28, 30, 30, 24];
+        $widths = $isAllOpd
+            ? [6, 28, 26, 32, 13, 14, 14, 15, 18, 28, 30, 18, 32, 28, 30, 30, 24]
+            : [6, 26, 32, 13, 14, 14, 15, 18, 28, 30, 18, 32, 28, 30, 30, 24];
         foreach ($widths as $colIdx => $width) {
             $options->setColumnWidth((float) $width, $colIdx + 1);
         }
 
-        $options->mergeCells(0, 1, 15, 1);
+        $lastCol = $isAllOpd ? 16 : 15;
+        $options->mergeCells(0, 1, $lastCol, 1);
         $options->mergeCells(0, 3, 1, 3);
         $options->mergeCells(3, 3, 5, 3);
         $options->mergeCells(6, 3, 7, 3);
         $options->mergeCells(8, 3, 10, 3);
         $options->mergeCells(11, 3, 12, 3);
-        $options->mergeCells(13, 3, 15, 3);
+        $options->mergeCells(13, 3, $lastCol, 3);
         $options->mergeCells(6, 4, 7, 4);
         $options->mergeCells(8, 4, 10, 4);
 
@@ -285,7 +330,7 @@ class LaporanIkuExcelExporter
         $options->mergeCells(6, 6, 7, 6);
         $options->mergeCells(8, 6, 9, 6);
         $options->mergeCells(10, 6, 11, 6);
-        $options->mergeCells(13, 6, 15, 6);
+        $options->mergeCells(13, 6, $lastCol, 6);
 
         return $options;
     }

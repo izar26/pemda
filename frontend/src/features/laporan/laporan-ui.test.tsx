@@ -8,6 +8,7 @@ import { LaporanDocumentWrapper } from './components/laporan-document-wrapper'
 import { LaporanFilterBar } from './components/laporan-filter-bar'
 import { LaporanFormNavigator } from './components/laporan-form-navigator'
 import { LaporanTable3C } from './components/laporan-table-3c'
+import { LaporanTableRca } from './components/laporan-table-rca'
 
 function makeSampleLaporan(overrides?: Partial<LaporanData>): LaporanData {
   return {
@@ -110,7 +111,9 @@ describe('Laporan UI Components', () => {
     )
 
     await expect.element(screen.getByText('Pilih Formulir Laporan')).toBeVisible()
-    await expect.element(screen.getByText('Tahun Anggaran & Format')).toBeVisible()
+    await expect.element(screen.getByText('Tahun Penilaian')).toBeVisible()
+    const tahunSelect = screen.getByRole('combobox', { name: 'Tahun Penilaian' })
+    await expect.element(tahunSelect).toBeEnabled()
     await expect
       .element(screen.getByText('Perangkat Daerah (OPD)'))
       .not.toBeInTheDocument()
@@ -239,5 +242,70 @@ describe('Laporan UI Components', () => {
     expect(pemilikHeader?.className).toContain('print:w-[10%]')
     await expect.element(form3cScreen.getByText('Perencanaan')).toBeVisible()
     await expect.element(form3cScreen.getByText('Kepala SKPD')).toBeVisible()
+  })
+
+  it('numbers RCA rows sequentially 1..N regardless of source item nomor_urut', async () => {
+    const rcaScreen = await render(
+      <LaporanTableRca
+        data={[
+          {
+            id: 'rca-1',
+            source_type: '3b',
+            identifikasi_risiko_opd_item_id: 'i-1',
+            why_1: 'Why A',
+            akar_penyebab: 'Root A',
+            jenis_penyebab: 'Man',
+            kegiatan_pengendalian: 'Control A',
+            item: {
+              id: 'i-1',
+              nomor_urut: 4,
+              kode_risiko: 'RSO.26.DISKOMINFO.RS.004',
+              pernyataan_risiko: 'Risiko Strategis 4',
+              sifat_risiko: 'C',
+            },
+          },
+          {
+            id: 'rca-2',
+            source_type: '3c',
+            identifikasi_risiko_opd_operasional_item_id: 'i-2',
+            why_1: 'Why B',
+            akar_penyebab: 'Root B',
+            jenis_penyebab: 'Method',
+            kegiatan_pengendalian: 'Control B',
+            item: {
+              id: 'i-2',
+              nomor_urut: 1,
+              kode_risiko: 'ROO.26.DISKOMINFO.RO.001',
+              pernyataan_risiko: 'Risiko Operasional 1',
+              sifat_risiko: 'C',
+            },
+          },
+          {
+            id: 'rca-3',
+            source_type: '3c',
+            identifikasi_risiko_opd_operasional_item_id: 'i-3',
+            why_1: 'Why C',
+            akar_penyebab: 'Root C',
+            jenis_penyebab: 'Method',
+            kegiatan_pengendalian: 'Control C',
+            item: {
+              id: 'i-3',
+              nomor_urut: 2,
+              kode_risiko: 'ROO.26.DISKOMINFO.RO.002',
+              pernyataan_risiko: 'Risiko Operasional 2',
+              sifat_risiko: 'C',
+            },
+          },
+        ]}
+      />
+    )
+
+    const bodyRows = Array.from(document.querySelectorAll('tbody tr'))
+    expect(bodyRows).toHaveLength(3)
+    const firstColCells = bodyRows.map((row) =>
+      row.querySelector('td')?.textContent?.trim()
+    )
+    expect(firstColCells).toEqual(['1', '2', '3'])
+    await expect.element(rcaScreen.getByText('Risiko Strategis 4')).toBeVisible()
   })
 })

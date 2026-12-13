@@ -7,6 +7,7 @@ import { LaporanIkuFeature } from './index'
 import type { LaporanIkuData } from '@/types/laporan-iku'
 
 const mockGetActivePeriode = vi.fn()
+const mockGetPeriodeOptions = vi.fn()
 const mockGetOpds = vi.fn()
 const mockGetLaporanIku = vi.fn()
 const mockSaveLaporanIku = vi.fn()
@@ -36,6 +37,7 @@ vi.mock('@/components/profile-dropdown', () => ({
 vi.mock('@/services/perencanaan-service', () => ({
   perencanaanService: {
     getActivePeriode: (...args: unknown[]) => mockGetActivePeriode(...args),
+    getPeriodeOptions: (...args: unknown[]) => mockGetPeriodeOptions(...args),
   },
 }))
 
@@ -154,7 +156,24 @@ describe('LaporanIkuFeature', () => {
       id: 'per-1',
       nama_periode: 'RPJMD 2026 - 2030',
       tahun_penilaian: 2026,
+      status: 'aktif',
     })
+    mockGetPeriodeOptions.mockResolvedValue([
+      {
+        id: 'per-1',
+        tahun_penilaian: 2026,
+        nama: 'RPJMD 2026 - 2030',
+        rentang_tahun: '2026 - 2030',
+        status: 'aktif',
+      },
+      {
+        id: 'per-0',
+        tahun_penilaian: 2025,
+        nama: 'RPJMD 2021 - 2025',
+        rentang_tahun: '2021 - 2025',
+        status: 'arsip',
+      },
+    ])
     mockGetOpds.mockResolvedValue([
       { id: 'opd-1', nama: 'Dinas Kesehatan', kode: 'DINKES' },
     ])
@@ -366,5 +385,20 @@ describe('LaporanIkuFeature', () => {
     expect(
       page.getByRole('button', { name: 'Simpan Laporan' }).query()
     ).toBeNull()
+    expect(
+      page.getByRole('button', { name: /Cetak/i }).query()
+    ).toBeNull()
+    expect(mockGetLaporanIku).toHaveBeenCalledWith(
+      expect.objectContaining({ opd_id: 'all', tahun: 2026, triwulan: 1 })
+    )
+
+    // Tahun Penilaian selector is enabled and allows switching to 2025
+    const tahunTrigger = page.getByRole('combobox', { name: 'Tahun Penilaian' })
+    await expect.element(tahunTrigger).toBeEnabled()
+    await userEvent.click(tahunTrigger)
+    await userEvent.click(page.getByRole('option', { name: '2025' }))
+    expect(mockGetLaporanIku).toHaveBeenCalledWith(
+      expect.objectContaining({ tahun: 2025 })
+    )
   })
 })

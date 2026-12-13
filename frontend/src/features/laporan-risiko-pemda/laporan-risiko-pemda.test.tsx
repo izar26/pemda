@@ -58,6 +58,27 @@ vi.mock('@/services/opd-service', () => ({
   },
 }))
 
+vi.mock('@/services/perencanaan-service', () => ({
+  perencanaanService: {
+    getPeriodeOptions: vi.fn().mockResolvedValue([
+      {
+        id: 'periode-2027',
+        tahun_penilaian: 2027,
+        nama: 'RPJMD 2026-2030',
+        rentang_tahun: '2026 - 2030',
+        status: 'aktif',
+      },
+      {
+        id: 'periode-2026',
+        tahun_penilaian: 2026,
+        nama: 'RPJMD 2026-2030',
+        rentang_tahun: '2026 - 2030',
+        status: 'tidak_aktif',
+      },
+    ]),
+  },
+}))
+
 const mockReportData: LaporanRisikoPemdaData = {
   meta: {
     nama_pemda: 'Pemerintah Kabupaten Cianjur',
@@ -257,7 +278,8 @@ describe('Laporan Risiko Seluruh OPD (Bapperida)', () => {
     await expect
       .element(screen.getByText('SKPD Pengampu (OPD)'))
       .toBeInTheDocument()
-    expect(screen.getByText('2027 — RPJMD 2026-2030 (Aktif)').query()).toBeNull()
+    const tahunTrigger = screen.getByRole('combobox', { name: 'Tahun Penilaian' })
+    await expect.element(tahunTrigger).toBeEnabled()
     expect(laporanRisikoPemdaService.getReport).toHaveBeenCalledWith({})
 
     await expect
@@ -286,5 +308,11 @@ describe('Laporan Risiko Seluruh OPD (Bapperida)', () => {
       screen.getByRole('button', { name: /Unduh Excel/i })
     )
     expect(laporanRisikoPemdaService.exportExcel).toHaveBeenCalledTimes(1)
+
+    await userEvent.click(tahunTrigger)
+    await userEvent.click(screen.getByRole('option', { name: '2026' }))
+    expect(laporanRisikoPemdaService.getReport).toHaveBeenCalledWith({
+      tahun: 2026,
+    })
   })
 })

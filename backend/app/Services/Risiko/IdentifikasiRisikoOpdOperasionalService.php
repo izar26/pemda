@@ -263,12 +263,13 @@ class IdentifikasiRisikoOpdOperasionalService
                 $singkatanOpd = $dokumen->singkatan_opd ?: ($opd?->singkatan ?: 'OPD');
             }
 
+            $kepalaResolved = $opd ? app(KepalaOpdResolver::class)->resolve($opd) : ['nama' => null, 'nip' => null, 'jabatan' => 'Kepala Perangkat Daerah'];
             $dokumen->master_urusan_pemerintahan_id = $urusanId;
             $dokumen->nama_pemda = $data['nama_pemda'] ?? $dokumen->nama_pemda ?? 'Pemerintah Kabupaten Cianjur';
             $dokumen->singkatan_opd = strtoupper(trim((string) $singkatanOpd));
-            $dokumen->nama_kepala_opd = $data['nama_kepala_opd'] ?? $dokumen->nama_kepala_opd ?? $opd?->kepala;
-            $dokumen->nip_kepala_opd = $data['nip_kepala_opd'] ?? $dokumen->nip_kepala_opd;
-            $dokumen->jabatan_kepala_opd = $data['jabatan_kepala_opd'] ?? $dokumen->jabatan_kepala_opd ?? 'Kepala Perangkat Daerah';
+            $dokumen->nama_kepala_opd = $data['nama_kepala_opd'] ?? $dokumen->nama_kepala_opd ?? $kepalaResolved['nama'];
+            $dokumen->nip_kepala_opd = $data['nip_kepala_opd'] ?? $dokumen->nip_kepala_opd ?? $kepalaResolved['nip'];
+            $dokumen->jabatan_kepala_opd = $data['jabatan_kepala_opd'] ?? $dokumen->jabatan_kepala_opd ?? $kepalaResolved['jabatan'];
 
             if ($isNew) {
                 $dokumen->created_by = $user?->id;

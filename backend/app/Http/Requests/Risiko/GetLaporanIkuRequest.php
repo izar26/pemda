@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Http\Requests\Risiko;
 
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Support\Str;
 
 class GetLaporanIkuRequest extends FormRequest
 {
@@ -39,7 +40,15 @@ class GetLaporanIkuRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'opd_id' => ['nullable', 'string', 'uuid'],
+            'opd_id' => [
+                'nullable',
+                'string',
+                function (string $attribute, mixed $value, \Closure $fail): void {
+                    if ($value !== 'all' && ! Str::isUuid((string) $value)) {
+                        $fail('Perangkat Daerah (OPD) yang dipilih tidak valid.');
+                    }
+                },
+            ],
             'tahun' => ['nullable', 'integer', 'min:2020', 'max:2099'],
             'triwulan' => ['nullable', 'integer', 'in:1,2,3,4'],
         ];

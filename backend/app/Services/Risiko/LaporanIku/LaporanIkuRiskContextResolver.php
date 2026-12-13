@@ -9,6 +9,7 @@ use App\Models\Perencanaan\PeriodePenilaian;
 use App\Models\Risiko\StatusKejadianRisikoOpd;
 use App\Models\User;
 use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
@@ -60,6 +61,32 @@ class LaporanIkuRiskContextResolver
         }
 
         return $opd;
+    }
+
+    /**
+     * Resolve all accessible active OPDs when viewing consolidated "Semua OPD" Laporan IKU.
+     *
+     * @return Collection<int, Opd>
+     */
+    public function resolveTargetOpds(User $user): Collection
+    {
+        if ($user->isRestrictedToOpd()) {
+            throw new AuthorizationException('Anda tidak memiliki akses untuk melihat Laporan IKU seluruh Perangkat Daerah.');
+        }
+
+        $query = Opd::where('is_active', true)
+            ->orderBy('urutan')
+            ->orderBy('nama');
+
+        if ($user->isScopedAuditor()) {
+            $assignedIds = $user->activeAssignedOpdIds();
+            if ($assignedIds === []) {
+                throw new AuthorizationException('Akun Evaluator Anda belum memiliki penugasan Perangkat Daerah binaan.');
+            }
+            $query->whereIn('id', $assignedIds);
+        }
+
+        return $query->get();
     }
 
     public function resolvePeriode(?int $tahun): PeriodePenilaian

@@ -87,6 +87,28 @@ class PeriodePenilaianController extends Controller
     }
 
     /**
+     * Get lightweight list of all evaluation periods for report year selectors.
+     * Open to all authenticated users so every report role can switch assessment years.
+     */
+    public function options(): JsonResponse
+    {
+        $periodes = PeriodePenilaian::orderByDesc('tahun_penilaian')
+            ->get()
+            ->map(fn (PeriodePenilaian $periode) => [
+                'id' => (string) $periode->id,
+                'tahun_penilaian' => (int) $periode->tahun_penilaian,
+                'nama' => (string) $periode->nama_periode,
+                'rentang_tahun' => $periode->rentang_tahun !== '' ? $periode->rentang_tahun : (string) $periode->tahun_penilaian,
+                'status' => (string) $periode->status,
+            ])
+            ->values();
+
+        return response()->json([
+            'data' => $periodes,
+        ]);
+    }
+
+    /**
      * Get summary KPI statistics for evaluation periods.
      */
     public function stats(Request $request): JsonResponse

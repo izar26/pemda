@@ -70,7 +70,7 @@ export function LaporanTableRca({ data }: LaporanTableRcaProps) {
                 return (
                   <tr key={rca.id} className='hover:bg-muted/20'>
                     <td className='p-2.5 text-center font-mono text-muted-foreground'>
-                      {item?.nomor_urut || idx + 1}
+                      {idx + 1}
                     </td>
                     <td className='space-y-1 p-2.5 align-top'>
                       <LaporanRiskCodeBadge

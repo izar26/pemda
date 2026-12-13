@@ -6,6 +6,7 @@ namespace App\Services\Risiko;
 
 use App\Models\Opd;
 use App\Models\Perencanaan\IndikatorPenilaian;
+use App\Models\Perencanaan\PeriodePenilaian;
 use App\Models\Risiko\KonteksPenilaian;
 use App\Models\Risiko\LaporanIkuItem;
 use App\Models\Risiko\LaporanIkuMonitor;
@@ -31,19 +32,141 @@ class LaporanIkuService
         protected LaporanIkuCapaianCalculator $calculator,
         protected LaporanIkuRiskContextResolver $riskContextResolver,
         protected LaporanIkuExcelExporter $excelExporter,
+        protected KepalaOpdResolver $kepalaResolver,
     ) {}
 
     /**
-     * Retrieve Laporan IKU monitoring data for OPD, period, and quarter.
+     * Retrieve Laporan IKU monitoring data for OPD (or all accessible OPDs when opdId === 'all'), period, and quarter.
      *
      * @return array<string, mixed>
      */
     public function getLaporan(?string $opdId, ?int $tahun, int $triwulan, User $user): array
     {
-        $opd = $this->riskContextResolver->resolveOpd($opdId, $user);
         $periode = $this->riskContextResolver->resolvePeriode($tahun);
         $resolvedTriwulan = ($triwulan >= 1 && $triwulan <= 4) ? $triwulan : 1;
 
+        if ($opdId === 'all') {
+            return $this->getConsolidatedLaporan($periode, $resolvedTriwulan, $user);
+        }
+
+        $opd = $this->riskContextResolver->resolveOpd($opdId, $user);
+        $bundle = $this->buildOpdIkuBundle($opd, $periode, $resolvedTriwulan);
+
+        $kepalaResolved = $this->kepalaResolver->resolve($opd, $periode);
+        $penanggungJawab = $bundle['monitor']?->penanggung_jawab
+            ?: ($kepalaResolved['nama'] ?? '');
+        $penanggungJawabNip = $kepalaResolved['nip'];
+
+        $isPeriodEditable = $periode->status === 'aktif' && ! $periode->isExpired();
+
+        return [
+            'is_all_opd' => false,
+            'opd' => [
+                'id' => (string) $opd->id,
+                'nama' => $opd->nama,
+                'kode' => $opd->kode,
+                'kepala' => $kepalaResolved['nama'] ?? $opd->kepala,
+                'nip_kepala' => $penanggungJawabNip,
+            ],
+            'periode' => $this->formatPeriodePayload($periode),
+            'available_periodes' => $this->getAvailablePeriodes(),
+            'triwulan' => $resolvedTriwulan,
+            'triwulan_label' => self::TRIWULAN_LABELS[$resolvedTriwulan],
+            'penanggung_jawab' => $penanggungJawab,
+            'penanggung_jawab_nip' => $penanggungJawabNip,
+            'has_form_2b' => $bundle['has_form_2b'],
+            'summary' => $bundle['summary'],
+            'permissions' => [
+                'can_edit' => $isPeriodEditable && $this->canEdit($user, $opd),
+                'can_export' => $this->canExport($user),
+            ],
+            'items' => $bundle['rows'],
+            'risk_options' => $bundle['risk_options'],
+            'updated_at' => $bundle['monitor']?->updated_at?->toIso8601String(),
+        ];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    protected function getConsolidatedLaporan(PeriodePenilaian $periode, int $triwulan, User $user): array
+    {
+        $opds = $this->riskContextResolver->resolveTargetOpds($user);
+
+        $allRows = [];
+        $totalIku = 0;
+        $ikuTercapai = 0;
+        $risikoTerjadi = 0;
+        $risikoTidakTerjadi = 0;
+        $hasAnyForm2b = false;
+        $latestUpdatedAt = null;
+        $no = 1;
+
+        foreach ($opds as $opd) {
+            $bundle = $this->buildOpdIkuBundle($opd, $periode, $triwulan);
+            if ($bundle['has_form_2b']) {
+                $hasAnyForm2b = true;
+            }
+            $totalIku += $bundle['summary']['total_iku'];
+            $ikuTercapai += $bundle['summary']['iku_tercapai'];
+            $risikoTerjadi += $bundle['summary']['risiko_terjadi'];
+            $risikoTidakTerjadi += $bundle['summary']['risiko_tidak_terjadi'];
+
+            if ($bundle['monitor']?->updated_at && ($latestUpdatedAt === null || $bundle['monitor']->updated_at->gt($latestUpdatedAt))) {
+                $latestUpdatedAt = $bundle['monitor']->updated_at;
+            }
+
+            foreach ($bundle['rows'] as $row) {
+                $row['no'] = $no++;
+                $allRows[] = $row;
+            }
+        }
+
+        return [
+            'is_all_opd' => true,
+            'opd' => [
+                'id' => 'all',
+                'nama' => 'Semua Perangkat Daerah (OPD)',
+                'kode' => '-',
+                'kepala' => null,
+                'nip_kepala' => null,
+            ],
+            'periode' => $this->formatPeriodePayload($periode),
+            'available_periodes' => $this->getAvailablePeriodes(),
+            'triwulan' => $triwulan,
+            'triwulan_label' => self::TRIWULAN_LABELS[$triwulan],
+            'penanggung_jawab' => 'Seluruh Kepala OPD',
+            'penanggung_jawab_nip' => null,
+            'has_form_2b' => $hasAnyForm2b,
+            'summary' => [
+                'total_iku' => $totalIku,
+                'iku_tercapai' => $ikuTercapai,
+                'risiko_terjadi' => $risikoTerjadi,
+                'risiko_tidak_terjadi' => $risikoTidakTerjadi,
+            ],
+            'permissions' => [
+                'can_edit' => false,
+                'can_export' => $this->canExport($user),
+            ],
+            'items' => $allRows,
+            'risk_options' => [],
+            'updated_at' => $latestUpdatedAt?->toIso8601String(),
+        ];
+    }
+
+    /**
+     * Build IKU rows, summary counts, and risk options for a single OPD.
+     *
+     * @return array{
+     *     monitor: ?LaporanIkuMonitor,
+     *     has_form_2b: bool,
+     *     rows: array<int, array<string, mixed>>,
+     *     risk_options: array<int, array<string, mixed>>,
+     *     summary: array{total_iku: int, iku_tercapai: int, risiko_terjadi: int, risiko_tidak_terjadi: int}
+     * }
+     */
+    protected function buildOpdIkuBundle(Opd $opd, PeriodePenilaian $periode, int $resolvedTriwulan): array
+    {
         $konteks2B = KonteksPenilaian::where('opd_id', $opd->id)
             ->where('periode_penilaian_id', $periode->id)
             ->with(['tujuan', 'sasarans', 'indikators.sasaran'])
@@ -151,6 +274,9 @@ class LaporanIkuService
 
             $rows[] = [
                 'no' => $idx + 1,
+                'opd_id' => (string) $opd->id,
+                'opd_nama' => $opd->nama,
+                'opd_kode' => $opd->kode,
                 'indikator_penilaian_id' => (string) $ind->id,
                 'sasaran_penilaian_id' => (string) $ind->sasaran_penilaian_id,
                 'sasaran' => $ind->sasaran?->sasaran ?? ($sasaranMap[(string) $ind->sasaran_penilaian_id] ?? '-'),
@@ -184,47 +310,54 @@ class LaporanIkuService
             ];
         }
 
-        $kepalaUser = User::where('opd_id', $opd->id)
-            ->where('jabatan', 'Kepala OPD')
-            ->first();
-        $penanggungJawab = $monitor?->penanggung_jawab
-            ?: ($kepalaUser?->name ?? $opd->kepala ?? '');
-
         return [
-            'opd' => [
-                'id' => (string) $opd->id,
-                'nama' => $opd->nama,
-                'kode' => $opd->kode,
-                'kepala' => $opd->kepala,
-            ],
-            'periode' => [
-                'id' => (string) $periode->id,
-                'nama' => $periode->nama_periode,
-                'tahun' => $periode->tahun_penilaian,
-                'rentang_tahun' => "{$periode->tahun_mulai} - {$periode->tahun_akhir}",
-                'fase_waktu' => $periode->resolveTimePhase(),
-                'is_masa_toleransi' => $periode->isInTolerance(),
-                'is_kadaluarsa' => $periode->isExpired(),
-                'batas_akhir_efektif' => $periode->getEffectiveEndDate()?->format('Y-m-d'),
-            ],
-            'triwulan' => $resolvedTriwulan,
-            'triwulan_label' => self::TRIWULAN_LABELS[$resolvedTriwulan],
-            'penanggung_jawab' => $penanggungJawab,
+            'monitor' => $monitor,
             'has_form_2b' => $konteks2B !== null,
+            'rows' => $rows,
+            'risk_options' => $riskOptions,
             'summary' => [
                 'total_iku' => count($rows),
                 'iku_tercapai' => $ikuTercapai,
                 'risiko_terjadi' => $risikoTerjadi,
                 'risiko_tidak_terjadi' => $risikoTidakTerjadi,
             ],
-            'permissions' => [
-                'can_edit' => ! $periode->isExpired() && $this->canEdit($user, $opd),
-                'can_export' => $this->canExport($user),
-            ],
-            'items' => $rows,
-            'risk_options' => $riskOptions,
-            'updated_at' => $monitor?->updated_at?->toIso8601String(),
         ];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    protected function formatPeriodePayload(PeriodePenilaian $periode): array
+    {
+        return [
+            'id' => (string) $periode->id,
+            'nama' => $periode->nama_periode,
+            'tahun' => $periode->tahun_penilaian,
+            'rentang_tahun' => "{$periode->tahun_mulai} - {$periode->tahun_akhir}",
+            'status' => (string) $periode->status,
+            'fase_waktu' => $periode->resolveTimePhase(),
+            'is_masa_toleransi' => $periode->isInTolerance(),
+            'is_kadaluarsa' => $periode->isExpired(),
+            'batas_akhir_efektif' => $periode->getEffectiveEndDate()?->format('Y-m-d'),
+        ];
+    }
+
+    /**
+     * @return array<int, array<string, mixed>>
+     */
+    protected function getAvailablePeriodes(): array
+    {
+        return PeriodePenilaian::orderByDesc('tahun_penilaian')
+            ->get()
+            ->map(fn (PeriodePenilaian $periode) => [
+                'id' => (string) $periode->id,
+                'tahun_penilaian' => (int) $periode->tahun_penilaian,
+                'nama' => (string) $periode->nama_periode,
+                'rentang_tahun' => $periode->rentang_tahun !== '' ? $periode->rentang_tahun : (string) $periode->tahun_penilaian,
+                'status' => (string) $periode->status,
+            ])
+            ->values()
+            ->all();
     }
 
     /**
@@ -290,10 +423,8 @@ class LaporanIkuService
             }
             $resolvedPenanggungJawab = $this->calculator->cleanText($data['penanggung_jawab'] ?? null);
             if ($resolvedPenanggungJawab === null) {
-                $kepalaUser = User::where('opd_id', $opd->id)
-                    ->where('jabatan', 'Kepala OPD')
-                    ->first();
-                $resolvedPenanggungJawab = $this->calculator->cleanText($kepalaUser?->name ?? $opd->kepala);
+                $kepalaResolved = $this->kepalaResolver->resolve($opd, $periode);
+                $resolvedPenanggungJawab = $this->calculator->cleanText($kepalaResolved['nama']);
             }
             $monitor->penanggung_jawab = $resolvedPenanggungJawab;
             $monitor->updated_by = $user->id;

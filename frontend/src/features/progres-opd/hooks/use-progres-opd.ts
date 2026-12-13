@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { toast } from 'sonner'
+import { usePeriodeOptions } from '@/hooks/use-periode-status'
 import { progresOpdService } from '@/services/progres-opd-service'
 import type {
   ProgresOpdItem,
@@ -10,6 +11,9 @@ import type {
 } from '@/types/progres-opd'
 
 export function useProgresOpd() {
+  const [selectedTahun, setSelectedTahun] = useState<number | undefined>(
+    undefined
+  )
   const [selectedKategori, setSelectedKategori] = useState<string>('all')
   const [progressStage, setProgressStage] =
     useState<ProgresOpdStageFilter>('all')
@@ -28,6 +32,9 @@ export function useProgresOpd() {
 
   const queryParams = useMemo<ProgresOpdQueryParams>(() => {
     const params: ProgresOpdQueryParams = {}
+    if (selectedTahun !== undefined) {
+      params.tahun = selectedTahun
+    }
     if (selectedKategori !== 'all' && selectedKategori !== '') {
       params.kategori = selectedKategori
     }
@@ -41,7 +48,7 @@ export function useProgresOpd() {
       params.search = debouncedSearch
     }
     return params
-  }, [selectedKategori, progressStage, sortBy, debouncedSearch])
+  }, [selectedTahun, selectedKategori, progressStage, sortBy, debouncedSearch])
 
   const {
     data: report,
@@ -54,7 +61,13 @@ export function useProgresOpd() {
     staleTime: 30 * 1000,
   })
 
-  const resolvedTahun = report?.meta.periode.tahun_penilaian
+  const { periodeOptions, isLoading: isLoadingPeriodes } = usePeriodeOptions(
+    report?.meta.available_periodes
+  )
+  const activeTahun =
+    periodeOptions.find((p) => p.status === 'aktif')?.tahun_penilaian ??
+    report?.meta.periode.tahun_penilaian
+  const resolvedTahun = selectedTahun ?? report?.meta.periode.tahun_penilaian
 
   const activeOpdDetail: ProgresOpdItem | null = activeOpdId
     ? (report?.items.find((item) => item.opd_id === activeOpdId) ?? null)
@@ -98,6 +111,11 @@ export function useProgresOpd() {
     report,
     isLoadingData: isLoadingData || isFetching,
     isExporting,
+    selectedTahun: resolvedTahun,
+    setSelectedTahun,
+    activeTahun,
+    periodeOptions,
+    isLoadingPeriodes,
     selectedKategori,
     setSelectedKategori,
     progressStage,

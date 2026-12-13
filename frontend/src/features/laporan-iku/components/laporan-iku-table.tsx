@@ -22,9 +22,11 @@ import type { LaporanIkuViewMode } from './laporan-iku-toolbar'
 
 interface LaporanIkuTableProps {
   opdNama: string
+  isAllOpd?: boolean
   periodeNama: string
   triwulanLabel: string
   penanggungJawab: string
+  penanggungJawabNip?: string | null
   hasForm2B: boolean
   canEdit: boolean
   viewMode: LaporanIkuViewMode
@@ -54,9 +56,11 @@ function formatCapaianText(row: LaporanIkuItemRow): string {
 
 export function LaporanIkuTable({
   opdNama,
+  isAllOpd = false,
   periodeNama,
   triwulanLabel,
   penanggungJawab,
+  penanggungJawabNip,
   hasForm2B,
   canEdit,
   viewMode,
@@ -95,6 +99,11 @@ export function LaporanIkuTable({
             <th className='px-3 py-2.5 border-r min-w-[220px] max-w-[260px] sticky left-12 z-30 bg-muted shadow-[2px_0_6px_-2px_rgba(0,0,0,0.08)] print:static print:shadow-none'>
               Indikator Kinerja Utama (IKU)
             </th>
+            {isAllOpd && (
+              <th className='px-3 py-2.5 border-r min-w-[200px]'>
+                Perangkat Daerah (OPD)
+              </th>
+            )}
             <th className='px-3 py-2.5 border-r min-w-[200px]'>
               Sasaran Perangkat Daerah
             </th>
@@ -157,6 +166,11 @@ export function LaporanIkuTable({
                 <td className='px-3 py-2.5 border-r font-medium text-foreground leading-relaxed sticky left-12 z-10 bg-card group-hover:bg-muted/20 shadow-[2px_0_6px_-2px_rgba(0,0,0,0.08)] print:static print:shadow-none'>
                   {row.indikator}
                 </td>
+                {isAllOpd && (
+                  <td className='px-3 py-2.5 border-r font-medium text-foreground leading-relaxed'>
+                    {row.opd_nama || '-'}
+                  </td>
+                )}
                 <td className='px-3 py-2.5 border-r leading-relaxed'>
                   {row.sasaran}
                 </td>
@@ -401,9 +415,14 @@ export function LaporanIkuTable({
             <span className='text-muted-foreground block text-[11px]'>
               Penanggung Jawab
             </span>
-            <span className='font-semibold text-foreground'>
+            <span className='font-semibold text-foreground block'>
               {penanggungJawab || '-'}
             </span>
+            {penanggungJawabNip && (
+              <span className='text-[11px] text-muted-foreground font-mono block'>
+                NIP. {penanggungJawabNip}
+              </span>
+            )}
           </div>
         </div>
       </div>
@@ -482,6 +501,14 @@ export function LaporanIkuTable({
                         </span>
                         <div className='min-w-0 space-y-1'>
                           <div className='flex items-start gap-1.5 flex-wrap'>
+                            {isAllOpd && row.opd_nama && (
+                              <Badge
+                                variant='secondary'
+                                className='text-[10px] px-1.5 py-0 shrink-0'
+                              >
+                                {row.opd_nama}
+                              </Badge>
+                            )}
                             {row.kode_indikator && (
                               <Badge
                                 variant='outline'

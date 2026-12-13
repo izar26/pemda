@@ -19,7 +19,8 @@ class LaporanRisikoService
 {
     public function __construct(
         protected RiskFormRegistry $registry,
-        protected ExcelExportService $excelService
+        protected ExcelExportService $excelService,
+        protected KepalaOpdResolver $kepalaResolver
     ) {}
 
     /**
@@ -43,13 +44,11 @@ class LaporanRisikoService
 
         $isApproved = (bool) ($submission && $submission->status === PengajuanPenilaianRisiko::STATUS_APPROVED);
 
-        // 2. Tentukan pejabat penandatangan (prioritaskan pengesahan Kepala SKPD tersimpan)
-        $penandatanganNama = $submission?->kepala_opd_ttd_nama
-            ?: ($submission?->kepalaOpd?->name ?? $opd->kepala ?? '........................');
-        $penandatanganNip = $submission?->kepala_opd_ttd_nip
-            ?: ($submission?->kepalaOpd?->nip ?? '........................');
-        $penandatanganJabatan = $submission?->kepala_opd_ttd_jabatan
-            ?: ('Kepala '.$opd->nama);
+        // 2. Tentukan pejabat penandatangan (prioritaskan pengesahan Kepala SKPD tersimpan, fallback ke Pegawai/Form 2B/2C/3B)
+        $resolvedKepala = $this->kepalaResolver->resolve($opd, $periode, $submission);
+        $penandatanganNama = $resolvedKepala['nama'] ?? '........................';
+        $penandatanganNip = $resolvedKepala['nip'] ?? '........................';
+        $penandatanganJabatan = $resolvedKepala['jabatan'];
         $penandatanganTempat = $submission?->kepala_opd_ttd_tempat ?: 'Cianjur';
         $tanggalPengesahan = $submission?->kepala_opd_ttd_tanggal
             ? $submission->kepala_opd_ttd_tanggal->translatedFormat('d F Y')
@@ -84,6 +83,7 @@ class LaporanRisikoService
                 'tahun' => $periode->tahun_penilaian,
                 'nama' => $periode->nama,
             ],
+            'available_periodes' => $this->getAvailablePeriodes(),
             'audit_status' => [
                 'submission_id' => $submission?->id,
                 'status' => $submission?->status ?? PengajuanPenilaianRisiko::STATUS_DRAFT,
@@ -231,5 +231,23 @@ class LaporanRisikoService
         }
 
         return $latestPeriode;
+    }
+
+    /**
+     * @return array<int, array<string, mixed>>
+     */
+    protected function getAvailablePeriodes(): array
+    {
+        return PeriodePenilaian::orderByDesc('tahun_penilaian')
+            ->get()
+            ->map(fn (PeriodePenilaian $periode) => [
+                'id' => (string) $periode->id,
+                'tahun_penilaian' => (int) $periode->tahun_penilaian,
+                'nama' => (string) $periode->nama_periode,
+                'rentang_tahun' => $periode->rentang_tahun !== '' ? $periode->rentang_tahun : (string) $periode->tahun_penilaian,
+                'status' => (string) $periode->status,
+            ])
+            ->values()
+            ->all();
     }
 }

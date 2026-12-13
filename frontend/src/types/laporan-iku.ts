@@ -1,3 +1,5 @@
+import type { PeriodeOptionItem } from '@/types/perencanaan'
+
 export type KeterjadianRisikoValue = 'ya' | 'tidak'
 
 export interface LaporanIkuRiskOption {
@@ -27,6 +29,9 @@ export interface LaporanIkuSourceLocks {
 
 export interface LaporanIkuItemRow {
   no: number
+  opd_id?: string
+  opd_nama?: string
+  opd_kode?: string
   indikator_penilaian_id: string
   sasaran_penilaian_id: string
   sasaran: string
@@ -61,21 +66,30 @@ export interface LaporanIkuSummary {
 }
 
 export interface LaporanIkuData {
+  is_all_opd?: boolean
   opd: {
     id: string
     nama: string
     kode: string
     kepala?: string | null
+    nip_kepala?: string | null
   }
   periode: {
     id: string
     nama: string
     tahun: number
     rentang_tahun: string
+    status?: string
+    fase_waktu?: string
+    is_masa_toleransi?: boolean
+    is_kadaluarsa?: boolean
+    batas_akhir_efektif?: string | null
   }
+  available_periodes?: PeriodeOptionItem[]
   triwulan: number
   triwulan_label: string
   penanggung_jawab: string
+  penanggung_jawab_nip?: string | null
   has_form_2b: boolean
   summary: LaporanIkuSummary
   permissions: {

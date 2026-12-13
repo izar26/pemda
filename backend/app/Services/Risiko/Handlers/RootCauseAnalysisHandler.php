@@ -167,8 +167,17 @@ class RootCauseAnalysisHandler implements LaporanFormHandlerInterface, RiskFormH
     {
         $rcaItems = $this->rcaService
             ->queryRcaByOpd((string) $opd->id, (string) $periode->id)
+            ->orderBy('source_type')
             ->orderBy('id')
-            ->get();
+            ->get()
+            ->sortBy(function (RootCauseAnalysis $rca): array {
+                $sourceOrder = $rca->source_type === '3c' ? 1 : 0;
+                $item = $rca->source_type === '3c' ? $rca->itemOperasional : $rca->itemOpd;
+                $nomorUrut = (int) ($item?->nomor_urut ?? PHP_INT_MAX);
+
+                return [$sourceOrder, $nomorUrut, (string) $rca->id];
+            })
+            ->values();
 
         return [
             'raw' => RootCauseAnalysisResource::collection($rcaItems)->resolve(),
@@ -211,7 +220,7 @@ class RootCauseAnalysisHandler implements LaporanFormHandlerInterface, RiskFormH
             $sourceType = strtoupper((string) ($rca['source_type'] ?? '3A'));
 
             $rows[] = [
-                (string) ($item['nomor_urut'] ?? $no++),
+                (string) ($no++),
                 sprintf('Form %s', $sourceType),
                 $item['kode_risiko'] ?? '-',
                 $item['pernyataan_risiko'] ?? '-',
