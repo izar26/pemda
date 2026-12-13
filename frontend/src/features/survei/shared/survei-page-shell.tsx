@@ -35,6 +35,8 @@ export function SurveiPageShell({
     isLoadingPeriode,
     isLoadingOpds,
     effectiveOpdId,
+    isAssignmentScoped,
+    isScopedPengawas,
   } = useSurveiContext()
 
   return (
@@ -92,11 +94,16 @@ export function SurveiPageShell({
             <AlertTriangle className='mt-0.5 h-5 w-5 shrink-0' />
             <div className='space-y-1 text-xs'>
               <p className='text-sm font-bold'>
-                Perangkat daerah belum tersedia
+                {isAssignmentScoped
+                  ? isScopedPengawas
+                    ? 'Belum ada penugasan OPD tim'
+                    : 'Belum ada penugasan OPD binaan'
+                  : 'Perangkat daerah belum tersedia'}
               </p>
               <p className='leading-relaxed'>
-                Akun Anda belum terhubung ke perangkat daerah (OPD). Hubungi
-                Administrator untuk melengkapi data akun.
+                {isAssignmentScoped
+                  ? 'Anda belum memiliki penugasan perangkat daerah pada periode ini. Hubungi Administrator untuk mengatur penugasan.'
+                  : 'Akun Anda belum terhubung ke perangkat daerah (OPD). Hubungi Administrator untuk melengkapi data akun.'}
               </p>
             </div>
           </div>

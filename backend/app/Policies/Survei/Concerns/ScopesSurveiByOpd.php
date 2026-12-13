@@ -16,12 +16,20 @@ trait ScopesSurveiByOpd
 
     protected function hasOpdAccess(User $user, ?Opd $opd): bool
     {
-        if ($user->hasRole('Superadmin')) {
+        if ($opd === null) {
+            return false;
+        }
+
+        if ($user->hasRole(['Superadmin', 'Administrator', 'Admin Office', 'Bapperida']) || $user->isRegionalAdmin()) {
             return true;
         }
 
-        if ($opd === null) {
-            return false;
+        if ($user->isScopedPengawas()) {
+            return in_array((string) $opd->id, $user->pengawasAssignedOpdIds(), true);
+        }
+
+        if ($user->isScopedAuditor()) {
+            return $user->canReadOpdData((string) $opd->id);
         }
 
         return $user->opd_id !== null && (string) $user->opd_id === (string) $opd->id;
