@@ -22,8 +22,9 @@ class SumberDataRule extends AbstractMasterEntityRule
         $tujuanAktifCount = $item->tujuanPenilaians()->whereHas('periode', fn ($q) => $q->where('status', 'aktif'))->count();
         $konteksAktifCount = $item->konteksPenilaians()->whereHas('periode', fn ($q) => $q->where('status', 'aktif'))->count();
         $operasionalAktifCount = $item->konteksOperasionals()->whereHas('periode', fn ($q) => $q->where('status', 'aktif'))->count();
+        $survei1bAktifCount = $item->surveiKelemahanSumbers()->whereHas('kelemahan.periode', fn ($q) => $q->where('status', 'aktif'))->count();
 
-        $usages = $this->formatUsages($tujuanAktifCount, $konteksAktifCount, $operasionalAktifCount);
+        $usages = $this->formatUsages($tujuanAktifCount, $konteksAktifCount, $operasionalAktifCount, $survei1bAktifCount);
         if ($usages !== null) {
             return "Tidak dapat menonaktifkan Sumber Data '{$item->nama}' karena sedang digunakan pada periode penilaian aktif ({$usages}).";
         }
@@ -40,8 +41,9 @@ class SumberDataRule extends AbstractMasterEntityRule
         $tujuanCount = $item->tujuanPenilaians()->count();
         $konteksCount = $item->konteksPenilaians()->count();
         $operasionalCount = $item->konteksOperasionals()->count();
+        $survei1bCount = $item->surveiKelemahanSumbers()->count();
 
-        $usages = $this->formatUsages($tujuanCount, $konteksCount, $operasionalCount);
+        $usages = $this->formatUsages($tujuanCount, $konteksCount, $operasionalCount, $survei1bCount);
         if ($usages !== null) {
             return "Tidak dapat menghapus Sumber Data '{$item->nama}' karena sudah digunakan pada {$usages}. Bersihkan data turunannya terlebih dahulu dari bawah.";
         }
@@ -49,9 +51,12 @@ class SumberDataRule extends AbstractMasterEntityRule
         return null;
     }
 
-    private function formatUsages(int $tujuanCount, int $konteksCount, int $operasionalCount): ?string
+    private function formatUsages(int $tujuanCount, int $konteksCount, int $operasionalCount, int $survei1bCount = 0): ?string
     {
         $usages = [];
+        if ($survei1bCount > 0) {
+            $usages[] = "{$survei1bCount} Survei Kelemahan (Form 1B)";
+        }
         if ($tujuanCount > 0) {
             $usages[] = "{$tujuanCount} Tujuan Penilaian";
         }

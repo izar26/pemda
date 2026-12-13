@@ -36,6 +36,9 @@ use App\Http\Controllers\Api\Risiko\ProgresOpdController;
 use App\Http\Controllers\Api\Risiko\RootCauseAnalysisController;
 use App\Http\Controllers\Api\Risiko\TindakPengendalianController;
 use App\Http\Controllers\Api\RoleController;
+use App\Http\Controllers\Api\Survei\SurveiCeeController;
+use App\Http\Controllers\Api\Survei\SurveiKelemahanController;
+use App\Http\Controllers\Api\Survei\SurveiSimpulanController;
 use App\Http\Controllers\Api\SystemSettingController;
 use App\Http\Controllers\Api\UserAccountController;
 use App\Http\Controllers\Api\UserController;
@@ -306,6 +309,22 @@ Route::middleware(['auth:sanctum', 'two_factor.fully_authenticated'])->group(fun
             Route::post('/pengajuan/{id}/review-kepala', [PengajuanRisikoController::class, 'reviewKepalaOpd'])->whereUuid('id');
             Route::post('/pengajuan/{id}/forward-auditor', [PengajuanRisikoController::class, 'forwardToAuditor'])->whereUuid('id');
             Route::post('/pengajuan/{id}/delegate-operator', [PengajuanRisikoController::class, 'delegateOperator'])->whereUuid('id');
+        });
+
+        // Modul Survei Lingkungan Pengendalian (Form 1A CEE, 1B Kelemahan, 1C Simpulan)
+        Route::prefix('survei')->middleware('periode.not_expired')->group(function () {
+            Route::get('/cee', [SurveiCeeController::class, 'show']);
+            Route::put('/cee', [SurveiCeeController::class, 'update']);
+            Route::delete('/cee', [SurveiCeeController::class, 'destroy']);
+
+            Route::get('/kelemahan', [SurveiKelemahanController::class, 'show']);
+            Route::put('/kelemahan', [SurveiKelemahanController::class, 'update']);
+            Route::delete('/kelemahan', [SurveiKelemahanController::class, 'destroy']);
+
+            Route::get('/simpulan', [SurveiSimpulanController::class, 'show']);
+            Route::put('/simpulan', [SurveiSimpulanController::class, 'update']);
+            Route::post('/simpulan/sinkronisasi', [SurveiSimpulanController::class, 'synchronize']);
+            Route::delete('/simpulan', [SurveiSimpulanController::class, 'destroy']);
         });
 
         // Modul Pengawasan & Pembinaan (Inspektorat / Penugasan Evaluator & Review Risiko)

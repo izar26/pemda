@@ -103,6 +103,32 @@ export const sidebarData: SidebarData = {
       ],
     },
     {
+      title: 'Survei',
+      items: [
+        {
+          title: '1A. CEE',
+          url: '/survei/cee',
+          icon: ClipboardCheck,
+          requiredPermission: 'survei_1a.view',
+          requiresOpd: true,
+        },
+        {
+          title: '1B. Kelemahan',
+          url: '/survei/kelemahan',
+          icon: AlertOctagon,
+          requiredPermission: 'survei_1b.view',
+          requiresOpd: true,
+        },
+        {
+          title: '1C. Simpulan',
+          url: '/survei/simpulan',
+          icon: ListChecks,
+          requiredPermission: 'survei_1c.view',
+          requiresOpd: true,
+        },
+      ],
+    },
+    {
       title: 'Pengawasan & Review',
       items: [
         {

@@ -139,6 +139,11 @@ class MasterEntityRegistry
             'tujuan.view',
             'tujuan.create',
             'tujuan.edit',
+            'survei_1a.view',
+            'survei_1b.view',
+            'survei_1b.create',
+            'survei_1b.edit',
+            'survei_1c.view',
         ]);
     }
 }

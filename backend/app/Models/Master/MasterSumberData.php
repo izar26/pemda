@@ -8,6 +8,7 @@ use App\Models\Concerns\HasUuid7;
 use App\Models\Perencanaan\TujuanPenilaian;
 use App\Models\Risiko\KonteksOperasional;
 use App\Models\Risiko\KonteksPenilaian;
+use App\Models\Survei\SurveiKelemahanSumber;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -52,5 +53,13 @@ class MasterSumberData extends Model
     public function konteksOperasionals(): HasMany
     {
         return $this->hasMany(KonteksOperasional::class, 'sumber_data_id');
+    }
+
+    /**
+     * @return HasMany<SurveiKelemahanSumber, $this>
+     */
+    public function surveiKelemahanSumbers(): HasMany
+    {
+        return $this->hasMany(SurveiKelemahanSumber::class, 'master_sumber_data_id');
     }
 }

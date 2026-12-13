@@ -164,6 +164,13 @@ export const auditColumns: ColumnDef<AuditLog>[] = [
       } else if (module === 'Pengaturan Sistem') {
         badgeClass =
           'border-amber-300 bg-amber-50 text-amber-700 dark:border-amber-800 dark:bg-amber-950/30 dark:text-amber-300'
+      } else if (
+        module === 'Survei 1A' ||
+        module === 'Survei 1B' ||
+        module === 'Survei 1C'
+      ) {
+        badgeClass =
+          'border-cyan-300 bg-cyan-50 text-cyan-700 dark:border-cyan-800 dark:bg-cyan-950/30 dark:text-cyan-300'
       }
 
       return (

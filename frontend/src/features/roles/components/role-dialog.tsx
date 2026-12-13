@@ -419,7 +419,7 @@ export function RoleDialog({
                       selectedSet.has(p.name)
                     ).length
                     const isCompositeRisk =
-                      moduleName === 'Identifikasi OPD (3B - 10 & FRA)'
+                      moduleName === 'Identifikasi OPD (3B - 8 & FRA)'
 
                     return (
                       <div

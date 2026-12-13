@@ -75,7 +75,7 @@ export function RoleMatrixModuleRows({
           {category.activeModules.map(({ moduleName, permissions: groupPerms }) => {
             const isCollapsed = collapsedModules.has(moduleName)
             const isCompositeRisk =
-              moduleName === 'Identifikasi OPD (3B - 10 & FRA)'
+              moduleName === 'Identifikasi OPD (3B - 8 & FRA)'
 
             return (
               <Fragment key={moduleName}>

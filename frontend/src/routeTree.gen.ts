@@ -49,6 +49,9 @@ import { Route as ClerkauthSignInRouteImport } from './routes/clerk/(auth)/sign-
 import { Route as AuthenticatedSettingsAppearanceRouteImport } from './routes/_authenticated/settings/appearance'
 import { Route as AuthenticatedSettingsAccountRouteImport } from './routes/_authenticated/settings/account'
 import { Route as AuthenticatedErrorsErrorRouteImport } from './routes/_authenticated/errors/$error'
+import { Route as AuthenticatedSurveiSimpulanIndexRouteImport } from './routes/_authenticated/survei/simpulan/index'
+import { Route as AuthenticatedSurveiKelemahanIndexRouteImport } from './routes/_authenticated/survei/kelemahan/index'
+import { Route as AuthenticatedSurveiCeeIndexRouteImport } from './routes/_authenticated/survei/cee/index'
 import { Route as AuthenticatedRisikoTindakPengendalianIndexRouteImport } from './routes/_authenticated/risiko/tindak-pengendalian/index'
 import { Route as AuthenticatedRisikoRisikoPrioritasIndexRouteImport } from './routes/_authenticated/risiko/risiko-prioritas/index'
 import { Route as AuthenticatedRisikoRcaIndexRouteImport } from './routes/_authenticated/risiko/rca/index'
@@ -285,6 +288,24 @@ const AuthenticatedErrorsErrorRoute =
     path: '/errors/$error',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
+const AuthenticatedSurveiSimpulanIndexRoute =
+  AuthenticatedSurveiSimpulanIndexRouteImport.update({
+    id: '/survei/simpulan/',
+    path: '/survei/simpulan/',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
+const AuthenticatedSurveiKelemahanIndexRoute =
+  AuthenticatedSurveiKelemahanIndexRouteImport.update({
+    id: '/survei/kelemahan/',
+    path: '/survei/kelemahan/',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
+const AuthenticatedSurveiCeeIndexRoute =
+  AuthenticatedSurveiCeeIndexRouteImport.update({
+    id: '/survei/cee/',
+    path: '/survei/cee/',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 const AuthenticatedRisikoTindakPengendalianIndexRoute =
   AuthenticatedRisikoTindakPengendalianIndexRouteImport.update({
     id: '/risiko/tindak-pengendalian/',
@@ -485,6 +506,9 @@ export interface FileRoutesByFullPath {
   '/risiko/rca/': typeof AuthenticatedRisikoRcaIndexRoute
   '/risiko/risiko-prioritas/': typeof AuthenticatedRisikoRisikoPrioritasIndexRoute
   '/risiko/tindak-pengendalian/': typeof AuthenticatedRisikoTindakPengendalianIndexRoute
+  '/survei/cee/': typeof AuthenticatedSurveiCeeIndexRoute
+  '/survei/kelemahan/': typeof AuthenticatedSurveiKelemahanIndexRoute
+  '/survei/simpulan/': typeof AuthenticatedSurveiSimpulanIndexRoute
 }
 export interface FileRoutesByTo {
   '/clerk': typeof ClerkAuthenticatedRouteRouteWithChildren
@@ -546,6 +570,9 @@ export interface FileRoutesByTo {
   '/risiko/rca': typeof AuthenticatedRisikoRcaIndexRoute
   '/risiko/risiko-prioritas': typeof AuthenticatedRisikoRisikoPrioritasIndexRoute
   '/risiko/tindak-pengendalian': typeof AuthenticatedRisikoTindakPengendalianIndexRoute
+  '/survei/cee': typeof AuthenticatedSurveiCeeIndexRoute
+  '/survei/kelemahan': typeof AuthenticatedSurveiKelemahanIndexRoute
+  '/survei/simpulan': typeof AuthenticatedSurveiSimpulanIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -612,6 +639,9 @@ export interface FileRoutesById {
   '/_authenticated/risiko/rca/': typeof AuthenticatedRisikoRcaIndexRoute
   '/_authenticated/risiko/risiko-prioritas/': typeof AuthenticatedRisikoRisikoPrioritasIndexRoute
   '/_authenticated/risiko/tindak-pengendalian/': typeof AuthenticatedRisikoTindakPengendalianIndexRoute
+  '/_authenticated/survei/cee/': typeof AuthenticatedSurveiCeeIndexRoute
+  '/_authenticated/survei/kelemahan/': typeof AuthenticatedSurveiKelemahanIndexRoute
+  '/_authenticated/survei/simpulan/': typeof AuthenticatedSurveiSimpulanIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -676,6 +706,9 @@ export interface FileRouteTypes {
     | '/risiko/rca/'
     | '/risiko/risiko-prioritas/'
     | '/risiko/tindak-pengendalian/'
+    | '/survei/cee/'
+    | '/survei/kelemahan/'
+    | '/survei/simpulan/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/clerk'
@@ -737,6 +770,9 @@ export interface FileRouteTypes {
     | '/risiko/rca'
     | '/risiko/risiko-prioritas'
     | '/risiko/tindak-pengendalian'
+    | '/survei/cee'
+    | '/survei/kelemahan'
+    | '/survei/simpulan'
   id:
     | '__root__'
     | '/_authenticated'
@@ -802,6 +838,9 @@ export interface FileRouteTypes {
     | '/_authenticated/risiko/rca/'
     | '/_authenticated/risiko/risiko-prioritas/'
     | '/_authenticated/risiko/tindak-pengendalian/'
+    | '/_authenticated/survei/cee/'
+    | '/_authenticated/survei/kelemahan/'
+    | '/_authenticated/survei/simpulan/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -1103,6 +1142,27 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedErrorsErrorRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/survei/simpulan/': {
+      id: '/_authenticated/survei/simpulan/'
+      path: '/survei/simpulan'
+      fullPath: '/survei/simpulan/'
+      preLoaderRoute: typeof AuthenticatedSurveiSimpulanIndexRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/survei/kelemahan/': {
+      id: '/_authenticated/survei/kelemahan/'
+      path: '/survei/kelemahan'
+      fullPath: '/survei/kelemahan/'
+      preLoaderRoute: typeof AuthenticatedSurveiKelemahanIndexRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/survei/cee/': {
+      id: '/_authenticated/survei/cee/'
+      path: '/survei/cee'
+      fullPath: '/survei/cee/'
+      preLoaderRoute: typeof AuthenticatedSurveiCeeIndexRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/risiko/tindak-pengendalian/': {
       id: '/_authenticated/risiko/tindak-pengendalian/'
       path: '/risiko/tindak-pengendalian'
@@ -1327,6 +1387,9 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedRisikoRcaIndexRoute: typeof AuthenticatedRisikoRcaIndexRoute
   AuthenticatedRisikoRisikoPrioritasIndexRoute: typeof AuthenticatedRisikoRisikoPrioritasIndexRoute
   AuthenticatedRisikoTindakPengendalianIndexRoute: typeof AuthenticatedRisikoTindakPengendalianIndexRoute
+  AuthenticatedSurveiCeeIndexRoute: typeof AuthenticatedSurveiCeeIndexRoute
+  AuthenticatedSurveiKelemahanIndexRoute: typeof AuthenticatedSurveiKelemahanIndexRoute
+  AuthenticatedSurveiSimpulanIndexRoute: typeof AuthenticatedSurveiSimpulanIndexRoute
 }
 
 const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
@@ -1391,6 +1454,10 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
     AuthenticatedRisikoRisikoPrioritasIndexRoute,
   AuthenticatedRisikoTindakPengendalianIndexRoute:
     AuthenticatedRisikoTindakPengendalianIndexRoute,
+  AuthenticatedSurveiCeeIndexRoute: AuthenticatedSurveiCeeIndexRoute,
+  AuthenticatedSurveiKelemahanIndexRoute:
+    AuthenticatedSurveiKelemahanIndexRoute,
+  AuthenticatedSurveiSimpulanIndexRoute: AuthenticatedSurveiSimpulanIndexRoute,
 }
 
 const AuthenticatedRouteRouteWithChildren =

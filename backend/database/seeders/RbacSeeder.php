@@ -263,11 +263,46 @@ class RbacSeeder extends Seeder
                 ],
             ],
 
+            // Kategori: Survei
+            [
+                'group' => 'Survei CEE (1A)',
+                'category' => 'Survei',
+                'sort_order' => 22,
+                'permissions' => [
+                    ['name' => 'survei_1a.view', 'description' => 'Melihat rekap hasil kuesioner Control Environment Evaluation (Form 1A)'],
+                    ['name' => 'survei_1a.create', 'description' => 'Membuat penilaian CEE perangkat daerah (Form 1A)'],
+                    ['name' => 'survei_1a.edit', 'description' => 'Mengubah jawaban responden dan hasil CEE (Form 1A)'],
+                    ['name' => 'survei_1a.delete', 'description' => 'Menghapus penilaian CEE perangkat daerah (Form 1A)'],
+                ],
+            ],
+            [
+                'group' => 'Survei Kelemahan (1B)',
+                'category' => 'Survei',
+                'sort_order' => 23,
+                'permissions' => [
+                    ['name' => 'survei_1b.view', 'description' => 'Melihat simpulan kelemahan lingkungan pengendalian dari dokumen (Form 1B)'],
+                    ['name' => 'survei_1b.create', 'description' => 'Membuat daftar kelemahan berdasarkan dokumen (Form 1B)'],
+                    ['name' => 'survei_1b.edit', 'description' => 'Mengubah sumber data, uraian kelemahan, dan klasifikasi sub-unsur (Form 1B)'],
+                    ['name' => 'survei_1b.delete', 'description' => 'Menghapus simpulan kelemahan berdasarkan dokumen (Form 1B)'],
+                ],
+            ],
+            [
+                'group' => 'Survei Simpulan (1C)',
+                'category' => 'Survei',
+                'sort_order' => 24,
+                'permissions' => [
+                    ['name' => 'survei_1c.view', 'description' => 'Melihat simpulan survei persepsi lingkungan pengendalian (Form 1C)'],
+                    ['name' => 'survei_1c.create', 'description' => 'Membuat simpulan survei persepsi perangkat daerah (Form 1C)'],
+                    ['name' => 'survei_1c.edit', 'description' => 'Menyinkronkan dan mengubah catatan simpulan survei persepsi (Form 1C)'],
+                    ['name' => 'survei_1c.delete', 'description' => 'Menghapus simpulan survei persepsi perangkat daerah (Form 1C)'],
+                ],
+            ],
+
             // Kategori: Keamanan & Sistem
             [
                 'group' => 'Log Audit Keamanan',
                 'category' => 'Keamanan & Sistem',
-                'sort_order' => 22,
+                'sort_order' => 25,
                 'permissions' => [
                     ['name' => 'audit.view', 'description' => 'Melihat riwayat aktivitas dan log audit keamanan (Fitur 5)'],
                     ['name' => 'audit.export', 'description' => 'Mengekspor berkas log aktivitas ke Excel (Fitur 5)'],
@@ -279,7 +314,7 @@ class RbacSeeder extends Seeder
             [
                 'group' => 'Banner Login & Publik',
                 'category' => 'Manajemen Konten',
-                'sort_order' => 23,
+                'sort_order' => 26,
                 'permissions' => [
                     ['name' => 'content.view', 'description' => 'Melihat daftar banner portal login dan publik (CMS)'],
                     ['name' => 'content.create', 'description' => 'Mengunggah gambar dan materi banner baru (CMS)'],
@@ -292,7 +327,7 @@ class RbacSeeder extends Seeder
             [
                 'group' => 'Pengaturan Sistem',
                 'category' => 'Pengaturan',
-                'sort_order' => 24,
+                'sort_order' => 27,
                 'permissions' => [
                     ['name' => 'settings.view', 'description' => 'Melihat konfigurasi parameter sistem dan instansi (Fitur 7)'],
                     ['name' => 'settings.edit', 'description' => 'Mengubah konfigurasi keamanan dan parameter sistem (Fitur 7)'],
@@ -367,6 +402,9 @@ class RbacSeeder extends Seeder
                     'pemantauan_pengendalian.view', 'pemantauan_pengendalian.edit',
                     'kejadian_risiko.view', 'kejadian_risiko.create', 'kejadian_risiko.edit', 'kejadian_risiko.delete',
                     'laporan_iku.view', 'laporan_iku.edit', 'laporan_iku.export',
+                    'survei_1a.view', 'survei_1a.create', 'survei_1a.edit', 'survei_1a.delete',
+                    'survei_1b.view', 'survei_1b.create', 'survei_1b.edit', 'survei_1b.delete',
+                    'survei_1c.view', 'survei_1c.create', 'survei_1c.edit', 'survei_1c.delete',
                     'audit.view', 'audit.export',
                 ],
             ],
@@ -397,6 +435,9 @@ class RbacSeeder extends Seeder
                     'review_risiko.view', 'review_risiko.review_kepala',
                     'laporan.view', 'laporan.export',
                     'laporan_iku.view', 'laporan_iku.export',
+                    'survei_1a.view', 'survei_1a.create', 'survei_1a.edit',
+                    'survei_1b.view', 'survei_1b.create', 'survei_1b.edit',
+                    'survei_1c.view', 'survei_1c.create', 'survei_1c.edit',
                     'audit.view', 'audit.export',
                 ],
             ],

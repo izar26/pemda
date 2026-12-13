@@ -41,28 +41,44 @@ export const NAV_CATEGORIES: NavCategoryDefinition[] = [
     ],
   },
   {
+    id: 'survei',
+    name: 'Survei',
+    sortOrder: 3,
+    modules: [
+      'Survei CEE (1A)',
+      'Survei Kelemahan (1B)',
+      'Survei Simpulan (1C)',
+    ],
+  },
+  {
     id: 'pengawasan-review',
     name: 'Pengawasan & Review',
-    sortOrder: 3,
+    sortOrder: 4,
     modules: ['Penugasan Evaluator', 'Review Risiko'],
   },
   {
     id: 'pengelolaan-risiko',
     name: 'Pengelolaan Risiko',
-    sortOrder: 4,
+    sortOrder: 5,
     modules: [
       'Konteks Strategis (2B)',
       'Konteks Operasional (2C)',
       'Identifikasi Pemda (3A)',
-      'Identifikasi OPD (3B - 10 & FRA)',
+      'Identifikasi OPD (3B - 8 & FRA)',
       'Identifikasi Operasional (3C)',
       'Root Cause Analysis (RCA)',
     ],
   },
   {
+    id: 'pemantauan-pengendalian',
+    name: 'Pemantauan & Pengendalian',
+    sortOrder: 6,
+    modules: ['Pemantauan Pengendalian', 'Kejadian Risiko'],
+  },
+  {
     id: 'pelaporan-dokumen',
     name: 'Pelaporan & Dokumen',
-    sortOrder: 5,
+    sortOrder: 7,
     modules: [
       'Laporan Risiko OPD',
       'Laporan IKU',
@@ -73,19 +89,19 @@ export const NAV_CATEGORIES: NavCategoryDefinition[] = [
   {
     id: 'keamanan-sistem',
     name: 'Keamanan & Sistem',
-    sortOrder: 6,
+    sortOrder: 8,
     modules: ['Log Audit Keamanan'],
   },
   {
     id: 'manajemen-konten',
     name: 'Manajemen Konten',
-    sortOrder: 7,
+    sortOrder: 9,
     modules: ['Banner Login & Publik'],
   },
   {
     id: 'pengaturan',
     name: 'Pengaturan',
-    sortOrder: 8,
+    sortOrder: 10,
     modules: ['Pengaturan Sistem'],
   },
 ]
@@ -487,7 +503,7 @@ export const PERMISSION_METADATA: Record<string, PermissionMetadata> = {
     badgeLabel: 'Aman',
   },
 
-  // 13. Identifikasi OPD (3B - 10 & FRA) (Pengelolaan Risiko)
+  // 13. Identifikasi OPD (3B - 8 & FRA) (Pengelolaan Risiko)
   'identifikasi_risiko_opd.view': {
     label: 'Lihat Risiko OPD (Form 3B-10 & FRA)',
     description: 'Melihat Form 3B dan seluruh rangkaian formulir turunan risiko (Form 4, 5, 6, 7, 8, 9, 10, dan FRA).',
@@ -571,6 +587,44 @@ export const PERMISSION_METADATA: Record<string, PermissionMetadata> = {
     badgeLabel: 'Aman',
   },
 
+  // Pemantauan & Pengendalian
+  'pemantauan_pengendalian.view': {
+    label: 'Lihat Pemantauan Pengendalian',
+    description: 'Melihat rancangan pemantauan pengendalian intern dan tindak lanjut rekomendasi.',
+    risk: 'low',
+    badgeLabel: 'Aman',
+  },
+  'pemantauan_pengendalian.edit': {
+    label: 'Isi & Ubah Pemantauan Pengendalian',
+    description: 'Mengisi dan memperbarui pemantauan pengendalian intern serta tindak lanjut rekomendasi.',
+    risk: 'medium',
+    badgeLabel: 'Menengah',
+  },
+  'kejadian_risiko.view': {
+    label: 'Lihat Kejadian Risiko',
+    description: 'Melihat pencatatan kejadian risiko dan dampaknya terhadap kinerja perangkat daerah.',
+    risk: 'low',
+    badgeLabel: 'Aman',
+  },
+  'kejadian_risiko.create': {
+    label: 'Tambah Kejadian Risiko',
+    description: 'Menambahkan catatan kejadian risiko baru pada register kejadian.',
+    risk: 'medium',
+    badgeLabel: 'Menengah',
+  },
+  'kejadian_risiko.edit': {
+    label: 'Ubah Kejadian Risiko',
+    description: 'Mengubah catatan kejadian risiko, dampak, dan rencana tindak lanjut.',
+    risk: 'medium',
+    badgeLabel: 'Menengah',
+  },
+  'kejadian_risiko.delete': {
+    label: 'Hapus Kejadian Risiko',
+    description: 'Menghapus catatan kejadian risiko dari register kejadian.',
+    risk: 'critical',
+    badgeLabel: 'Kritis',
+  },
+
   // 16. Laporan Risiko OPD (Pelaporan & Dokumen)
   'laporan.view': {
     label: 'Lihat Laporan Risiko OPD',
@@ -631,6 +685,80 @@ export const PERMISSION_METADATA: Record<string, PermissionMetadata> = {
     description: 'Mengekspor rekapitulasi persentase progres pengerjaan seluruh OPD ke Excel (.xlsx).',
     risk: 'low',
     badgeLabel: 'Aman',
+  },
+
+  // Survei (Form 1A, 1B, 1C)
+  'survei_1a.view': {
+    label: 'Lihat CEE (1A)',
+    description: 'Melihat rekap hasil kuesioner Control Environment Evaluation (Form 1A).',
+    risk: 'low',
+    badgeLabel: 'Aman',
+  },
+  'survei_1a.create': {
+    label: 'Tambah CEE (1A)',
+    description: 'Membuat penilaian CEE perangkat daerah (Form 1A).',
+    risk: 'medium',
+    badgeLabel: 'Menengah',
+  },
+  'survei_1a.edit': {
+    label: 'Ubah CEE (1A)',
+    description: 'Mengubah jawaban responden dan hasil CEE (Form 1A).',
+    risk: 'medium',
+    badgeLabel: 'Menengah',
+  },
+  'survei_1a.delete': {
+    label: 'Hapus CEE (1A)',
+    description: 'Menghapus penilaian CEE perangkat daerah (Form 1A).',
+    risk: 'critical',
+    badgeLabel: 'Kritis',
+  },
+  'survei_1b.view': {
+    label: 'Lihat Kelemahan (1B)',
+    description: 'Melihat simpulan kelemahan lingkungan pengendalian dari dokumen (Form 1B).',
+    risk: 'low',
+    badgeLabel: 'Aman',
+  },
+  'survei_1b.create': {
+    label: 'Tambah Kelemahan (1B)',
+    description: 'Membuat daftar kelemahan berdasarkan dokumen (Form 1B).',
+    risk: 'medium',
+    badgeLabel: 'Menengah',
+  },
+  'survei_1b.edit': {
+    label: 'Ubah Kelemahan (1B)',
+    description: 'Mengubah sumber data, uraian kelemahan, dan klasifikasi sub-unsur (Form 1B).',
+    risk: 'medium',
+    badgeLabel: 'Menengah',
+  },
+  'survei_1b.delete': {
+    label: 'Hapus Kelemahan (1B)',
+    description: 'Menghapus simpulan kelemahan berdasarkan dokumen (Form 1B).',
+    risk: 'critical',
+    badgeLabel: 'Kritis',
+  },
+  'survei_1c.view': {
+    label: 'Lihat Simpulan (1C)',
+    description: 'Melihat simpulan survei persepsi lingkungan pengendalian (Form 1C).',
+    risk: 'low',
+    badgeLabel: 'Aman',
+  },
+  'survei_1c.create': {
+    label: 'Tambah Simpulan (1C)',
+    description: 'Membuat simpulan survei persepsi perangkat daerah (Form 1C).',
+    risk: 'medium',
+    badgeLabel: 'Menengah',
+  },
+  'survei_1c.edit': {
+    label: 'Ubah Simpulan (1C)',
+    description: 'Menyinkronkan dan mengubah catatan simpulan survei persepsi (Form 1C).',
+    risk: 'medium',
+    badgeLabel: 'Menengah',
+  },
+  'survei_1c.delete': {
+    label: 'Hapus Simpulan (1C)',
+    description: 'Menghapus simpulan survei persepsi perangkat daerah (Form 1C).',
+    risk: 'critical',
+    badgeLabel: 'Kritis',
   },
 
   // 17. Log Audit Keamanan (Keamanan & Sistem)

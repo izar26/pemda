@@ -5,6 +5,9 @@ export const moduleFilterOptions = [
   { label: 'Organisasi (OPD)', value: 'Organisasi (OPD)' },
   { label: 'Peran & Izin', value: 'Peran & Izin' },
   { label: 'Perencanaan Kinerja', value: 'Perencanaan Kinerja' },
+  { label: 'Survei 1A (CEE)', value: 'Survei 1A' },
+  { label: 'Survei 1B (Kelemahan)', value: 'Survei 1B' },
+  { label: 'Survei 1C (Simpulan)', value: 'Survei 1C' },
   { label: 'Master Data', value: 'Master Data' },
   { label: 'Pengaturan Sistem', value: 'Pengaturan Sistem' },
 ]
@@ -345,6 +348,43 @@ export const actionBadgeMap: Record<
     label: 'Ekspor Renstra Excel',
     className:
       'border-indigo-300 bg-indigo-50 text-indigo-700 dark:border-indigo-800 dark:bg-indigo-950/30 dark:text-indigo-300',
+  },
+
+  // Survei Actions
+  SURVEI_1A_SAVED: {
+    label: 'Simpan CEE (1A)',
+    className:
+      'border-cyan-300 bg-cyan-50 text-cyan-700 dark:border-cyan-800 dark:bg-cyan-950/30 dark:text-cyan-300',
+  },
+  SURVEI_1A_DELETED: {
+    label: 'Hapus CEE (1A)',
+    className:
+      'border-rose-300 bg-rose-50 text-rose-700 dark:border-rose-800 dark:bg-rose-950/30 dark:text-rose-300',
+  },
+  SURVEI_1B_SAVED: {
+    label: 'Simpan Kelemahan (1B)',
+    className:
+      'border-cyan-300 bg-cyan-50 text-cyan-700 dark:border-cyan-800 dark:bg-cyan-950/30 dark:text-cyan-300',
+  },
+  SURVEI_1B_DELETED: {
+    label: 'Hapus Kelemahan (1B)',
+    className:
+      'border-rose-300 bg-rose-50 text-rose-700 dark:border-rose-800 dark:bg-rose-950/30 dark:text-rose-300',
+  },
+  SURVEI_1C_SAVED: {
+    label: 'Simpan Simpulan (1C)',
+    className:
+      'border-cyan-300 bg-cyan-50 text-cyan-700 dark:border-cyan-800 dark:bg-cyan-950/30 dark:text-cyan-300',
+  },
+  SURVEI_1C_SYNCED: {
+    label: 'Sinkronisasi Simpulan (1C)',
+    className:
+      'border-blue-300 bg-blue-50 text-blue-700 dark:border-blue-800 dark:bg-blue-950/30 dark:text-blue-300',
+  },
+  SURVEI_1C_DELETED: {
+    label: 'Hapus Simpulan (1C)',
+    className:
+      'border-rose-300 bg-rose-50 text-rose-700 dark:border-rose-800 dark:bg-rose-950/30 dark:text-rose-300',
   },
 
   // Generic Fallback Actions
