@@ -1,4 +1,4 @@
-import { Download, Lock, Printer, RefreshCw } from 'lucide-react'
+import { Download, Lock, RefreshCw } from 'lucide-react'
 import { PageHeader } from '@/components/layout/page-header'
 import { Button } from '@/components/ui/button'
 
@@ -6,7 +6,6 @@ interface LaporanHeaderProps {
   isLoadingData: boolean
   isExporting: boolean
   onRefresh: () => void
-  onPrint: () => void
   onExportExcel: () => void
   isApproved?: boolean
 }
@@ -15,7 +14,6 @@ export function LaporanHeader({
   isLoadingData,
   isExporting,
   onRefresh,
-  onPrint,
   onExportExcel,
   isApproved = false,
 }: LaporanHeaderProps) {
@@ -44,20 +42,6 @@ export function LaporanHeader({
             className={`h-3.5 w-3.5 mr-1.5 ${isLoadingData ? 'animate-spin' : ''}`}
           />
           Segarkan
-        </Button>
-        <Button
-          variant='outline'
-          size='sm'
-          className='h-9 text-xs gap-1.5'
-          onClick={onPrint}
-          title={
-            isApproved
-              ? 'Cetak lembar laporan resmi dalam format A4 Landscape'
-              : 'Cetak pratinjau (akan ditandai watermark DRAFT)'
-          }
-        >
-          <Printer className='h-3.5 w-3.5' />
-          {isApproved ? 'Cetak Dokumen Resmi' : 'Cetak Pratinjau (Draft)'}
         </Button>
         <Button
           size='sm'

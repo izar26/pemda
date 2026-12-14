@@ -36,7 +36,6 @@ export function LaporanRisikoSeluruhOpdFeature() {
     hasActiveFilters,
     handleResetFilters,
     handleRefresh,
-    handlePrint,
     handleExportExcel,
   } = useLaporanRisikoPemda()
 
@@ -59,7 +58,6 @@ export function LaporanRisikoSeluruhOpdFeature() {
           isLoadingData={isLoadingData}
           isExporting={isExporting}
           onRefresh={() => void handleRefresh()}
-          onPrint={handlePrint}
           onExportExcel={() => void handleExportExcel()}
         />
 

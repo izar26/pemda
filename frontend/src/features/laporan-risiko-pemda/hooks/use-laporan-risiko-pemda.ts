@@ -105,10 +105,6 @@ export function useLaporanRisikoPemda() {
     toast.success('Data Laporan Risiko Seluruh OPD berhasil disegarkan.')
   }
 
-  const handlePrint = () => {
-    window.print()
-  }
-
   const handleExportExcel = async () => {
     if (isExporting) return
     setIsExporting(true)
@@ -145,7 +141,6 @@ export function useLaporanRisikoPemda() {
     hasActiveFilters,
     handleResetFilters,
     handleRefresh,
-    handlePrint,
     handleExportExcel,
   }
 }

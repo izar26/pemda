@@ -38,7 +38,6 @@ export function LaporanFeature() {
     isLoadingData,
     isExporting,
     handleRefresh,
-    handlePrint,
     handleExportExcel,
   } = useLaporanData()
 
@@ -60,7 +59,6 @@ export function LaporanFeature() {
           isLoadingData={isLoadingData}
           isExporting={isExporting}
           onRefresh={handleRefresh}
-          onPrint={handlePrint}
           onExportExcel={handleExportExcel}
           isApproved={isApproved}
         />

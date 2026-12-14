@@ -1,4 +1,4 @@
-import { Download, Loader2, Printer, RefreshCw } from 'lucide-react'
+import { Download, Loader2, RefreshCw } from 'lucide-react'
 import { PageHeader } from '@/components/layout/page-header'
 import { Button } from '@/components/ui/button'
 
@@ -7,7 +7,6 @@ interface LaporanRisikoPemdaHeaderProps {
   isLoadingData: boolean
   isExporting: boolean
   onRefresh: () => void
-  onPrint: () => void
   onExportExcel: () => void
 }
 
@@ -16,7 +15,6 @@ export function LaporanRisikoPemdaHeader({
   isLoadingData,
   isExporting,
   onRefresh,
-  onPrint,
   onExportExcel,
 }: LaporanRisikoPemdaHeaderProps) {
   return (
@@ -45,34 +43,20 @@ export function LaporanRisikoPemdaHeader({
         </Button>
 
         {canExport && (
-          <>
-            <Button
-              variant='outline'
-              size='sm'
-              className='h-9 text-xs gap-1.5'
-              onClick={onPrint}
-              disabled={isLoadingData}
-              title='Cetak kertas kerja laporan dalam format A4 Landscape'
-            >
-              <Printer className='h-3.5 w-3.5' />
-              Cetak
-            </Button>
-
-            <Button
-              size='sm'
-              className='h-9 text-xs gap-1.5 font-medium shadow-sm bg-emerald-600 hover:bg-emerald-700 text-white'
-              onClick={onExportExcel}
-              disabled={isLoadingData || isExporting}
-              title='Unduh file Excel Kertas Kerja Risiko Strategis Pemda (.xlsx)'
-            >
-              {isExporting ? (
-                <Loader2 className='h-3.5 w-3.5 animate-spin' />
-              ) : (
-                <Download className='h-3.5 w-3.5' />
-              )}
-              {isExporting ? 'Menyiapkan...' : 'Unduh Excel (.xlsx)'}
-            </Button>
-          </>
+          <Button
+            size='sm'
+            className='h-9 text-xs gap-1.5 font-medium shadow-sm bg-emerald-600 hover:bg-emerald-700 text-white'
+            onClick={onExportExcel}
+            disabled={isLoadingData || isExporting}
+            title='Unduh file Excel Kertas Kerja Risiko Strategis Pemda (.xlsx)'
+          >
+            {isExporting ? (
+              <Loader2 className='h-3.5 w-3.5 animate-spin' />
+            ) : (
+              <Download className='h-3.5 w-3.5' />
+            )}
+            {isExporting ? 'Menyiapkan...' : 'Unduh Excel (.xlsx)'}
+          </Button>
         )}
       </div>
     </PageHeader>

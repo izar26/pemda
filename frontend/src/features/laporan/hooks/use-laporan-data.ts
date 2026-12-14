@@ -164,16 +164,6 @@ export function useLaporanData() {
     refetchLaporan()
   }
 
-  function handlePrint() {
-    if (!isApproved) {
-      toast.warning(
-        'Perhatian: Dokumen ini belum disetujui penuh oleh Inspektorat. Anda dapat mencetak pratinjau, namun dokumen ini belum berstatus dokumen resmi audit.',
-        { duration: 5000 }
-      )
-    }
-    window.print()
-  }
-
   async function handleExportExcel() {
     if (!isApproved) {
       toast.error(
@@ -227,7 +217,6 @@ export function useLaporanData() {
     isLoadingData,
     isExporting,
     handleRefresh,
-    handlePrint,
     handleExportExcel,
   }
 }
