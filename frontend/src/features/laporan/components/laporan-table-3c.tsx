@@ -19,6 +19,65 @@ export function LaporanTable3C({ data }: LaporanTable3CProps) {
   }
 
   const items = data.items || []
+
+// Urutkan berdasarkan kode hierarki:
+// A → A.1 → A.1.1 → A.1.2 → B → B.1 → B.1.1
+const sortedItems = [...items].sort((a, b) => {
+  const kodeA = a.konteks_item_kode || ''
+  const kodeB = b.konteks_item_kode || ''
+
+  return kodeA.localeCompare(kodeB, 'id', {
+    numeric: true,
+    sensitivity: 'base',
+  })
+})
+
+// Penomoran Sub-Kegiatan berdasarkan induk Kegiatan
+const nomorPerKegiatan = new Map<string, number>()
+const nomorPerSubKegiatan = new Map<string, number>()
+
+const displayItems = sortedItems.map((item) => {
+  const jenis = item.konteks_item_jenis
+  const kode = item.konteks_item_kode || ''
+
+  let nomorTampilan = '-'
+
+  if (jenis === 'program') {
+    nomorTampilan = 'Program'
+  } else if (jenis === 'kegiatan') {
+    nomorTampilan = 'Kegiatan'
+  } else if (jenis === 'sub_kegiatan') {
+    const bagianKode = kode.split('.').filter(Boolean)
+
+    // Ambil kode induk Kegiatan.
+    // Contoh A.1.1 → A.1
+    const kodeInduk =
+      bagianKode.length > 1
+        ? bagianKode.slice(0, -1).join('.')
+        : 'tanpa-induk'
+
+    // Hindari nomor berbeda jika satu Sub-Kegiatan
+    // memiliki lebih dari satu butir risiko.
+    const kodeUnik = kode || item.id
+
+    if (!nomorPerSubKegiatan.has(kodeUnik)) {
+      const nomorBaru = (nomorPerKegiatan.get(kodeInduk) || 0) + 1
+
+      nomorPerKegiatan.set(kodeInduk, nomorBaru)
+      nomorPerSubKegiatan.set(kodeUnik, nomorBaru)
+    }
+
+    nomorTampilan = String(nomorPerSubKegiatan.get(kodeUnik))
+  } else {
+    nomorTampilan = String(item.nomor_urut ?? '-')
+  }
+
+  return {
+    item,
+    nomorTampilan,
+  }
+})
+
   const urusanText = data.urusan_pemerintahan
     ? `${data.urusan_pemerintahan.kode} - ${data.urusan_pemerintahan.nama}`
     : 'Urusan Pemerintahan Daerah'
@@ -71,7 +130,7 @@ export function LaporanTable3C({ data }: LaporanTable3CProps) {
                   </td>
                 </tr>
               ) : (
-                items.map((item: IdentifikasiRisikoOpdOperasionalItem, idx: number) => {
+                displayItems.map(({ item, nomorTampilan }) => {
                   const targetName =
                     item.konteks_item_nama ||
                     item.resolved_sub_kegiatan ||
@@ -83,7 +142,7 @@ export function LaporanTable3C({ data }: LaporanTable3CProps) {
                   return (
                     <tr key={item.id} className='hover:bg-muted/20'>
                       <td className='p-2.5 text-center font-mono text-muted-foreground'>
-                        {item.nomor_urut || idx + 1}
+                        {nomorTampilan}
                       </td>
                       <td className='space-y-1 p-2.5 align-top'>
                         <span className='block leading-tight font-semibold text-foreground print:text-black'>
