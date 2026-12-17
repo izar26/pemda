@@ -57,12 +57,12 @@ final class CeeKuesioner
     }
 
     /**
+     * @param  array<string, string>  $labels
      * @return list<array{kode: string, label: string, questions: list<array{nomor: int, nomor_sub_unsur: int, sub_unsur: string, pertanyaan: string}>}>
      */
-    public static function grouped(): array
+    public static function grouped(array $labels = []): array
     {
         $items = self::items();
-        $labels = SubUnsurCee::resolvedLabels();
 
         return array_map(
             static function (SubUnsurCee $subUnsur) use ($items, $labels): array {

@@ -7,7 +7,7 @@ namespace App\Contracts\Risiko;
 use App\Models\Risiko\PengajuanPenilaianRisiko;
 use App\Models\User;
 
-interface RiskFormHandlerInterface
+interface RiskFormHandlerInterface extends RiskFormCompleteness
 {
     /**
      * Unique lowercase form code, e.g. '2b', '2c', '3a', '3b', '3c', 'rca', '4', '5', '6'.
@@ -23,11 +23,6 @@ interface RiskFormHandlerInterface
      * Ordering index for wizard sequencing.
      */
     public function getOrder(): int;
-
-    /**
-     * Check whether this form's data is complete and ready for submission.
-     */
-    public function isComplete(string $opdId, string $periodeId): bool;
 
     /**
      * Description explaining what is missing when incomplete.

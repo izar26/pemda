@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Survei;
 
+use App\Support\Survei\CeeHasilCalculator;
 use App\Support\Survei\CeeKuesioner;
 use PHPUnit\Framework\TestCase;
 
@@ -13,6 +14,17 @@ class CeeKuesionerTest extends TestCase
     {
         $this->assertCount(37, CeeKuesioner::items());
         $this->assertCount(8, CeeKuesioner::grouped());
+    }
+
+    public function test_instrumen_dan_ringkasan_memakai_label_master_dan_cadangan_yang_sama(): void
+    {
+        $labels = ['A' => 'Label dari master'];
+        $groups = CeeKuesioner::grouped($labels);
+        $summary = CeeHasilCalculator::summary([], $labels);
+
+        $this->assertSame($labels['A'], $groups[0]['label']);
+        $this->assertSame(CeeKuesioner::grouped()[1]['label'], $groups[1]['label']);
+        $this->assertSame(array_column($groups, 'label', 'kode'), array_column($summary, 'label', 'kode'));
     }
 
     public function test_jumlah_pertanyaan_per_sub_unsur_sesuai_instrumen(): void

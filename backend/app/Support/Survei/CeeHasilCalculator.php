@@ -13,12 +13,12 @@ final class CeeHasilCalculator
 
     /**
      * @param  array<int, string|null>  $hasilByNomor
+     * @param  array<string, string>  $labels
      * @return list<array{kode: string, label: string, hasil: string|null}>
      */
-    public static function summary(array $hasilByNomor): array
+    public static function summary(array $hasilByNomor, array $labels = []): array
     {
         $result = [];
-        $labels = SubUnsurCee::resolvedLabels();
 
         foreach (SubUnsurCee::cases() as $subUnsur) {
             $hasil = self::subUnsurHasil($subUnsur, $hasilByNomor);

@@ -17,6 +17,7 @@ use App\Models\Risiko\PengajuanPenilaianRisiko;
 use App\Models\Risiko\PengajuanPenilaianRisikoItem;
 use App\Models\Risiko\StatusFraudRiskAssessmentOpd;
 use App\Models\User;
+use App\Services\Risiko\ProgresOpd\FormCompletenessEvaluator;
 use App\Services\Risiko\ProgresOpd\ProgresOpdExcelExporter;
 use App\Services\Risiko\Registry\RiskFormRegistry;
 use Illuminate\Support\Collection;
@@ -37,7 +38,8 @@ class ProgresOpdService
 
     public function __construct(
         protected RiskFormRegistry $registry,
-        protected ProgresOpdExcelExporter $excelExporter
+        protected ProgresOpdExcelExporter $excelExporter,
+        private readonly FormCompletenessEvaluator $completeness,
     ) {}
 
     /**
@@ -122,7 +124,7 @@ class ProgresOpdService
             $submission = $submissionsByOpd->get($opdId);
 
             $completenessMap = isset($opdsWithAnyData[$opdId])
-                ? $this->evaluateOpdFormCompleteness($handlers, $opdId, $periodeId)
+                ? $this->completeness->evaluate($handlers, $opdId, $periodeId)
                 : [];
 
             $completedFormsCount = 0;
@@ -290,49 +292,6 @@ class ProgresOpdService
         }
 
         return $map;
-    }
-
-    /**
-     * Mengevaluasi kelengkapan 11 form memakai handler RiskFormRegistry dengan menghindari evaluasi ulang berantai (Form 4 -> 5, 6 -> 7, 8).
-     *
-     * @param  Collection<string, RiskFormHandlerInterface>  $handlers
-     * @return array<string, bool>
-     */
-    private function evaluateOpdFormCompleteness(Collection $handlers, string $opdId, string $periodeId): array
-    {
-        $results = [];
-
-        foreach ($handlers as $code => $handler) {
-            $stringCode = (string) $code;
-
-            if ($stringCode === '5' && array_key_exists('4', $results)) {
-                $results['5'] = $results['4'];
-
-                continue;
-            }
-
-            if ($stringCode === '6' && array_key_exists('4', $results) && ! $results['4']) {
-                $results['6'] = false;
-
-                continue;
-            }
-
-            if ($stringCode === '7' && array_key_exists('4', $results) && array_key_exists('6', $results)) {
-                $results['7'] = $results['4'] && $results['6'];
-
-                continue;
-            }
-
-            if ($stringCode === '8' && array_key_exists('6', $results) && ! $results['6']) {
-                $results['8'] = false;
-
-                continue;
-            }
-
-            $results[$stringCode] = $handler->isComplete($opdId, $periodeId);
-        }
-
-        return $results;
     }
 
     /**

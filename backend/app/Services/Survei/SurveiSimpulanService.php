@@ -20,7 +20,7 @@ class SurveiSimpulanService
 {
     public function __construct(
         protected SurveiContextService $context,
-        protected SurveiCeeService $cee,
+        protected SurveiCeeQuery $cee,
         protected SurveiKelemahanService $kelemahan,
         protected AuditLogService $audit,
     ) {}
