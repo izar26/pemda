@@ -98,6 +98,8 @@ class PeriodePenilaianController extends Controller
                 'id' => (string) $periode->id,
                 'tahun_penilaian' => (int) $periode->tahun_penilaian,
                 'nama' => (string) $periode->nama_periode,
+                'tahun_mulai' => (int) $periode->tahun_mulai,
+                'tahun_akhir' => (int) $periode->tahun_akhir,
                 'rentang_tahun' => $periode->rentang_tahun !== '' ? $periode->rentang_tahun : (string) $periode->tahun_penilaian,
                 'status' => (string) $periode->status,
             ])
@@ -172,14 +174,14 @@ class PeriodePenilaianController extends Controller
     /**
      * Directly activate a specific evaluation period.
      */
-    public function activate(Request $request, PeriodePenilaian $periode): JsonResponse
+    public function activate(SwitchTahunPeriodeRequest $request, PeriodePenilaian $periode): JsonResponse
     {
         $user = $request->user() ?? auth('sanctum')->user();
         if (! $user?->can('periode.edit')) {
             abort(403, 'Anda tidak memiliki hak akses untuk mengaktifkan periode penilaian.');
         }
 
-        $activated = $this->periodeService->activatePeriode($periode);
+        $activated = $this->periodeService->activatePeriode($periode, $request->validated());
 
         return response()->json([
             'message' => "Periode penilaian {$activated->nama_periode} (Tahun {$activated->tahun_penilaian}) berhasil diaktifkan.",
@@ -192,7 +194,7 @@ class PeriodePenilaianController extends Controller
      */
     public function switchTahun(SwitchTahunPeriodeRequest $request, PeriodePenilaian $periode): JsonResponse
     {
-        $updated = $this->periodeService->switchTahun($periode, (int) $request->validated('tahun_penilaian'));
+        $updated = $this->periodeService->activatePeriode($periode, $request->validated());
 
         return response()->json([
             'message' => "Tahun penilaian berhasil diubah ke {$updated->tahun_penilaian} ({$updated->nama_periode}).",

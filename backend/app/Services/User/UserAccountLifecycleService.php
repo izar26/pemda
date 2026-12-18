@@ -7,6 +7,7 @@ namespace App\Services\User;
 use App\Models\Pengawasan\AuditorOpdAssignment;
 use App\Models\User;
 use App\Services\Audit\AuditLogService;
+use App\Services\Rbac\RoleService;
 use App\Services\User\Concerns\GuardsUserDeletion;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
@@ -51,6 +52,7 @@ class UserAccountLifecycleService
                 'lockout_until' => null,
             ]);
 
+            RoleService::assertAssignable($data['role']);
             $pegawai->syncRoles([$data['role']]);
 
             $this->auditLogService->log(
@@ -102,6 +104,7 @@ class UserAccountLifecycleService
                 'lockout_until' => null,
             ]);
 
+            RoleService::assertAssignable($data['role']);
             $user->syncRoles([$data['role']]);
 
             $this->auditLogService->log(
@@ -195,6 +198,7 @@ class UserAccountLifecycleService
             }
 
             $user->update($updatePayload);
+            RoleService::assertAssignable($data['role']);
             $user->syncRoles([$data['role']]);
 
             if ($data['status'] === 'inactive') {

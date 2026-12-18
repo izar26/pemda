@@ -42,6 +42,10 @@ class PerencanaanReorderScopeGuard
             abort(422, $mixedOpdMessage);
         }
 
+        foreach ($items as $item) {
+            PeriodeWriteGuard::checkModel($item);
+        }
+
         return $items;
     }
 }

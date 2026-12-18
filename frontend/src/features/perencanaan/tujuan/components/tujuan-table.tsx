@@ -23,6 +23,7 @@ export function TujuanTable({
   indikators,
   opds,
   onRefresh,
+  readOnly = false,
   isOpdRole = false,
 }: TujuanTableProps) {
   const {
@@ -40,6 +41,7 @@ export function TujuanTable({
     indikators,
     opds,
     onRefresh,
+    readOnly,
     isOpdRole,
   })
 

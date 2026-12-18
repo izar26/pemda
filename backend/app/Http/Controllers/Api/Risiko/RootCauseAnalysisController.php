@@ -65,11 +65,11 @@ class RootCauseAnalysisController extends Controller
     }
 
     /**
-     * Get or create RCA for a specific risk item across 3A, 3B, or 3C.
+     * Read RCA for a specific risk item across 3A, 3B, or 3C.
      */
     public function show(Request $request, string $item): JsonResponse
     {
-        $rca = $this->service->getOrCreateRcaByItem($item, $request->user());
+        $rca = $this->service->getRcaByItem($item, $request->user());
 
         return response()->json([
             'data' => new RootCauseAnalysisResource($rca),

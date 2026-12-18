@@ -67,6 +67,7 @@ class SasaranPenilaianTest extends TestCase
             'tanggal_akhir' => '2028-12-30',
             'status' => 'aktif',
         ]);
+        $this->withHeader('X-Periode-Id', $this->activePeriode->id);
 
         $this->pastPeriode = PeriodePenilaian::create([
             'nama_periode' => 'RPJMD 2021 - 2025',

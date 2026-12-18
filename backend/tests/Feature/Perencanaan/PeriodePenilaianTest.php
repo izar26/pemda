@@ -410,6 +410,8 @@ class PeriodePenilaianTest extends TestCase
             'status' => 'aktif',
         ]);
 
+        $target = $periode->replicate();
+        $target->fill(['tahun_penilaian' => 2028, 'tanggal_mulai' => '2028-01-02', 'tanggal_akhir' => '2028-12-30', 'status' => 'tidak_aktif'])->save();
         $response = $this->actingAs($this->admin)->patchJson("/api/perencanaan/periode/{$periode->id}/switch-tahun", [
             'tahun_penilaian' => 2028,
         ]);
@@ -420,7 +422,7 @@ class PeriodePenilaianTest extends TestCase
             ->assertJsonPath('data.tanggal_akhir', '2028-12-30');
 
         $this->assertDatabaseHas('periode_penilaians', [
-            'id' => $periode->id,
+            'id' => $target->id,
             'tahun_penilaian' => 2028,
             'status' => 'aktif',
         ]);
@@ -498,6 +500,8 @@ class PeriodePenilaianTest extends TestCase
             'status' => 'tidak_aktif',
         ]);
 
+        $target = $current->replicate();
+        $target->fill(['tahun_penilaian' => 2029, 'tanggal_mulai' => '2029-01-02', 'tanggal_akhir' => '2029-12-30', 'status' => 'tidak_aktif'])->save();
         $response = $this->actingAs($this->admin)->patchJson("/api/perencanaan/periode/{$current->id}/switch-tahun", [
             'tahun_penilaian' => 2029,
         ]);
@@ -506,8 +510,9 @@ class PeriodePenilaianTest extends TestCase
             ->assertJsonPath('data.status', 'aktif')
             ->assertJsonPath('data.tahun_penilaian', 2029);
 
-        $this->assertEquals('aktif', $current->fresh()->status);
-        $this->assertEquals(2029, $current->fresh()->tahun_penilaian);
+        $this->assertEquals('aktif', $target->fresh()->status);
+        $this->assertEquals(2026, $current->fresh()->tahun_penilaian);
+        $this->assertEquals('arsip', $current->fresh()->status);
         $this->assertEquals('arsip', $past->fresh()->status);
     }
 }

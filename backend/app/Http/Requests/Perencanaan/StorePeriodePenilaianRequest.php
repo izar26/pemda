@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Http\Requests\Perencanaan;
 
-use App\Models\Perencanaan\PeriodePenilaian;
 use Carbon\Carbon;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
@@ -69,20 +68,6 @@ class StorePeriodePenilaianRequest extends FormRequest
             $tahunPenilaian = (int) $this->input('tahun_penilaian');
             $tanggalMulai = $this->input('tanggal_mulai');
             $tanggalAkhir = $this->input('tanggal_akhir');
-            $status = (string) $this->input('status');
-
-            // 0. Cycle Lock: If creating a new period with status 'aktif' while another active period has risk transactions, block
-            if ($status === 'aktif') {
-                $activeWithRisk = PeriodePenilaian::where('status', 'aktif')->first();
-                if ($activeWithRisk && $activeWithRisk->hasRisikoTransactions()) {
-                    $count = $activeWithRisk->getRisikoTransactionsCount();
-                    $v->errors()->add(
-                        'status',
-                        "Tidak dapat membuat periode baru dengan status aktif. Periode '{$activeWithRisk->nama_periode}' (Tahun {$activeWithRisk->tahun_penilaian}) sedang berjalan aktif dengan {$count} data pengisian Pengelolaan Risiko OPD. Silakan selesaikan atau jadikan arsip periode aktif tersebut terlebih dahulu sebelum mengaktifkan siklus baru."
-                    );
-                }
-            }
-
             // 1. Validate exact 5-year cycle (tahun_akhir - tahun_mulai === 4)
             if ($tahunMulai && $tahunAkhir) {
                 if ($tahunAkhir - $tahunMulai !== 4) {
@@ -100,20 +85,6 @@ class StorePeriodePenilaianRequest extends FormRequest
                     $v->errors()->add(
                         'tahun_penilaian',
                         "Tahun penilaian ({$tahunPenilaian}) harus berada di dalam rentang periode RPJMD ({$tahunMulai} - {$tahunAkhir})."
-                    );
-                }
-            }
-
-            // 3. Validate uniqueness: tahun_penilaian cannot collide with another non-archived period
-            if ($tahunPenilaian && $status !== 'arsip') {
-                $collision = PeriodePenilaian::where('tahun_penilaian', $tahunPenilaian)
-                    ->where('status', '!=', 'arsip')
-                    ->exists();
-
-                if ($collision) {
-                    $v->errors()->add(
-                        'tahun_penilaian',
-                        "Tahun penilaian {$tahunPenilaian} sudah digunakan pada periode aktif/draft lain. Satu tahun anggaran hanya dapat memiliki 1 siklus penilaian."
                     );
                 }
             }

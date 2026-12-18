@@ -219,6 +219,12 @@ class KejadianRisikoTest extends TestCase
     {
         Sanctum::actingAs($this->opdUser);
 
+        $this->postJson('/api/risiko/kejadian-risiko', [
+            'opd_id' => $this->opd->id, 'periode_penilaian_id' => $this->periode->id,
+            'source_type' => '3b', 'risk_item_id' => $this->item3b->id,
+            'tanggal_kejadian' => '2027-01-01', 'sebab' => 'Hujan', 'dampak' => 'Banjir',
+        ])->assertJsonValidationErrors('tanggal_kejadian');
+
         // 1. Create incident linked to 3B
         $createRes = $this->postJson('/api/risiko/kejadian-risiko', [
             'opd_id' => $this->opd->id,

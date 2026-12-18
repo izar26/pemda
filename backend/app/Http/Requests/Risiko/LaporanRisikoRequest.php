@@ -31,7 +31,7 @@ class LaporanRisikoRequest extends FormRequest
     {
         return [
             'opd_id' => ['nullable', 'string', 'uuid'],
-            'tahun' => ['nullable', 'integer', 'min:2020', 'max:2099'],
+            'tahun' => ['nullable', 'integer', 'min:2000', 'max:2100'],
         ];
     }
 }

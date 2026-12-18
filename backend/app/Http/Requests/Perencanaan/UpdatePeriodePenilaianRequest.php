@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Http\Requests\Perencanaan;
 
-use App\Models\Perencanaan\PeriodePenilaian;
 use Carbon\Carbon;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
@@ -68,49 +67,6 @@ class UpdatePeriodePenilaianRequest extends FormRequest
             $tahunPenilaian = (int) $this->input('tahun_penilaian');
             $tanggalMulai = $this->input('tanggal_mulai');
             $tanggalAkhir = $this->input('tanggal_akhir');
-            $status = (string) $this->input('status');
-
-            $currentPeriode = $this->route('periode');
-            $currentId = $currentPeriode instanceof PeriodePenilaian ? $currentPeriode->id : $currentPeriode;
-            $periodeModel = $currentPeriode instanceof PeriodePenilaian
-                ? $currentPeriode
-                : ($currentId ? PeriodePenilaian::find($currentId) : null);
-
-            // 0. Integrity Check: If period already has OPD Risk Management transactions, lock years
-            if ($periodeModel && $periodeModel->hasRisikoTransactions()) {
-                if ($tahunPenilaian && $tahunPenilaian !== $periodeModel->tahun_penilaian) {
-                    $v->errors()->add(
-                        'tahun_penilaian',
-                        "Tahun penilaian ({$periodeModel->tahun_penilaian}) tidak dapat diubah karena periode ini sudah memiliki data pengisian Pengelolaan Risiko OPD. Tahun telah dikunci demi integritas data dan jejak audit."
-                    );
-                }
-
-                if (
-                    ($tahunMulai && $tahunMulai !== $periodeModel->tahun_mulai) ||
-                    ($tahunAkhir && $tahunAkhir !== $periodeModel->tahun_akhir)
-                ) {
-                    $v->errors()->add(
-                        'tahun_mulai',
-                        "Rentang siklus RPJMD ({$periodeModel->tahun_mulai} - {$periodeModel->tahun_akhir}) tidak dapat diubah karena periode ini sudah memiliki data pengisian risiko aktif."
-                    );
-                }
-            }
-
-            // 0b. Cycle Lock: If activating this period while another active period has risk transactions, block activation
-            if ($status === 'aktif' && (! $periodeModel || $periodeModel->status !== 'aktif')) {
-                $activeWithRisk = PeriodePenilaian::where('status', 'aktif')
-                    ->when($currentId, fn ($q) => $q->where('id', '!=', $currentId))
-                    ->first();
-
-                if ($activeWithRisk && $activeWithRisk->hasRisikoTransactions()) {
-                    $count = $activeWithRisk->getRisikoTransactionsCount();
-                    $v->errors()->add(
-                        'status',
-                        "Tidak dapat mengaktifkan periode ini. Periode '{$activeWithRisk->nama_periode}' (Tahun {$activeWithRisk->tahun_penilaian}) sedang berjalan aktif dengan {$count} data pengisian Pengelolaan Risiko OPD. Silakan selesaikan atau jadikan arsip periode aktif tersebut terlebih dahulu sebelum mengaktifkan siklus baru."
-                    );
-                }
-            }
-
             // 1. Validate exact 5-year cycle (tahun_akhir - tahun_mulai === 4)
             if ($tahunMulai && $tahunAkhir) {
                 if ($tahunAkhir - $tahunMulai !== 4) {
@@ -128,21 +84,6 @@ class UpdatePeriodePenilaianRequest extends FormRequest
                     $v->errors()->add(
                         'tahun_penilaian',
                         "Tahun penilaian ({$tahunPenilaian}) harus berada di dalam rentang periode RPJMD ({$tahunMulai} - {$tahunAkhir})."
-                    );
-                }
-            }
-
-            // 3. Validate uniqueness: tahun_penilaian cannot collide with another non-archived period
-            if ($tahunPenilaian && $status !== 'arsip') {
-                $collision = PeriodePenilaian::where('tahun_penilaian', $tahunPenilaian)
-                    ->where('status', '!=', 'arsip')
-                    ->when($currentId, fn ($q) => $q->where('id', '!=', $currentId))
-                    ->exists();
-
-                if ($collision) {
-                    $v->errors()->add(
-                        'tahun_penilaian',
-                        "Tahun penilaian {$tahunPenilaian} sudah digunakan pada periode aktif/draft lain. Satu tahun anggaran hanya dapat memiliki 1 siklus penilaian."
                     );
                 }
             }

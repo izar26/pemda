@@ -489,7 +489,7 @@ class IdentifikasiRisikoOpdOperasionalService
 
     private function resolveTahunPenilaian(IdentifikasiRisikoOpdOperasional $dokumen): string
     {
-        return (string) ($dokumen->periode?->tahun_penilaian ?? $dokumen->periode?->tahun_mulai ?? date('Y'));
+        return (string) $dokumen->periode()->firstOrFail()->tahun_penilaian;
     }
 
     /**

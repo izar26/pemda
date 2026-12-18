@@ -1,3 +1,4 @@
+import { usePeriodeStatus } from '@/hooks/use-periode-status'
 import { useMemo } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import {
@@ -26,6 +27,7 @@ import { PenugasanTable } from './components/penugasan-table'
 import { PenugasanDialogs } from './components/penugasan-dialogs'
 
 function PenugasanContent() {
+  const { activePeriode } = usePeriodeStatus()
   const queryClient = useQueryClient()
 
   // 1. Fetch Auditors with Assignments list
@@ -35,7 +37,7 @@ function PenugasanContent() {
     isRefetching: isRefetchingList,
     refetch: refetchList,
   } = useQuery({
-    queryKey: ['pengawasan', 'penugasan-auditor'],
+    queryKey: ['pengawasan', 'penugasan-auditor', activePeriode?.id],
     queryFn: () =>
       penugasanAuditorService.getAuditorsWithAssignments({ per_page: 200 }),
     staleTime: 60 * 1000,
@@ -47,7 +49,7 @@ function PenugasanContent() {
     isLoading: isLoadingStats,
     refetch: refetchStats,
   } = useQuery({
-    queryKey: ['pengawasan', 'penugasan-stats'],
+    queryKey: ['pengawasan', 'penugasan-stats', activePeriode?.id],
     queryFn: () => penugasanAuditorService.getStats(),
     staleTime: 60 * 1000,
   })
@@ -143,6 +145,7 @@ function PenugasanContent() {
 
         {/* KPI Metric Summary Cards */}
         <PeriodeStatusBanner />
+        <p className="text-sm text-muted-foreground">Tahun penugasan {activePeriode?.tahun_penilaian ?? "belum aktif"}</p>
 
         <KpiStatsCards
           items={kpiItems}

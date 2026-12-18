@@ -162,7 +162,7 @@ export function useRoleMatrix({
   function togglePermission(roleId: string, permName: string) {
     const role = roles.find((r) => r.id === roleId)
     if (!role || !isRoleEditable(role)) return
-    if (!isSuperadmin && permName.startsWith('roles.')) return
+    if (!isSuperadmin && (permName.startsWith('roles.') || permName === 'periode.override_tahun')) return
 
     updateRolePermissions(roleId, (current) => {
       if (current.has(permName)) {
@@ -180,7 +180,7 @@ export function useRoleMatrix({
 
     const modulePermNames = modulePerms
       .map((p) => p.name)
-      .filter((name) => isSuperadmin || !name.startsWith('roles.'))
+      .filter((name) => isSuperadmin || (!name.startsWith('roles.') && name !== 'periode.override_tahun'))
     if (modulePermNames.length === 0) return
 
     updateRolePermissions(roleId, (current) => {
@@ -201,7 +201,7 @@ export function useRoleMatrix({
     const allPermNames = Object.values(groupedPermissions)
       .flat()
       .map((p) => p.name)
-      .filter((name) => isSuperadmin || !name.startsWith('roles.'))
+      .filter((name) => isSuperadmin || (!name.startsWith('roles.') && name !== 'periode.override_tahun'))
 
     updateRolePermissions(roleId, () => new Set(allPermNames))
     toast.info('Semua hak akses diberikan ke peran ini (belum disimpan).')
@@ -216,7 +216,7 @@ export function useRoleMatrix({
       .filter(
         (p) =>
           p.name.endsWith('.view') &&
-          (isSuperadmin || !p.name.startsWith('roles.'))
+          (isSuperadmin || (!p.name.startsWith('roles.') && p.name !== 'periode.override_tahun'))
       )
       .map((p) => p.name)
 
@@ -245,7 +245,7 @@ export function useRoleMatrix({
       const promises = Array.from(dirtyRoleIds).map((roleId) => {
         const role = roles.find((r) => r.id === roleId)!
         const perms = Array.from(matrixState[roleId] || []).filter(
-          (name) => isSuperadmin || !name.startsWith('roles.')
+          (name) => isSuperadmin || (!name.startsWith('roles.') && name !== 'periode.override_tahun')
         )
 
         return rbacService.updateRole(role.id, {

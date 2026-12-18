@@ -37,6 +37,7 @@ class CopyTujuanPenilaianRequest extends FormRequest
     public function rules(): array
     {
         return [
+            'copy_target' => ['sometimes', 'boolean'],
             'source_periode_id' => ['required', 'uuid', 'exists:periode_penilaians,id'],
             'opd_id' => [
                 'nullable',

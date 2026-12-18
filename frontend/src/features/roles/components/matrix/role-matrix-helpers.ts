@@ -128,7 +128,7 @@ export function filterGroupedPermissions(params: {
     }
 
     const filtered = perms.filter((perm) => {
-      if (!isSuperadmin && perm.name.startsWith('roles.') && !canEditPermissions) {
+      if (!isSuperadmin && (perm.name === 'periode.override_tahun' || (perm.name.startsWith('roles.') && !canEditPermissions))) {
         return false
       }
 

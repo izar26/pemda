@@ -32,7 +32,7 @@ class SubmissionAuthorizationGuard
             abort(403, 'Hanya Evaluator yang ditugaskan atau Administrator yang berhak memeriksa tahap ini.');
         }
 
-        $hasAssignment = AuditorOpdAssignment::where('auditor_id', $user->id)
+        $hasAssignment = AuditorOpdAssignment::forYear($submission->periode_penilaian_id)->where('auditor_id', $user->id)
             ->where('opd_id', $submission->opd_id)
             ->where('is_active', true)
             ->exists() || ((string) $submission->auditor_id === (string) $user->id);
@@ -55,7 +55,7 @@ class SubmissionAuthorizationGuard
             abort(403, 'Hanya Pengawas APIP (Koordinator Pengawas) atau Administrator yang berhak mengesahkan tingkat akhir.');
         }
 
-        $ownsOpdAssignment = AuditorOpdAssignment::where('opd_id', $submission->opd_id)
+        $ownsOpdAssignment = AuditorOpdAssignment::forYear($submission->periode_penilaian_id)->where('opd_id', $submission->opd_id)
             ->where('assigned_by', $user->id)
             ->where('is_active', true)
             ->exists();

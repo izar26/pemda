@@ -19,6 +19,7 @@ class PeriodePenilaianService
 {
     public function __construct(
         protected AuditLogService $auditLogService,
+        protected PeriodeActivationService $activation,
         protected ExcelExportService $exportService
     ) {}
 
@@ -166,58 +167,43 @@ class PeriodePenilaianService
      */
     public function createPeriode(array $data, ?User $creator = null): PeriodePenilaian
     {
-        $data['created_by'] = $creator?->id ?? auth('sanctum')->id();
-
-        if (($data['status'] ?? null) === 'aktif') {
-            $activeWithRisk = $this->getOtherActivePeriodeWithRisk();
-            if ($activeWithRisk) {
-                $count = $activeWithRisk->getRisikoTransactionsCount();
-                throw ValidationException::withMessages([
-                    'status' => "Tidak dapat membuat periode baru dengan status aktif. Periode '{$activeWithRisk->nama_periode}' (Tahun {$activeWithRisk->tahun_penilaian}) sedang berjalan aktif dengan {$count} data pengisian Pengelolaan Risiko OPD. Silakan selesaikan atau jadikan arsip periode aktif tersebut terlebih dahulu sebelum mengaktifkan siklus baru.",
-                ]);
+        return DB::transaction(function () use ($data, $creator) {
+            PeriodeActivationService::lock();
+            $selected = (int) $data['tahun_penilaian'];
+            $overlap = PeriodePenilaian::where('tahun_mulai', '<=', $data['tahun_akhir'])
+                ->where('tahun_akhir', '>=', $data['tahun_mulai'])->get();
+            if ($overlap->contains('tahun_penilaian', $selected)
+                || $overlap->contains(fn ($row) => $row->tahun_mulai !== (int) $data['tahun_mulai'] || $row->tahun_akhir !== (int) $data['tahun_akhir'])) {
+                throw ValidationException::withMessages(['tahun_penilaian' => 'Tahun sudah terdaftar atau rentang RPJMD bertumpang tindih.']);
             }
-        }
-
-        return DB::transaction(function () use ($data) {
-            if (($data['status'] ?? null) === 'aktif') {
-                $tahunMulai = (int) ($data['tahun_mulai'] ?? 0);
-                PeriodePenilaian::where('tahun_akhir', '<=', $tahunMulai)->update(['status' => 'arsip']);
-                PeriodePenilaian::where('status', 'aktif')->update(['status' => 'tidak_aktif']);
-            }
-
+            $data['created_by'] = $creator?->id ?? auth()->id();
+            $status = $data['status'];
+            $data['status'] = $status === 'aktif' ? 'tidak_aktif' : $status;
             $periode = PeriodePenilaian::create($data);
-
-            if (($data['status'] ?? null) === 'aktif') {
-                $this->syncStatusesAroundActive($periode);
+            foreach (range($data['tahun_mulai'], $data['tahun_akhir']) as $year) {
+                if ($year !== $selected && ! $overlap->contains('tahun_penilaian', $year)) {
+                    PeriodePenilaian::create([
+                        'nama_periode' => $periode->nama_periode, 'tahun_mulai' => $periode->tahun_mulai,
+                        'tahun_akhir' => $periode->tahun_akhir, 'tahun_penilaian' => $year,
+                        'tanggal_mulai' => "$year-01-02", 'tanggal_akhir' => "$year-12-30",
+                        'status' => $status === 'arsip' ? 'arsip' : 'tidak_aktif', 'created_by' => $periode->created_by,
+                    ]);
+                }
             }
 
-            $periode->load('creator');
-
-            return $periode;
+            return $status === 'aktif' ? $this->activation->activate($periode) : $periode->load('creator');
         });
     }
 
-    /**
-     * Update an evaluation period.
-     * Enforces single active period if status changed to active.
-     *
-     * @param  array<string, mixed>  $data
-     */
     public function updatePeriode(PeriodePenilaian $periode, array $data): PeriodePenilaian
     {
-        if (($data['status'] ?? null) === 'aktif' && $periode->status !== 'aktif') {
-            $activeWithRisk = $this->getOtherActivePeriodeWithRisk($periode->id);
-            if ($activeWithRisk) {
-                $count = $activeWithRisk->getRisikoTransactionsCount();
-                throw ValidationException::withMessages([
-                    'status' => "Tidak dapat mengaktifkan periode '{$periode->nama_periode}'. Periode '{$activeWithRisk->nama_periode}' (Tahun {$activeWithRisk->tahun_penilaian}) sedang berjalan aktif dengan {$count} data pengisian Pengelolaan Risiko OPD. Silakan selesaikan atau jadikan arsip periode aktif tersebut terlebih dahulu sebelum mengaktifkan siklus baru.",
-                ]);
-            }
-        }
-
         return DB::transaction(function () use ($periode, $data) {
-            if (($data['status'] ?? null) === 'aktif') {
-                $this->syncStatusesAroundActive($periode);
+            PeriodeActivationService::lock();
+            $periode->refresh();
+            foreach (['tahun_mulai', 'tahun_akhir', 'tahun_penilaian', 'status'] as $field) {
+                if (isset($data[$field]) && (string) $data[$field] !== (string) $periode->$field) {
+                    throw ValidationException::withMessages([$field => 'Identitas dan status tahun tidak dapat diubah melalui edit. Gunakan aktivasi tahun.']);
+                }
             }
 
             if (! empty($data['tanggal_akhir']) && $periode->tanggal_perpanjangan) {
@@ -244,6 +230,8 @@ class PeriodePenilaianService
         return DB::transaction(function () use ($periode, $tanggalPerpanjangan, $catatan) {
             $isRevoke = empty($tanggalPerpanjangan);
 
+            PeriodeActivationService::lock();
+            $periode->refresh();
             $periode->update([
                 'tanggal_perpanjangan' => $isRevoke ? null : $tanggalPerpanjangan,
                 'catatan_perpanjangan' => $isRevoke ? null : (trim((string) $catatan) ?: null),
@@ -255,126 +243,9 @@ class PeriodePenilaianService
         });
     }
 
-    /**
-     * Check if there is another currently active evaluation period that has risk transactions.
-     */
-    public function getOtherActivePeriodeWithRisk(?string $exceptPeriodeId = null): ?PeriodePenilaian
+    public function activatePeriode(PeriodePenilaian $periode, array $options = []): PeriodePenilaian
     {
-        $active = PeriodePenilaian::where('status', 'aktif')->first();
-        if (! $active) {
-            return null;
-        }
-
-        if ($exceptPeriodeId && $active->id === $exceptPeriodeId) {
-            return null;
-        }
-
-        return $active->hasRisikoTransactions() ? $active : null;
-    }
-
-    /**
-     * Directly activate an evaluation period and auto-archive previous cycles.
-     */
-    public function activatePeriode(PeriodePenilaian $periode): PeriodePenilaian
-    {
-        $activeWithRisk = $this->getOtherActivePeriodeWithRisk($periode->id);
-        if ($activeWithRisk) {
-            $count = $activeWithRisk->getRisikoTransactionsCount();
-            throw ValidationException::withMessages([
-                'status' => "Tidak dapat mengaktifkan periode '{$periode->nama_periode}'. Periode '{$activeWithRisk->nama_periode}' (Tahun {$activeWithRisk->tahun_penilaian}) sedang berjalan aktif dengan {$count} data pengisian Pengelolaan Risiko OPD. Silakan selesaikan atau jadikan arsip periode aktif tersebut terlebih dahulu sebelum mengaktifkan siklus baru.",
-            ]);
-        }
-
-        return DB::transaction(function () use ($periode) {
-            $this->syncStatusesAroundActive($periode);
-            $periode->update(['status' => 'aktif']);
-            $periode->load('creator');
-
-            return $periode;
-        });
-    }
-
-    /**
-     * Quick switcher tahun penilaian berjalan dalam siklus RPJMD.
-     * Otomatis mengaktifkan siklus ini dan mengarsipkan siklus lampau.
-     *
-     * @throws ValidationException
-     */
-    public function switchTahun(PeriodePenilaian $periode, int $tahunPenilaian): PeriodePenilaian
-    {
-        // If already active on this exact evaluation year, no change needed
-        if ($periode->status === 'aktif' && $tahunPenilaian === $periode->tahun_penilaian) {
-            return $periode;
-        }
-
-        // If activating a non-active period, check if the current active period is locked with risk transactions
-        if ($periode->status !== 'aktif') {
-            $activeWithRisk = $this->getOtherActivePeriodeWithRisk($periode->id);
-            if ($activeWithRisk) {
-                $count = $activeWithRisk->getRisikoTransactionsCount();
-                throw ValidationException::withMessages([
-                    'tahun_penilaian' => "Tidak dapat beralih ke periode '{$periode->nama_periode}'. Periode '{$activeWithRisk->nama_periode}' (Tahun {$activeWithRisk->tahun_penilaian}) sedang berjalan aktif dengan {$count} data pengisian Pengelolaan Risiko OPD. Selama periode aktif memiliki data risiko berjalan, perpindahan ke siklus RPJMD lain diblokir demi integritas data.",
-                ]);
-            }
-        }
-
-        if ($tahunPenilaian < $periode->tahun_mulai || $tahunPenilaian > $periode->tahun_akhir) {
-            throw ValidationException::withMessages([
-                'tahun_penilaian' => "Tahun penilaian {$tahunPenilaian} berada di luar rentang RPJMD ({$periode->tahun_mulai} - {$periode->tahun_akhir}).",
-            ]);
-        }
-
-        // Only block if attempting to change to a DIFFERENT year on a period that already has risk data
-        if ($tahunPenilaian !== $periode->tahun_penilaian && $periode->hasRisikoTransactions()) {
-            $count = $periode->getRisikoTransactionsCount();
-            throw ValidationException::withMessages([
-                'tahun_penilaian' => "Tidak dapat beralih ke tahun penilaian {$tahunPenilaian}. Periode '{$periode->nama_periode}' pada tahun {$periode->tahun_penilaian} sudah memiliki data pengisian Pengelolaan Risiko OPD ({$count} data). Tahun penilaian telah dikunci demi integritas data dan jejak audit.",
-            ]);
-        }
-
-        return DB::transaction(function () use ($periode, $tahunPenilaian) {
-            $this->syncStatusesAroundActive($periode);
-
-            $periode->update([
-                'tahun_penilaian' => $tahunPenilaian,
-                'status' => 'aktif',
-                'tanggal_mulai' => "{$tahunPenilaian}-01-02",
-                'tanggal_akhir' => "{$tahunPenilaian}-12-30",
-                'tanggal_perpanjangan' => null,
-                'catatan_perpanjangan' => null,
-            ]);
-
-            $periode->load('creator');
-
-            return $periode;
-        });
-    }
-
-    /**
-     * Otomatis sinkronkan status periode lain saat suatu periode aktif:
-     * - Periode yang tahunnya lebih lampau (tahun_akhir <= active->tahun_mulai) -> 'arsip'
-     * - Periode masa depan (tahun_mulai >= active->tahun_akhir) -> 'tidak_aktif'
-     * - Periode lainnya yang masih berstatus aktif -> 'arsip' (jika tahun_penilaian < active) atau 'tidak_aktif'
-     */
-    protected function syncStatusesAroundActive(PeriodePenilaian $activePeriode): void
-    {
-        // 1. Periode yang lebih lampau otomatis jadi arsip
-        PeriodePenilaian::where('id', '!=', $activePeriode->id)
-            ->where('tahun_akhir', '<=', $activePeriode->tahun_mulai)
-            ->update(['status' => 'arsip']);
-
-        // 2. Periode masa depan menjadi tidak_aktif (draft)
-        PeriodePenilaian::where('id', '!=', $activePeriode->id)
-            ->where('tahun_mulai', '>=', $activePeriode->tahun_akhir)
-            ->update(['status' => 'tidak_aktif']);
-
-        // 3. Pastikan semua periode lain selain $activePeriode yang masih aktif dinonaktifkan
-        PeriodePenilaian::where('id', '!=', $activePeriode->id)
-            ->where('status', 'aktif')
-            ->each(function (PeriodePenilaian $other) use ($activePeriode) {
-                $newStatus = ($other->tahun_penilaian < $activePeriode->tahun_penilaian) ? 'arsip' : 'tidak_aktif';
-                $other->update(['status' => $newStatus]);
-            });
+        return $this->activation->activate($periode, $options);
     }
 
     /**
@@ -383,6 +254,14 @@ class PeriodePenilaianService
      * @throws ValidationException
      */
     public function deletePeriode(PeriodePenilaian $periode): void
+    {
+        DB::transaction(function () use ($periode) {
+            PeriodeActivationService::lock();
+            $this->deleteUnusedYear($periode->refresh());
+        });
+    }
+
+    private function deleteUnusedYear(PeriodePenilaian $periode): void
     {
         if ($periode->status === 'aktif') {
             throw ValidationException::withMessages([
@@ -418,6 +297,13 @@ class PeriodePenilaianService
             ]);
         }
 
+        foreach (['auditor_opd_assignments', 'survei_cees', 'survei_kelemahans', 'survei_simpulans', 'laporan_iku_monitors',
+            'identifikasi_risiko_pemdas', 'identifikasi_risiko_opds', 'identifikasi_risiko_opd_operasionals', 'fraud_risk_assessments',
+            'pencatatan_kejadian_risikos', 'status_kejadian_risiko_opds', 'status_fraud_risk_assessment_opds', 'tujuan_indikators'] as $table) {
+            if (DB::table($table)->where('periode_penilaian_id', $periode->id)->exists()) {
+                throw ValidationException::withMessages(['periode' => 'Tahun masih memiliki data atau penugasan auditor.']);
+            }
+        }
         $periode->delete();
     }
 

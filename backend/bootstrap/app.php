@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Middleware\EnsureBoundPeriode;
 use App\Http\Middleware\EnsureNotRegionalLeader;
 use App\Http\Middleware\EnsureNotTwoFactorPending;
 use App\Http\Middleware\EnsurePeriodeNotExpired;
@@ -28,11 +29,16 @@ return Application::configure(basePath: dirname(__DIR__))
             EnsurePeriodeNotExpired::class
         );
 
+        // Lock the active year before binding, then check the resolved records inside that lock.
+        $middleware->group('periode.not_expired', [
+            EnsurePeriodeNotExpired::class,
+            EnsureBoundPeriode::class,
+        ]);
+
         $middleware->alias([
             'abilities' => CheckAbilities::class,
             'ability' => CheckForAnyAbility::class,
             'forbid.regional_leader' => EnsureNotRegionalLeader::class,
-            'periode.not_expired' => EnsurePeriodeNotExpired::class,
             'two_factor.fully_authenticated' => EnsureNotTwoFactorPending::class,
         ]);
     })

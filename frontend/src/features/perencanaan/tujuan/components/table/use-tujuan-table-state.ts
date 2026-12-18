@@ -17,6 +17,7 @@ interface UseTujuanTableStateParams {
   indikators: IndikatorPenilaianItem[]
   opds: Array<{ id: string | number; nama: string; kode: string }>
   onRefresh: () => void
+  readOnly?: boolean
   isOpdRole?: boolean
 }
 
@@ -26,15 +27,16 @@ export function useTujuanTableState({
   indikators,
   opds,
   onRefresh,
+  readOnly = false,
   isOpdRole = false,
 }: UseTujuanTableStateParams) {
   const { setTableFilters } = useTujuan()
   const { hasPermission } = usePermissions()
   const { isExpired } = usePeriodeStatus()
 
-  const canCreate = hasPermission('tujuan.create') && !isExpired
-  const canEdit = hasPermission('tujuan.edit') && !isExpired
-  const canDelete = hasPermission('tujuan.delete') && !isExpired
+  const canCreate = hasPermission('tujuan.create') && !isExpired && !readOnly
+  const canEdit = hasPermission('tujuan.edit') && !isExpired && !readOnly
+  const canDelete = hasPermission('tujuan.delete') && !isExpired && !readOnly
 
   // Local optimistic state for instant drag-and-drop feedback
   const [localTujuans, setLocalTujuans] = useState<TujuanPenilaianItem[]>(data)

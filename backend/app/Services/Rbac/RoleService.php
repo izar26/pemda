@@ -18,6 +18,13 @@ class RoleService
         protected AuditLogService $auditLogService
     ) {}
 
+    public static function assertAssignable(string $roleName): void
+    {
+        if (! auth()->user()?->hasRole('Superadmin') && Role::where('name', $roleName)->whereHas('permissions', fn ($q) => $q->where('name', 'periode.override_tahun'))->exists()) {
+            abort(403, 'Hanya Superadmin dapat memberikan peran dengan aktivasi paksa.');
+        }
+    }
+
     /**
      * List all roles with counts and permissions.
      *
@@ -70,11 +77,11 @@ class RoleService
         // Safeguard: Non-superadmin cannot grant roles.* permissions
         if ($user && ! $user->hasRole('Superadmin')) {
             $hasRolePermissions = collect($permissions)->contains(function ($perm) {
-                return str_starts_with((string) $perm, 'roles.');
+                return $perm === 'periode.override_tahun' || str_starts_with((string) $perm, 'roles.');
             });
             if ($hasRolePermissions) {
                 throw ValidationException::withMessages([
-                    'permissions' => ['Hanya Superadmin yang memiliki wewenang untuk memberikan hak akses pengelolaan peran (roles).'],
+                    'permissions' => ['Hanya Superadmin yang memiliki wewenang untuk mengelola hak akses peran dan aktivasi paksa.'],
                 ]);
             }
         }
@@ -117,10 +124,12 @@ class RoleService
      */
     public function updateRole(Role $role, string $name, ?string $description, array $permissions, ?User $currentUser = null): Role
     {
+
         $user = $currentUser ?? auth('sanctum')->user() ?? auth()->user();
         if ($role->name === 'Superadmin' && ! $user?->hasRole('Superadmin')) {
             abort(404, 'Data peran tidak ditemukan.');
         }
+        abort_if(! $user?->hasRole('Superadmin') && $role->permissions()->where('name', 'periode.override_tahun')->exists(), 403, 'Hanya Superadmin dapat mengelola peran dengan aktivasi paksa.');
 
         // Safeguard: Non-superadmin cannot modify their own role permissions (prevent self-privilege escalation)
         if ($user && ! $user->hasRole('Superadmin') && $user->hasRole($role->name)) {
@@ -132,11 +141,11 @@ class RoleService
         // Safeguard: Non-superadmin cannot grant roles.* permissions
         if ($user && ! $user->hasRole('Superadmin')) {
             $hasRolePermissions = collect($permissions)->contains(function ($perm) {
-                return str_starts_with((string) $perm, 'roles.');
+                return $perm === 'periode.override_tahun' || str_starts_with((string) $perm, 'roles.');
             });
             if ($hasRolePermissions) {
                 throw ValidationException::withMessages([
-                    'permissions' => ['Hanya Superadmin yang memiliki wewenang untuk memberikan hak akses pengelolaan peran (roles).'],
+                    'permissions' => ['Hanya Superadmin yang memiliki wewenang untuk mengelola hak akses peran dan aktivasi paksa.'],
                 ]);
             }
         }
@@ -199,10 +208,12 @@ class RoleService
      */
     public function deleteRole(Role $role, ?User $currentUser = null): void
     {
+
         $user = $currentUser ?? auth('sanctum')->user() ?? auth()->user();
         if ($role->name === 'Superadmin' && ! $user?->hasRole('Superadmin')) {
             abort(404, 'Data peran tidak ditemukan.');
         }
+        abort_if(! $user?->hasRole('Superadmin') && $role->permissions()->where('name', 'periode.override_tahun')->exists(), 403, 'Hanya Superadmin dapat mengelola peran dengan aktivasi paksa.');
 
         if ($role->is_system) {
             throw ValidationException::withMessages([

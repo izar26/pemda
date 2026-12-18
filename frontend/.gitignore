@@ -35,3 +35,4 @@ dist-ssr
 
 # TanStack Router cache
 .tanstack/
+/annual-results/

@@ -1,3 +1,4 @@
+import { openedAnnualContext, warnYearChanged } from './annual-context'
 import axios from 'axios'
 import { queryClient } from '@/lib/query-client'
 import { syncServerTime } from '@/lib/server-time'
@@ -18,6 +19,10 @@ apiClient.interceptors.request.use((config) => {
   if (token) {
     config.headers.Authorization = `Bearer ${token}`
   }
+  const year = openedAnnualContext()
+  if (year && config.method !== 'get' && /^\/(perencanaan|risiko|pengawasan|survei)\//.test(config.url ?? '')) {
+    config.headers['X-Periode-Id'] = year
+  }
   return config
 })
 
@@ -32,6 +37,7 @@ apiClient.interceptors.response.use(
     return response
   },
   (error) => {
+    if (error.response?.status === 409 && error.config?.headers?.['X-Periode-Id']) warnYearChanged()
     if (error.response?.status === 401) {
       const skipRedirect = error.config?.headers?.['X-Skip-Auth-Redirect'] === 'true'
       const isLoginRoute = window.location.pathname.includes('/sign-in')

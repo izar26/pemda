@@ -3,6 +3,7 @@ import { isAxiosError } from 'axios'
 import { toast } from 'sonner'
 import { useQuery } from '@tanstack/react-query'
 import { Calendar, Copy, Loader2 } from 'lucide-react'
+import { useCopySourceYears } from '@/hooks/use-periode-status'
 import { opdService } from '@/services/opd-service'
 import { perencanaanService } from '@/services/perencanaan-service'
 import { Button } from '@/components/ui/button'
@@ -32,14 +33,12 @@ export function TujuanCopyDialog({
 }: TujuanCopyDialogProps) {
   const [sourcePeriodeId, setSourcePeriodeId] = useState('')
   const [selectedOpdId, setSelectedOpdId] = useState('all')
+  const [copyTarget, setCopyTarget] = useState(false)
   const [isCopying, setIsCopying] = useState(false)
   const user = useAuthStore((state) => state.auth.user)
 
-  const { data: periodesResp, isLoading: isLoadingPeriodes } = useQuery({
-    queryKey: ['perencanaan', 'periode', 'all-for-copy'],
-    queryFn: () => perencanaanService.getPaginatedPeriodes({ all: true }),
-    enabled: open,
-  })
+  const { activePeriode, sourcePeriodes, isLoading: isLoadingPeriodes } =
+    useCopySourceYears(open)
 
   const { data: opdData, isLoading: isLoadingOpd } = useQuery({
     queryKey: ['opds', 'all-for-tujuan-copy'],
@@ -48,24 +47,10 @@ export function TujuanCopyDialog({
     enabled: open && !isOpdRole,
   })
 
-  const periodes = useMemo(() => periodesResp?.data || [], [periodesResp?.data])
-  const activePeriode = useMemo(
-    () => periodes.find((p) => p.is_aktif || p.status === 'aktif'),
-    [periodes]
-  )
-  const sourcePeriodes = useMemo(
-    () => periodes.filter((p) => !p.is_aktif && p.status !== 'aktif'),
-    [periodes]
-  )
-
-  const periodeOptions = useMemo(
-    () =>
-      sourcePeriodes.map((p) => ({
-        value: String(p.id),
-        label: `${p.nama_periode} — Tahun ${p.tahun_penilaian} (${p.status === 'arsip' ? 'Arsip' : 'Draft'})`,
-      })),
-    [sourcePeriodes]
-  )
+  const periodeOptions = sourcePeriodes.map((p) => ({
+    value: String(p.id),
+    label: `${p.nama} — Tahun ${p.tahun_penilaian}`,
+  }))
 
   const opdOptions = useMemo(
     () => [
@@ -85,6 +70,7 @@ export function TujuanCopyDialog({
   if (open !== prevOpen) {
     setPrevOpen(open)
     if (open) {
+      setCopyTarget(false)
       setSelectedOpdId('all')
       setSourcePeriodeId('')
     }
@@ -107,6 +93,7 @@ export function TujuanCopyDialog({
         : undefined
 
       const res = await perencanaanService.copyTujuan({
+        copy_target: copyTarget,
         source_periode_id: effectiveSourcePeriodeId,
         opd_id: targetOpdId,
       })
@@ -142,10 +129,10 @@ export function TujuanCopyDialog({
             </div>
             <div>
               <DialogTitle className='text-lg font-bold text-foreground'>
-                Salin dari Periode Sebelumnya
+                Salin dari Tahun Sebelumnya
               </DialogTitle>
               <DialogDescription className='text-xs text-muted-foreground mt-0.5'>
-                Salin satu paket pohon Tujuan, Sasaran &amp; Indikator dari tahun/periode sebelumnya ke tahun penilaian aktif.
+                Salin satu paket pohon Tujuan, Sasaran &amp; Indikator dari tahun sebelumnya ke tahun penilaian aktif.
               </DialogDescription>
             </div>
           </div>
@@ -159,7 +146,7 @@ export function TujuanCopyDialog({
             </div>
             {activePeriode ? (
               <p className='text-xs font-medium text-foreground'>
-                {activePeriode.nama_periode} (Tahun Penilaian{' '}
+                {activePeriode.nama} (Tahun Penilaian{' '}
                 <span className='font-bold'>{activePeriode.tahun_penilaian}</span>)
               </p>
             ) : (
@@ -171,7 +158,7 @@ export function TujuanCopyDialog({
 
           <div className='space-y-1.5'>
             <label className='text-xs font-semibold text-foreground'>
-              Pilih Periode Sumber <span className='text-destructive'>*</span>
+              Pilih Tahun Sumber <span className='text-destructive'>*</span>
             </label>
             <SearchableSelect
               options={periodeOptions}
@@ -183,7 +170,7 @@ export function TujuanCopyDialog({
                   ? 'Memuat daftar periode...'
                   : periodeOptions.length === 0
                     ? 'Tidak ada periode sumber lain yang tersedia'
-                    : 'Pilih siklus periode sumber...'
+                    : 'Pilih tahun asal...'
               }
               searchPlaceholder='Cari nama atau tahun periode...'
               emptyMessage='Tidak ada periode lain yang tersedia.'
@@ -191,6 +178,7 @@ export function TujuanCopyDialog({
             />
           </div>
 
+          <label className="flex gap-2 text-sm"><input type="checkbox" checked={copyTarget} onChange={e=>setCopyTarget(e.target.checked)} />Sertakan target indikator tahun asal</label>
           {!isOpdRole && (
             <div className='space-y-1.5'>
               <label className='text-xs font-semibold text-foreground'>

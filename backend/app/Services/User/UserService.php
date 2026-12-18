@@ -6,6 +6,7 @@ namespace App\Services\User;
 
 use App\Models\User;
 use App\Services\Audit\AuditLogService;
+use App\Services\Rbac\RoleService;
 use App\Services\User\Concerns\GuardsUserDeletion;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\DB;
@@ -136,6 +137,7 @@ class UserService
                 'email_verified_at' => ($data['status'] ?? 'active') === 'active' ? now() : null,
             ]);
 
+            RoleService::assertAssignable($data['role']);
             $user->syncRoles([$data['role']]);
 
             return $user->load(['roles', 'roles.permissions', 'opd']);
@@ -192,6 +194,7 @@ class UserService
             }
 
             $user->update($updatePayload);
+            RoleService::assertAssignable($data['role']);
             $user->syncRoles([$data['role']]);
 
             return $user->load(['roles', 'roles.permissions', 'opd']);

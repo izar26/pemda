@@ -30,7 +30,7 @@ class SaveLaporanIkuRequest extends FormRequest
     {
         return [
             'opd_id' => ['nullable', 'string', 'uuid'],
-            'tahun' => ['nullable', 'integer', 'min:2020', 'max:2099'],
+            'tahun' => ['nullable', 'integer', 'min:2000', 'max:2100'],
             'triwulan' => ['required', 'integer', 'in:1,2,3,4'],
             'penanggung_jawab' => ['nullable', 'string', 'max:150'],
             'items' => ['required', 'array'],

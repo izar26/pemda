@@ -1,0 +1,42 @@
+# Migrasi tahun penilaian
+
+Setiap tahun dalam RPJMD memiliki UUID sendiri. Migrasi mempertahankan UUID dan jadwal tahun lama, lalu membuat tahun yang belum ada. Data historis yang pernah ditulis ke satu UUID tetap terikat ke UUID tersebut. Bila beberapa tahun sebelumnya sudah tercampur, telusuri dokumen sumber dan sepakati pemetaannya sebelum migrasi. Tanggal pembuatan baris saja tidak cukup untuk menentukan tahun penilaian.
+
+## Sebelum rilis
+
+1. Uji di salinan basis data terbaru. Jalankan perintah berikut dari direktori backend versi baru sebelum migrasi. Simpan hasilnya di lokasi terbatas karena berisi ID OPD dan pengajuan per status.
+
+   ```sh
+   php artisan periode:audit --json > audit-sebelum.json
+   ```
+
+2. Hentikan proses bila perintah gagal atau `issues` berisi masalah. Periksa rentang bertumpuk, tahun duplikat dan penugasan auditor tanpa tahun. Cocokkan tahun aktif dengan keputusan pengelola. Daftar `missing_years` menunjukkan tahun yang akan dibuat.
+3. Saat rilis, hentikan akses tulis termasuk worker, ambil cadangan dan uji pemulihannya di basis data terpisah. Ulangi audit pada basis data tujuan. Skrip `docker-deploy.sh` dapat melanjutkan proses ketika pencadangan gagal, jadi periksa cadangan secara terpisah.
+
+## Penerapan dan pemeriksaan
+
+Jalankan sekali dengan kode baru. Bila memakai skrip deploy, langkah migrasi sudah termasuk di dalamnya. **Jangan jalankan `db:seed` atau opsi deploy `--seed` pada instalasi berisi data.** `DatabaseSeeder` memanggil `UserAccountSeeder` yang menghapus akun selain akun bawaan dan mengatur ulang kata sandi Superadmin. `RbacSeeder` juga menyinkronkan seluruh izin peran bawaan. Migrasi izin tahunan sudah menambahkan izin yang dibutuhkan.
+
+```sh
+php artisan migrate --force
+php artisan periode:audit --json > audit-sesudah.json
+```
+
+- Pastikan `issues` dan `missing_years` kosong. Cocokkan UUID tahun lama dan jumlah data per tabel, UUID, OPD serta status pengajuan dengan hasil awal. Bandingkan berdasarkan kunci kelompok karena urutan baris dapat berbeda.
+- Periksa jadwal dan perpanjangan tahun lama. Tinjau jadwal bawaan 2 Januari sampai 30 Desember untuk tahun baru sebelum digunakan.
+- Pastikan hanya Superadmin yang mendapat izin baru secara default. Di lingkungan uji, coba aktivasi biasa saat ada pengajuan berjalan, lalu aktivasi paksa dengan alasan. Periksa log, status pengajuan lama dan penolakan simpan dari tab lama.
+- Gunakan frontend dan backend versi yang sama. Mulai ulang worker dan buka akses setelah pemeriksaan berhasil.
+
+## Pemulihan
+
+Jika pemeriksaan gagal, pertahankan penghentian akses tulis. Setelah satu siklus memiliki beberapa tahun, rollback skema diblokir untuk menjaga histori. Pulihkan cadangan terverifikasi dan versi aplikasi sebelumnya sebagai satu kesatuan. Jika sudah ada transaksi baru, amankan transaksi tersebut dan rekonsiliasi dahulu sebelum pemulihan.
+
+## Regresi otomatis
+
+Dari direktori `frontend`, jalankan `npm run test:annual` setelah dependensi Composer dan pnpm tersedia. Gunakan Node 24, Chromium dari Playwright, PHP 8.4 dengan SQLite dan ZIP, serta Bash. Perintah ini menggunakan SQLite sementara, membangun frontend, lalu menjalankan tiga sesi Chromium dengan API Laravel lokal. Data uji memakai waktu server 10 Juni 2026. Proses mengembalikan kode gagal bila salah satu tahap gagal.
+
+- Tes API memeriksa daftar tujuan, sasaran dan indikator, termasuk permintaan dengan filter OPD lain. Untuk risiko, laporan dan survei, tes mencari ID dan teks dari tahun lain. Pemeriksaan penanda yang wajib muncul mencakup konteks strategis, identifikasi OPD serta laporan 2B dan 3B. Empat ekspor Excel diperiksa sampai isi lembar kerja.
+- Tes mutasi memakai salinan model di direktori sementara. Masing-masing filter tahun dinonaktifkan secara bergantian. Kegagalan tes selain jumlah data yang meleset tidak dihitung sebagai keberhasilan deteksi.
+- Tes dengan data seeder memeriksa migrasi dua siklus, rentang bertumpuk, penugasan tanpa tahun, dan hak akses kustom. Tes tab lama menelusuri rute tulis perencanaan, risiko, pengawasan dan survei kecuali pengelolaan periode itu sendiri. Pemeriksaan ini menguji penolakan permintaan sebelum validasi bisnis.
+- Tes browser mencakup pemilihan tahun, simpan Form 3B, penolakan Administrator tanpa izin paksa, aktivasi paksa oleh Superadmin, konflik pada tab lama dan aktivasi kembali tahun arsip. Hasil terakhir ada di `frontend/annual-results/index.html` setelah tahap browser. Bila browser gagal, tangkapan layar dan rekaman Playwright disimpan di direktori yang sama. Rekaman dapat memuat token uji. Batasi akses ke artefak.
+- Jalankan `php artisan test` secara terpisah pada lingkungan pengujian untuk seluruh regresi backend termasuk alur persetujuan. Pengujian PostgreSQL memerlukan basis data pengujian tersendiri. Jangan arahkan PHPUnit ke basis data operasional karena tes dapat membuat ulang skema.

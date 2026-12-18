@@ -3,6 +3,7 @@ import { isAxiosError } from 'axios'
 import { toast } from 'sonner'
 import { useQuery } from '@tanstack/react-query'
 import { Copy, Calendar, Loader2 } from 'lucide-react'
+import { useCopySourceYears } from '@/hooks/use-periode-status'
 import { opdService } from '@/services/opd-service'
 import { perencanaanService } from '@/services/perencanaan-service'
 import {
@@ -37,20 +38,13 @@ export function SasaranCopyDialog({
   const [selectedOpdId, setSelectedOpdId] = useState<string>('all')
   const [isSubmitting, setIsSubmitting] = useState(false)
 
-  const { data: periodesData } = useQuery({
-    queryKey: ['periodes', 'for-copy-source-sasaran'],
-    queryFn: () => perencanaanService.getPaginatedPeriodes({ all: true }),
-    staleTime: 5 * 60 * 1000,
-  })
+  const { sourcePeriodes: pastPeriodes } = useCopySourceYears(open)
 
   const { data: opdList = [] } = useQuery({
     queryKey: ['opds', 'all-for-copy-sasaran'],
     queryFn: () => opdService.getOpds({ all: true }),
     staleTime: 5 * 60 * 1000,
   })
-
-  const periodes = periodesData?.data || []
-  const pastPeriodes = periodes.filter((p) => !p.is_aktif)
 
   async function handleCopy() {
     if (!sourcePeriodeId) {
@@ -88,7 +82,7 @@ export function SasaranCopyDialog({
             </div>
             <div>
               <DialogTitle className='text-lg font-bold text-foreground'>
-                Salin Sasaran dari Periode Lain
+                Salin Sasaran dari Tahun Sebelumnya
               </DialogTitle>
               <DialogDescription className='text-xs text-muted-foreground mt-0.5'>
                 Duplikasi rumusan sasaran Renstra dari siklus lampau ke periode aktif berjalan.
@@ -107,7 +101,7 @@ export function SasaranCopyDialog({
 
           <div className='space-y-1.5'>
             <label className='text-xs font-semibold text-foreground'>
-              Periode Sumber (Asal) <span className='text-destructive'>*</span>
+              Tahun Sumber (Asal) <span className='text-destructive'>*</span>
             </label>
             <Select value={sourcePeriodeId} onValueChange={setSourcePeriodeId}>
               <SelectTrigger className='w-full'>
@@ -122,7 +116,7 @@ export function SasaranCopyDialog({
               ) : (
                 pastPeriodes.map((p) => (
                   <SelectItem key={p.id} value={p.id}>
-                    {p.nama_periode} (Tahun {p.tahun_penilaian})
+                    {p.nama} (Tahun {p.tahun_penilaian})
                   </SelectItem>
                 ))
               )}

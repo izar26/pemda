@@ -379,6 +379,7 @@ export function KejadianRisikoPage() {
           isLoading={storeMutation.isPending || updateMutation.isPending}
           opdId={opdId}
           periodeId={periodeId!}
+          tahun={monitoring.activePeriode?.tahun_penilaian}
         />
 
         <ConfirmDialog

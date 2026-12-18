@@ -32,7 +32,7 @@ class LaporanRisikoPemdaRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'tahun' => ['nullable', 'integer', 'min:2020', 'max:2099'],
+            'tahun' => ['nullable', 'integer', 'min:2000', 'max:2100'],
             'opd_id' => ['nullable', 'string', 'uuid'],
             'audit_status' => ['nullable', 'string', 'in:all,approved'],
             'kategori_risiko' => ['nullable', 'string', 'max:150'],

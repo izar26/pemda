@@ -49,7 +49,7 @@ class GetLaporanIkuRequest extends FormRequest
                     }
                 },
             ],
-            'tahun' => ['nullable', 'integer', 'min:2020', 'max:2099'],
+            'tahun' => ['nullable', 'integer', 'min:2000', 'max:2100'],
             'triwulan' => ['nullable', 'integer', 'in:1,2,3,4'],
         ];
     }

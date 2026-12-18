@@ -10,6 +10,7 @@ use App\Models\Perencanaan\PeriodePenilaian;
 use App\Models\Risiko\PengajuanPenilaianRisiko;
 use App\Models\User;
 use App\Services\Export\ExcelExportService;
+use App\Services\Perencanaan\PeriodeContextResolver;
 use App\Services\Risiko\Registry\RiskFormRegistry;
 use Illuminate\Auth\Access\AuthorizationException;
 use Symfony\Component\HttpFoundation\StreamedResponse;
@@ -213,24 +214,7 @@ class LaporanRisikoService
 
     protected function resolvePeriode(?int $tahun): PeriodePenilaian
     {
-        if ($tahun) {
-            $periode = PeriodePenilaian::where('tahun_penilaian', $tahun)->first();
-            if ($periode) {
-                return $periode;
-            }
-        }
-
-        $activePeriode = PeriodePenilaian::where('status', 'aktif')->first();
-        if ($activePeriode) {
-            return $activePeriode;
-        }
-
-        $latestPeriode = PeriodePenilaian::orderBy('tahun_penilaian', 'desc')->first();
-        if (! $latestPeriode) {
-            throw new NotFoundHttpException('Periode penilaian belum dikonfigurasi di sistem.');
-        }
-
-        return $latestPeriode;
+        return PeriodeContextResolver::resolve($tahun);
     }
 
     /**

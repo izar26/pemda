@@ -21,7 +21,7 @@ class PengajuanPenilaianRisikoPolicy
         }
 
         if ($user->isScopedPengawas()) {
-            return AuditorOpdAssignment::where('opd_id', $submission->opd_id)
+            return AuditorOpdAssignment::forYear($submission->periode_penilaian_id)->where('opd_id', $submission->opd_id)
                 ->where('assigned_by', $user->id)
                 ->where('is_active', true)
                 ->exists();
@@ -29,7 +29,7 @@ class PengajuanPenilaianRisikoPolicy
 
         if ($user->isScopedAuditor()) {
             return (string) $submission->auditor_id === (string) $user->id
-                || AuditorOpdAssignment::where('auditor_id', $user->id)
+                || AuditorOpdAssignment::forYear($submission->periode_penilaian_id)->where('auditor_id', $user->id)
                     ->where('opd_id', $submission->opd_id)
                     ->where('is_active', true)
                     ->exists();

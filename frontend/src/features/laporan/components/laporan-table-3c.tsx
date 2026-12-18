@@ -2,7 +2,6 @@ import { Badge } from '@/components/ui/badge'
 import { LaporanRiskCodeBadge } from './laporan-risk-code-badge'
 import type {
   IdentifikasiRisikoOpdOperasional,
-  IdentifikasiRisikoOpdOperasionalItem,
 } from '@/types/risiko'
 
 interface LaporanTable3CProps {

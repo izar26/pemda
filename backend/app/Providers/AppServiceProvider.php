@@ -24,6 +24,8 @@ use App\Services\Master\Rules\SubUnsurSpipRule;
 use App\Services\Master\Rules\SumberDataRule;
 use App\Services\Master\Rules\UnsurSpipRule;
 use App\Services\Master\Rules\UrusanPemerintahanRule;
+use App\Services\Perencanaan\Support\PeriodeWriteGuard;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\ServiceProvider;
 use Laravel\Sanctum\Sanctum;
@@ -76,6 +78,12 @@ class AppServiceProvider extends ServiceProvider
     public function boot(): void
     {
         Sanctum::usePersonalAccessTokenModel(PersonalAccessToken::class);
+
+        foreach (['saving', 'deleting'] as $event) {
+            Event::listen("eloquent.{$event}: App\\Models\\*", static function (string $event, array $payload) {
+                PeriodeWriteGuard::checkModel($payload[0]);
+            });
+        }
 
         // Superadmin implicitly gets all permissions
         Gate::before(function ($user, $ability) {

@@ -27,10 +27,10 @@ class AuditorAssignmentService
      */
     public function getPaginatedAssignments(array $filters = [], int $perPage = 10, ?User $currentUser = null): LengthAwarePaginator
     {
-        $query = AuditorOpdAssignment::with([
+        $query = AuditorOpdAssignment::forYear()->with([
             'auditor:id,name,nip,email,jabatan,opd_id',
             'opd:id,kode,nama,kategori',
-            'periodePenilaian:id,nama_periode,tahun_mulai,tahun_akhir',
+            'periodePenilaian:id,nama_periode,tahun_mulai,tahun_akhir,tahun_penilaian',
             'assignedBy:id,name',
         ]);
 
@@ -52,7 +52,7 @@ class AuditorAssignmentService
         $query = User::with([
             'roles:id,name',
             'auditorAssignments' => function ($q) use ($currentUser, $isRegionalAdmin, $isEvaluator) {
-                $q->with(['opd:id,kode,nama,kategori', 'periodePenilaian:id,nama_periode,tahun_mulai,tahun_akhir'])
+                $q->with(['opd:id,kode,nama,kategori', 'periodePenilaian:id,nama_periode,tahun_mulai,tahun_akhir,tahun_penilaian'])
                     ->when(! $isRegionalAdmin && ! $isEvaluator && $currentUser, function ($sq) use ($currentUser) {
                         $sq->where('assigned_by', $currentUser->id);
                     })
@@ -118,7 +118,7 @@ class AuditorAssignmentService
     {
         $isRegionalAdmin = $currentUser?->isRegionalAdmin() ?? false;
 
-        $globalAssignmentQuery = AuditorOpdAssignment::where('is_active', true);
+        $globalAssignmentQuery = AuditorOpdAssignment::forYear()->where('is_active', true);
         if ($periodePenilaianId) {
             $globalAssignmentQuery->where('periode_penilaian_id', $periodePenilaianId);
         }
@@ -201,7 +201,7 @@ class AuditorAssignmentService
 
         // Guard: check if this evaluator has active assignments by another pengawas
         if (! $isRegionalAdmin && $assignedBy) {
-            $conflictPengawas = AuditorOpdAssignment::where('auditor_id', $auditor->id)
+            $conflictPengawas = AuditorOpdAssignment::forYear()->where('auditor_id', $auditor->id)
                 ->where('is_active', true)
                 ->whereNotNull('assigned_by')
                 ->where('assigned_by', '!=', $assignedBy->id)
@@ -218,7 +218,7 @@ class AuditorAssignmentService
 
         return DB::transaction(function () use ($auditor, $opdIds, $data, $assignedBy, $isRegionalAdmin) {
             // Guard: 1 OPD can only be assigned to 1 auditor
-            $conflict = AuditorOpdAssignment::whereIn('opd_id', $opdIds)
+            $conflict = AuditorOpdAssignment::forYear()->whereIn('opd_id', $opdIds)
                 ->where('auditor_id', '!=', $auditor->id)
                 ->with(['opd:id,nama', 'auditor:id,name'])
                 ->first();
@@ -230,7 +230,7 @@ class AuditorAssignmentService
             }
 
             // Sync: delete assignments for OPDs no longer in the list for this auditor
-            $deleteQuery = AuditorOpdAssignment::where('auditor_id', $auditor->id)
+            $deleteQuery = AuditorOpdAssignment::forYear()->where('auditor_id', $auditor->id)
                 ->whereNotIn('opd_id', $opdIds);
 
             if (! $isRegionalAdmin && $assignedBy) {
@@ -248,10 +248,11 @@ class AuditorAssignmentService
                 $assignment = AuditorOpdAssignment::updateOrCreate(
                     [
                         'opd_id' => $opdId,
+                        'periode_penilaian_id' => AuditorOpdAssignment::contextId(),
                     ],
                     [
                         'auditor_id' => $auditor->id,
-                        'periode_penilaian_id' => $data['periode_penilaian_id'] ?? null,
+
                         'assigned_by' => $assignedBy?->id,
                         'nomor_surat_tugas' => $data['nomor_surat_tugas'] ?? null,
                         'tanggal_mulai' => $data['tanggal_mulai'] ?? null,
@@ -282,7 +283,7 @@ class AuditorAssignmentService
 
         // Guard: check if this evaluator has active assignments by another pengawas
         if (! $isRegionalAdmin && $assignedBy) {
-            $conflictPengawas = AuditorOpdAssignment::where('auditor_id', $auditor->id)
+            $conflictPengawas = AuditorOpdAssignment::forYear()->where('auditor_id', $auditor->id)
                 ->where('is_active', true)
                 ->whereNotNull('assigned_by')
                 ->where('assigned_by', '!=', $assignedBy->id)
@@ -299,7 +300,7 @@ class AuditorAssignmentService
 
         return DB::transaction(function () use ($auditor, $newOpdIds, $data, $assignedBy, $isRegionalAdmin) {
             // Guard: 1 OPD can only be assigned to 1 auditor
-            $conflict = AuditorOpdAssignment::whereIn('opd_id', $newOpdIds)
+            $conflict = AuditorOpdAssignment::forYear()->whereIn('opd_id', $newOpdIds)
                 ->where('auditor_id', '!=', $auditor->id)
                 ->with(['opd:id,nama', 'auditor:id,name'])
                 ->first();
@@ -311,7 +312,7 @@ class AuditorAssignmentService
             }
 
             // 1. Delete assignments for OPDs no longer in the list
-            $obsoleteQuery = AuditorOpdAssignment::where('auditor_id', $auditor->id)
+            $obsoleteQuery = AuditorOpdAssignment::forYear()->where('auditor_id', $auditor->id)
                 ->whereNotIn('opd_id', $newOpdIds);
 
             if (! $isRegionalAdmin && $assignedBy) {
@@ -333,10 +334,11 @@ class AuditorAssignmentService
                 $assignment = AuditorOpdAssignment::updateOrCreate(
                     [
                         'opd_id' => $opdId,
+                        'periode_penilaian_id' => AuditorOpdAssignment::contextId(),
                     ],
                     [
                         'auditor_id' => $auditor->id,
-                        'periode_penilaian_id' => $data['periode_penilaian_id'] ?? null,
+
                         'assigned_by' => $assignedBy?->id,
                         'nomor_surat_tugas' => $data['nomor_surat_tugas'] ?? null,
                         'tanggal_mulai' => $data['tanggal_mulai'] ?? null,
@@ -358,7 +360,7 @@ class AuditorAssignmentService
      */
     public function deleteAssignment(string $id, ?User $currentUser = null): bool
     {
-        $assignment = AuditorOpdAssignment::with('opd:id,nama')->findOrFail($id);
+        $assignment = AuditorOpdAssignment::forYear()->with('opd:id,nama')->findOrFail($id);
 
         $isRegionalAdmin = $currentUser?->isRegionalAdmin() ?? false;
         if (! $isRegionalAdmin && $currentUser && $assignment->assigned_by && $assignment->assigned_by !== $currentUser->id) {
@@ -377,7 +379,7 @@ class AuditorAssignmentService
     {
         $isRegionalAdmin = $currentUser?->isRegionalAdmin() ?? false;
 
-        $query = AuditorOpdAssignment::where('auditor_id', $auditorId);
+        $query = AuditorOpdAssignment::forYear()->where('auditor_id', $auditorId);
         if (! $isRegionalAdmin && $currentUser) {
             $otherAssignment = (clone $query)->whereNotNull('assigned_by')
                 ->where('assigned_by', '!=', $currentUser->id)
@@ -424,7 +426,7 @@ class AuditorAssignmentService
             return;
         }
 
-        $blockedSubmissions = PengajuanPenilaianRisiko::query()
+        $blockedSubmissions = PengajuanPenilaianRisiko::where('periode_penilaian_id', AuditorOpdAssignment::contextId())
             ->with('opd:id,nama')
             ->whereIn('opd_id', $opdIds)
             ->whereNotIn('status', [
@@ -434,7 +436,7 @@ class AuditorAssignmentService
             ->get();
 
         foreach ($blockedSubmissions as $submission) {
-            $hasFallbackAssignment = AuditorOpdAssignment::where('opd_id', $submission->opd_id)
+            $hasFallbackAssignment = AuditorOpdAssignment::forYear()->where('opd_id', $submission->opd_id)
                 ->where('is_active', true)
                 ->whereNotIn('id', $excludingAssignmentIds)
                 ->exists();

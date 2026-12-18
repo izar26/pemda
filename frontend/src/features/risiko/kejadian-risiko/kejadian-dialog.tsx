@@ -38,6 +38,7 @@ interface KejadianDialogProps {
   isLoading: boolean
   opdId: string
   periodeId: string
+  tahun?: number
 }
 
 export function KejadianDialog({
@@ -49,6 +50,7 @@ export function KejadianDialog({
   isLoading,
   opdId,
   periodeId,
+  tahun,
 }: KejadianDialogProps) {
   return (
     <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
@@ -62,6 +64,7 @@ export function KejadianDialog({
           isLoading={isLoading}
           opdId={opdId}
           periodeId={periodeId}
+          tahun={tahun}
         />
       )}
     </Dialog>
@@ -76,11 +79,12 @@ function KejadianDialogContent({
   isLoading,
   opdId,
   periodeId,
+  tahun,
 }: Omit<KejadianDialogProps, 'isOpen'>) {
   const [selectedRiskId, setSelectedRiskId] = useState<string>(() => initialData?.risk_item_id || '')
   const [selectedSource, setSelectedSource] = useState<RiskSourceType>(() => initialData?.source_type ?? '3b')
   const [tanggalKejadian, setTanggalKejadian] = useState<string>(
-    () => initialData?.tanggal_kejadian || new Date().toISOString().split('T')[0]
+    () => initialData?.tanggal_kejadian || (tahun && tahun !== new Date().getFullYear() ? '' : new Date().toLocaleDateString('sv-SE'))
   )
   const [sebab, setSebab] = useState<string>(() => initialData?.sebab || '')
   const [dampak, setDampak] = useState<string>(() => initialData?.dampak || '')
@@ -232,6 +236,8 @@ function KejadianDialogContent({
                 <Input
                   id='tanggal-kejadian'
                   type='date'
+                  min={tahun ? String(tahun) + '-01-01' : undefined}
+                  max={tahun ? String(tahun) + '-12-31' : undefined}
                   aria-label='Tanggal Terjadi *'
                   value={tanggalKejadian}
                   onChange={(e) => setTanggalKejadian(e.target.value)}

@@ -13,10 +13,42 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Support\Str;
 
 class AuditorOpdAssignment extends Model
 {
     use Auditable, HasFactory, HasUuid7;
+
+    public static function contextId(): ?string
+    {
+        if (request()->isMethodSafe()) {
+            $yearFilter = request()->is('api/risiko/laporan*', 'api/risiko/progres*');
+            if ($yearFilter && request()->filled('tahun') && request()->filled('periode_penilaian_id')) {
+                abort_unless(PeriodePenilaian::where('tahun_penilaian', request()->integer('tahun'))->value('id') === request()->query('periode_penilaian_id'), 422, 'Tahun dan ID penilaian tidak sesuai.');
+            }
+            $id = request()->query('periode_penilaian_id');
+            if (! $yearFilter && is_string($id) && Str::isUuid($id)) {
+                return $id;
+            }
+            if ($yearFilter && request()->filled('tahun')) {
+                return PeriodePenilaian::where('tahun_penilaian', request()->integer('tahun'))->value('id');
+            }
+        }
+
+        return request()->attributes->get('write_periode_id') ?? PeriodePenilaian::where('status', 'aktif')->value('id');
+    }
+
+    protected static function booted(): void
+    {
+        static::creating(function (self $assignment) {
+            $assignment->periode_penilaian_id ??= PeriodePenilaian::where('status', 'aktif')->value('id');
+        });
+    }
+
+    public function scopeForYear(Builder $query, ?string $id = null): Builder
+    {
+        return $query->where('periode_penilaian_id', $id ?? self::contextId());
+    }
 
     protected $table = 'auditor_opd_assignments';
 

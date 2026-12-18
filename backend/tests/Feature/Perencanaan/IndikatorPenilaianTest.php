@@ -74,6 +74,7 @@ class IndikatorPenilaianTest extends TestCase
             'tanggal_akhir' => '2028-12-30',
             'status' => 'aktif',
         ]);
+        $this->withHeader('X-Periode-Id', $this->activePeriode->id);
 
         $this->pastPeriode = PeriodePenilaian::create([
             'nama_periode' => 'RPJMD 2021 - 2025',
@@ -623,7 +624,7 @@ class IndikatorPenilaianTest extends TestCase
             'created_by' => $bapperida->id,
         ]);
 
-        $this->actingAs($bapperida)->postJson('/api/perencanaan/iku/copy', [
+        $this->actingAs($bapperida)->postJson('/api/perencanaan/iku/copy', ['copy_target' => true,
             'source_periode_id' => $this->pastPeriode->id,
             'opd_id' => $this->puprOpd->id,
         ])->assertStatus(200);

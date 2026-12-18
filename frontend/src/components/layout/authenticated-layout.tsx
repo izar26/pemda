@@ -1,3 +1,6 @@
+import { useEffect } from 'react'
+import { pinAnnualContext } from '@/lib/annual-context'
+import { usePeriodeStatus } from '@/hooks/use-periode-status'
 import { Outlet } from '@tanstack/react-router'
 import { getCookie } from '@/lib/cookies'
 import { cn } from '@/lib/utils'
@@ -15,6 +18,8 @@ type AuthenticatedLayoutProps = {
 
 export function AuthenticatedLayout({ children }: AuthenticatedLayoutProps) {
   useInactivityTimeout()
+  const { activePeriode } = usePeriodeStatus()
+  useEffect(() => { pinAnnualContext(activePeriode?.id) }, [activePeriode?.id])
   const { isPimpinanDaerah } = usePermissions()
   const defaultOpen = getCookie('sidebar_state') !== 'false'
 

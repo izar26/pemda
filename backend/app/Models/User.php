@@ -159,7 +159,7 @@ class User extends Authenticatable
      */
     public function auditorAssignments(): HasMany
     {
-        return $this->hasMany(AuditorOpdAssignment::class, 'auditor_id');
+        return $this->hasMany(AuditorOpdAssignment::class, 'auditor_id')->forYear();
     }
 
     /**
@@ -416,7 +416,7 @@ class User extends Authenticatable
      */
     public function pengawasAssignedOpdIds(): array
     {
-        return AuditorOpdAssignment::where('assigned_by', $this->id)
+        return AuditorOpdAssignment::forYear()->where('assigned_by', $this->id)
             ->where('is_active', true)
             ->pluck('opd_id')
             ->map(fn ($id) => (string) $id)
@@ -432,7 +432,7 @@ class User extends Authenticatable
      */
     public function strictlyAssignedAuditorOpdIds(): array
     {
-        return AuditorOpdAssignment::where('auditor_id', $this->id)
+        return AuditorOpdAssignment::forYear()->where('auditor_id', $this->id)
             ->where('is_active', true)
             ->pluck('opd_id')
             ->map(fn ($id) => (string) $id)
@@ -448,13 +448,13 @@ class User extends Authenticatable
      */
     public function activeAssignedOpdIds(): array
     {
-        $fromAssignment = AuditorOpdAssignment::where('auditor_id', $this->id)
+        $fromAssignment = AuditorOpdAssignment::forYear()->where('auditor_id', $this->id)
             ->where('is_active', true)
             ->pluck('opd_id')
             ->map(fn ($id) => (string) $id)
             ->all();
 
-        $fromSubmission = PengajuanPenilaianRisiko::where('auditor_id', $this->id)
+        $fromSubmission = PengajuanPenilaianRisiko::where('auditor_id', $this->id)->where('periode_penilaian_id', AuditorOpdAssignment::contextId())
             ->pluck('opd_id')
             ->map(fn ($id) => (string) $id)
             ->all();
@@ -480,7 +480,7 @@ class User extends Authenticatable
      */
     public function assignedOpds(): BelongsToMany
     {
-        return $this->belongsToMany(Opd::class, 'auditor_opd_assignments', 'auditor_id', 'opd_id')
+        return $this->belongsToMany(Opd::class, 'auditor_opd_assignments', 'auditor_id', 'opd_id')->wherePivot('periode_penilaian_id', AuditorOpdAssignment::contextId())
             ->withPivot(['id', 'periode_penilaian_id', 'nomor_surat_tugas', 'tanggal_mulai', 'tanggal_selesai', 'catatan', 'is_active'])
             ->withTimestamps();
     }

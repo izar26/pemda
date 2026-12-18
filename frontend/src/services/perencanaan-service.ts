@@ -113,22 +113,12 @@ export const perencanaanService = {
   },
 
   /**
-   * Directly activate an evaluation period
-   */
-  async activatePeriode(id: string): Promise<PeriodePenilaianItem> {
-    const response = await apiClient.patch<{ message: string; data: PeriodePenilaianItem }>(
-      `/perencanaan/periode/${id}/activate`
-    )
-    return response.data.data
-  },
-
-  /**
    * Quick switch the active evaluation year within the RPJMD cycle
    */
-  async switchTahun(id: string, tahun_penilaian: number): Promise<PeriodePenilaianItem> {
+  async switchTahun(id: string, tahun_penilaian: number, options: {expected_active_periode_id: string | null; override?: boolean; alasan?: string}): Promise<PeriodePenilaianItem> {
     const response = await apiClient.patch<{ message: string; data: PeriodePenilaianItem }>(
       `/perencanaan/periode/${id}/switch-tahun`,
-      { tahun_penilaian }
+      { tahun_penilaian, ...options }
     )
     return response.data.data
   },

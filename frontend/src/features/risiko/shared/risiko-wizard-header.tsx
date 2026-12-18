@@ -10,7 +10,8 @@ import {
   Send,
 } from 'lucide-react'
 import { toast } from 'sonner'
-import { usePeriodeStatus } from '@/hooks/use-periode-status'
+import { useRisikoWizardStore } from './risiko-wizard-store'
+import { usePeriodeOptions, usePeriodeStatus } from '@/hooks/use-periode-status'
 import { cn } from '@/lib/utils'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -95,8 +96,11 @@ export function RisikoWizardHeader({
 
   const navigate = useNavigate()
   const redirectedKeyRef = useRef<string | null>(null)
-  const { isExpired: isPeriodeExpiredFromActive } = usePeriodeStatus()
-  const isPeriodeExpired = Boolean(
+  const { activePeriode: workingYear, isExpired: isPeriodeExpiredFromActive } = usePeriodeStatus()
+  const { preview, setPreview } = useRisikoWizardStore()
+  const { periodeOptions } = usePeriodeOptions(undefined, workingYear)
+  const viewingHistory = Boolean(preview && preview.id !== workingYear?.id)
+  const isPeriodeExpired = viewingHistory || Boolean(
     readiness?.is_periode_kadaluarsa ?? isPeriodeExpiredFromActive
   )
 
@@ -181,6 +185,16 @@ export function RisikoWizardHeader({
           </div>
 
           <div className='flex min-w-0 flex-wrap items-center gap-2 sm:ml-auto sm:justify-end'>
+            {workingYear && <label className="flex items-center gap-2 text-xs">
+              Tahun
+              <select aria-label="Tahun yang dilihat" className="rounded-md border bg-background p-1.5" value={viewingHistory ? preview?.id : ''}
+                onChange={event => setPreview(periodeOptions.find(year => year.id === event.target.value) ?? null)}>
+                <option value="">Aktif · {workingYear.tahun_penilaian}</option>
+                {periodeOptions.filter(year => year.id !== workingYear.id).map(year =>
+                  <option key={year.id} value={year.id}>{year.tahun_penilaian} · Hanya baca</option>)}
+              </select>
+            </label>}
+            {viewingHistory && <Badge variant="secondary">Hanya baca</Badge>}
             {/* Status Pills */}
             {readiness?.status === 'approved' && (
               <Badge className='shrink-0 gap-1 border border-emerald-500/30 bg-emerald-500/15 px-2 py-0.5 text-[10px] font-semibold whitespace-nowrap text-emerald-700 dark:text-emerald-400'>

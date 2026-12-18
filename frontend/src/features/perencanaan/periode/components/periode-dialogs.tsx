@@ -4,7 +4,6 @@ import type { PeriodePenilaianItem } from '@/types/perencanaan'
 import { usePeriode } from './periode-provider'
 import {
   PeriodeActionDialog,
-  PeriodeActivateDialog,
   PeriodeSwitchYearDialog,
   PeriodeDeleteDialog,
   PeriodeExtendDialog,
@@ -61,20 +60,6 @@ export function PeriodeDialogs({
             }}
           />
 
-          <PeriodeActivateDialog
-            key={`periode-activate-${currentRow.id}`}
-            open={open === 'activate'}
-            onOpenChange={(val) => {
-              if (!val) handleClose()
-            }}
-            currentRow={currentRow}
-            activeWithRisk={activeWithRisk}
-            onSuccess={() => {
-              onSuccess()
-              handleClose()
-            }}
-          />
-
           {targetYear && (
             <PeriodeSwitchYearDialog
               key={`periode-switch-${currentRow.id}-${targetYear}`}
@@ -84,7 +69,6 @@ export function PeriodeDialogs({
               }}
               currentRow={currentRow}
               targetYear={targetYear}
-              activeWithRisk={activeWithRisk}
               onSuccess={() => {
                 onSuccess()
                 handleClose()

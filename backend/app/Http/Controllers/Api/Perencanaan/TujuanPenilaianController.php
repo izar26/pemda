@@ -177,7 +177,7 @@ class TujuanPenilaianController extends Controller
         $count = $this->tujuanService->copyFromPeriode(
             (string) $validated['source_periode_id'],
             $targetOpdId,
-            $request->user()
+            $request->user(), $request->boolean('copy_target')
         );
 
         return response()->json([

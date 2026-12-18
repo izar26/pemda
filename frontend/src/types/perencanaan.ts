@@ -19,6 +19,8 @@ export interface PeriodePenilaianItem {
   is_kadaluarsa?: boolean
   status: PeriodeStatus
   is_aktif: boolean
+  pending_submission_count?: number
+  affected_opd_count?: number
   has_transactions?: boolean
   total_transactions?: number
   has_risiko_transactions?: boolean
@@ -87,6 +89,8 @@ export interface PeriodeFormData {
 }
 
 export interface PeriodeOptionItem {
+  tahun_mulai?: number
+  tahun_akhir?: number
   id: string
   tahun_penilaian: number
   nama: string
@@ -196,6 +200,7 @@ export interface TujuanFormData {
 }
 
 export interface TujuanCopyFormData {
+  copy_target?: boolean
   source_periode_id: string
   opd_id?: string
 }
@@ -279,6 +284,7 @@ export interface SasaranFormData {
 }
 
 export interface SasaranCopyFormData {
+  copy_target?: boolean
   source_periode_id: string
   opd_id?: string
   tujuan_penilaian_id?: string
@@ -379,6 +385,7 @@ export interface IndikatorFormData {
 }
 
 export interface IndikatorCopyFormData {
+  copy_target?: boolean
   source_periode_id: string
   opd_id?: string
   sasaran_penilaian_id?: string

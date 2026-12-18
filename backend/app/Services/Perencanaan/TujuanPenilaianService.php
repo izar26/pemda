@@ -323,7 +323,7 @@ class TujuanPenilaianService
      *
      * @return int Number of goals copied
      */
-    public function copyFromPeriode(string $sourcePeriodeId, ?string $opdId = null, ?User $creator = null): int
+    public function copyFromPeriode(string $sourcePeriodeId, ?string $opdId = null, ?User $creator = null, bool $copyTarget = false): int
     {
         $targetPeriodeId = $this->resolvePeriodeId();
 
@@ -359,7 +359,8 @@ class TujuanPenilaianService
         $userId = $creator?->id ?? auth('sanctum')->id();
         $copiedCount = 0;
 
-        DB::transaction(function () use ($sourceItems, $targetPeriodeId, $userId, &$copiedCount) {
+        DB::transaction(function () use ($sourceItems, $targetPeriodeId, $userId, $copyTarget, &$copiedCount) {
+            PeriodePenilaian::whereKey($targetPeriodeId)->lockForUpdate()->firstOrFail();
             foreach ($sourceItems as $item) {
                 // Check if exact same goal already exists for the OPD in target period
                 $targetTujuan = TujuanPenilaian::where('periode_penilaian_id', $targetPeriodeId)
@@ -401,7 +402,7 @@ class TujuanPenilaianService
                             'opd_id' => $item->opd_id,
                             'tujuan_penilaian_id' => $targetTujuan->id,
                             'indikator' => $sourceTujuanInd->indikator,
-                            'target' => $sourceTujuanInd->target,
+                            'target' => $copyTarget ? $sourceTujuanInd->target : null,
                             'satuan' => $sourceTujuanInd->satuan,
                             'urutan' => ((int) $maxTiUrutan) + 1,
                             'created_by' => $userId,
@@ -451,7 +452,7 @@ class TujuanPenilaianService
                                 'opd_id' => $item->opd_id,
                                 'kode_indikator' => $sourceInd->kode_indikator,
                                 'indikator' => $sourceInd->indikator,
-                                'target' => $sourceInd->target,
+                                'target' => $copyTarget ? $sourceInd->target : null,
                                 'satuan' => $sourceInd->satuan,
                                 'jenis' => $sourceInd->jenis,
                                 'urutan' => ((int) $maxIndUrutan) + 1,

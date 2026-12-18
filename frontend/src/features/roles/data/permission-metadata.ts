@@ -278,6 +278,12 @@ export const PERMISSION_METADATA: Record<string, PermissionMetadata> = {
     risk: 'medium',
     badgeLabel: 'Menengah',
   },
+  'periode.override_tahun': {
+    label: 'Aktivasi Paksa Tahun Penilaian',
+    description: 'Mengaktifkan tahun lain meski pengajuan masih berjalan. Memerlukan izin edit periode.',
+    risk: 'critical',
+    badgeLabel: 'Kritis',
+  },
   'periode.edit': {
     label: 'Edit Periode & Tahun Aktif',
     description: 'Mengubah periode penilaian serta mengganti tahun penilaian aktif.',

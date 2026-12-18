@@ -6,6 +6,7 @@ import { isAxiosError } from 'axios'
 import { toast } from 'sonner'
 import { CalendarRange, Loader2, Lock, Info } from 'lucide-react'
 import { cn } from '@/lib/utils'
+import { announceYearChange } from '@/lib/annual-context'
 import { perencanaanService } from '@/services/perencanaan-service'
 import type { PeriodeFormData, PeriodePenilaianItem } from '@/types/perencanaan'
 import { usePeriode } from '../periode-provider'
@@ -109,7 +110,7 @@ export function PeriodeActionDialog({
 
   const [isSubmitting, setIsSubmitting] = useState(false)
   const isEdit = !!currentRow
-  const isLocked = isEdit && Boolean(currentRow?.has_risiko_transactions ?? currentRow?.has_transactions)
+  const isLocked = isEdit
   const riskCount = currentRow?.risiko_transactions_count ?? currentRow?.total_transactions ?? 0
   const isBlockedFromActivating = Boolean(
     activeWithRisk && (!currentRow || currentRow.id !== activeWithRisk.id)
@@ -198,7 +199,7 @@ export function PeriodeActionDialog({
   async function onSubmit(values: PeriodeFormValues) {
     if (values.status === 'aktif' && isBlockedFromActivating && activeWithRisk) {
       toast.error(
-        `Tidak dapat mengaktifkan periode ini. Siklus '${activeWithRisk.nama_periode}' (Tahun ${activeWithRisk.tahun_penilaian}) sedang berjalan aktif dengan ${activeWithRisk.risiko_transactions_count ?? 10} data pengisian Pengelolaan Risiko OPD. Silakan selesaikan atau jadikan arsip siklus aktif terlebih dahulu.`
+        `Tidak dapat mengaktifkan periode ini. Siklus '${activeWithRisk.nama_periode}' (Tahun ${activeWithRisk.tahun_penilaian}) sedang berjalan aktif dengan ${activeWithRisk.pending_submission_count ?? 0} pengajuan berjalan. Buat siklus tanpa aktivasi lalu gunakan tombol Aktifkan.`
       )
       return
     }
@@ -213,7 +214,8 @@ export function PeriodeActionDialog({
         await perencanaanService.updatePeriode(currentRow.id, payload)
         toast.success('Periode penilaian berhasil diperbarui.')
       } else {
-        await perencanaanService.createPeriode(payload)
+        const created = await perencanaanService.createPeriode(payload)
+        if (created.is_aktif) announceYearChange(created.id)
         toast.success('Periode penilaian berhasil ditambahkan.')
       }
       onSuccess()
@@ -248,12 +250,12 @@ export function PeriodeActionDialog({
             </div>
             <div>
               <DialogTitle className='text-lg font-bold text-foreground'>
-                {isEdit ? `Ubah Periode: ${currentRow?.nama_periode}` : 'Tambah Periode Penilaian Baru'}
+                {isEdit ? `Ubah jadwal ${currentRow?.tahun_penilaian}` : 'Tambah Periode Penilaian Baru'}
               </DialogTitle>
               <DialogDescription className='text-xs text-muted-foreground mt-0.5'>
                 {isEdit
-                  ? 'Perbarui data siklus RPJMD dan tahun penilaian berjalan.'
-                  : 'Tentukan rentang RPJMD 5 tahun dan tahun penilaian yang akan dievaluasi.'}
+                  ? 'Perbarui jadwal dan keterangan tahun ini.'
+                  : 'Lima tahun penilaian akan dibuat. Atur jadwal tahun yang dipilih di sini.'}
               </DialogDescription>
             </div>
           </div>
@@ -279,7 +281,7 @@ export function PeriodeActionDialog({
                       </span>
                     </div>
                     <p className='text-muted-foreground text-[11px] leading-relaxed'>
-                      Periode ini sudah memiliki data pengisian Pengelolaan Risiko OPD (Form 2B Konteks Strategis, Form 2C Konteks Operasional, atau Pengajuan Review). Tahun penilaian dan rentang RPJMD tidak dapat diubah demi menjaga integritas data dan jejak audit. Anda tetap dapat memperpanjang tanggal batas akhir dan memperbarui keterangan.
+                      Identitas tahun bersifat permanen. Gunakan tombol Aktifkan untuk berpindah tahun.
                     </p>
                   </div>
                 </div>
@@ -401,7 +403,7 @@ export function PeriodeActionDialog({
                       <FormLabel className='text-xs font-semibold'>
                         Status Keaktifan <span className='text-destructive'>*</span>
                       </FormLabel>
-                      <Select
+                      <Select disabled={isEdit}
                         value={field.value}
                         onValueChange={field.onChange}
                       >
@@ -422,7 +424,7 @@ export function PeriodeActionDialog({
                         </SelectContent>
                       </Select>
                       <FormDescription className='text-[11px]'>
-                        Hanya 1 siklus aktif
+                        Hanya satu tahun aktif
                       </FormDescription>
                       <FormMessage className='text-xs' />
                     </FormItem>
@@ -435,7 +437,7 @@ export function PeriodeActionDialog({
                   <div className='flex items-start gap-2.5 p-2.5 rounded-lg bg-destructive/10 border border-destructive/20 text-destructive text-xs'>
                     <Lock className='h-4 w-4 shrink-0 mt-0.5' />
                     <span>
-                      <strong>Aktivasi Diblokir:</strong> Siklus <strong>{activeWithRisk.nama_periode}</strong> (Tahun {activeWithRisk.tahun_penilaian}) sedang berjalan aktif dengan {activeWithRisk.risiko_transactions_count ?? 10} data transaksi risiko OPD. Status aktif pada siklus ini diblokir demi integritas data dan jejak audit pengawasan.
+                      <strong>Aktivasi Diblokir:</strong> Siklus <strong>{activeWithRisk.nama_periode}</strong> (Tahun {activeWithRisk.tahun_penilaian}) sedang berjalan aktif dengan {activeWithRisk.pending_submission_count ?? 0} pengajuan berjalan. Status aktif pada siklus ini diblokir demi integritas data dan jejak audit pengawasan.
                     </span>
                   </div>
                 ) : (

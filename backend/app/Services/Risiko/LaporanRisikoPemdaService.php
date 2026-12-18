@@ -10,10 +10,10 @@ use App\Models\Risiko\IdentifikasiRisikoOpdItem;
 use App\Models\Risiko\PengajuanPenilaianRisiko;
 use App\Models\SystemSetting;
 use App\Models\User;
+use App\Services\Perencanaan\PeriodeContextResolver;
 use App\Services\Risiko\LaporanRisikoPemda\LaporanRisikoPemdaExcelExporter;
 use Illuminate\Support\Collection;
 use Symfony\Component\HttpFoundation\StreamedResponse;
-use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 class LaporanRisikoPemdaService
 {
@@ -289,24 +289,7 @@ class LaporanRisikoPemdaService
 
     private function resolvePeriode(?int $tahun): PeriodePenilaian
     {
-        if ($tahun !== null) {
-            $byYear = PeriodePenilaian::where('tahun_penilaian', $tahun)->first();
-            if ($byYear) {
-                return $byYear;
-            }
-        }
-
-        $active = PeriodePenilaian::where('status', 'aktif')->first();
-        if ($active) {
-            return $active;
-        }
-
-        $latest = PeriodePenilaian::orderByDesc('tahun_penilaian')->first();
-        if (! $latest) {
-            throw new NotFoundHttpException('Periode penilaian belum dikonfigurasi di sistem.');
-        }
-
-        return $latest;
+        return PeriodeContextResolver::resolve($tahun);
     }
 
     /**

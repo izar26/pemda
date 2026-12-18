@@ -313,7 +313,7 @@ class IndikatorPenilaianService
         ?string $opdId = null,
         ?string $sasaranId = null,
         ?string $jenis = null,
-        ?User $creator = null
+        ?User $creator = null, bool $copyTarget = false
     ): int {
         $targetPeriodeId = $this->resolvePeriodeId();
 
@@ -355,7 +355,8 @@ class IndikatorPenilaianService
         $userId = $creator?->id ?? auth('sanctum')->id();
         $copiedCount = 0;
 
-        DB::transaction(function () use ($sourceItems, $targetPeriodeId, $userId, &$copiedCount) {
+        DB::transaction(function () use ($sourceItems, $targetPeriodeId, $userId, $copyTarget, &$copiedCount) {
+            PeriodePenilaian::whereKey($targetPeriodeId)->lockForUpdate()->firstOrFail();
             foreach ($sourceItems as $item) {
                 // 1. Resolve Target Tujuan
                 $targetTujuanId = null;
@@ -447,7 +448,7 @@ class IndikatorPenilaianService
                         'opd_id' => $item->opd_id,
                         'kode_indikator' => $item->kode_indikator,
                         'indikator' => $item->indikator,
-                        'target' => $item->target,
+                        'target' => $copyTarget ? $item->target : null,
                         'satuan' => $item->satuan,
                         'jenis' => $item->jenis,
                         'urutan' => ((int) $maxUrutan) + 1,

@@ -28,6 +28,7 @@ use App\Models\Risiko\StatusFraudRiskAssessmentOpd;
 use App\Models\Risiko\StatusKejadianRisikoOpd;
 use App\Models\Risiko\TindakPengendalianRisiko;
 use App\Models\User;
+use App\Services\Risiko\Pengajuan\PengajuanQueryService;
 use Database\Seeders\RbacSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -494,7 +495,7 @@ class PengajuanDanReviewRisikoTest extends TestCase
         $params = http_build_query(['opd_id' => $this->opd->id, 'periode_penilaian_id' => $this->activePeriode->id]);
         $this->getJson("/api/risiko/pengajuan/status?{$params}")->assertOk();
         $this->getJson("/api/risiko/analisis-risiko?{$params}")->assertOk()->assertJsonPath('data.0.complete', false)->assertJsonPath('data.0.evaluasi', null);
-        $submission = PengajuanPenilaianRisiko::where('opd_id', $this->opd->id)->firstOrFail();
+        $submission = app(PengajuanQueryService::class)->getOrCreateSubmission($this->opd->id, $this->activePeriode->id);
         Sanctum::actingAs($this->auditorUser);
         $this->getJson("/api/pengawasan/review-risiko/{$submission->id}/forms/4")->assertOk()->assertJsonCount(2, 'data')->assertJsonPath('data.0.analysis.inheren_kemungkinan', 3)->assertJsonPath('data.0.complete', false);
         $this->getJson("/api/pengawasan/review-risiko/{$submission->id}/forms/4?per_page=1&page=2")->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('meta.total', 2)->assertJsonPath('meta.current_page', 2);
@@ -849,11 +850,13 @@ class PengajuanDanReviewRisikoTest extends TestCase
         $this->completeForm2C();
         $this->completeForm3B3CAndRca();
 
-        // OPD only checks readiness, creating draft submission but has NOT submitted
+        // Viewing readiness must not create a draft.
         Sanctum::actingAs($this->opdUser);
         $statusRes = $this->getJson("/api/risiko/pengajuan/status?opd_id={$this->opd->id}");
         $statusRes->assertStatus(200);
-        $submissionId = $statusRes->json('data.submission.id');
+        $this->assertNull($statusRes->json('data.submission.id'));
+        $this->assertDatabaseCount('pengajuan_penilaian_risikos', 0);
+        $submissionId = app(PengajuanQueryService::class)->getOrCreateSubmission($this->opd->id, $this->activePeriode->id)->id;
 
         // Auditor attempts to approve early while OPD is in draft
         Sanctum::actingAs($this->auditorUser);

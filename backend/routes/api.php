@@ -191,7 +191,7 @@ Route::middleware(['auth:sanctum', 'two_factor.fully_authenticated'])->group(fun
         Route::prefix('perencanaan')->group(function () {
             Route::get('/periode/stats', [PeriodePenilaianController::class, 'stats']);
             Route::get('/periode/export', [PeriodePenilaianController::class, 'export']);
-            Route::patch('/periode/{periode}/activate', [PeriodePenilaianController::class, 'activate'])->whereUuid('periode');
+            Route::patch('/periode/{periode}/activate', [PeriodePenilaianController::class, 'activate'])->whereUuid('periode')->name('periode.activate');
             Route::patch('/periode/{periode}/switch-tahun', [PeriodePenilaianController::class, 'switchTahun'])->whereUuid('periode');
             Route::patch('/periode/{periode}/extend', [PeriodePenilaianController::class, 'extend'])->whereUuid('periode');
             Route::apiResource('/periode', PeriodePenilaianController::class)->parameters(['periode' => 'periode'])->whereUuid('periode');

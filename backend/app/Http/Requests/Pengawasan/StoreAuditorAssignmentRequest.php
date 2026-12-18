@@ -72,7 +72,7 @@ class StoreAuditorAssignmentRequest extends FormRequest
             $auditorId = (string) $this->input('auditor_id');
 
             if (! empty($opdIds)) {
-                $alreadyAssigned = AuditorOpdAssignment::whereIn('opd_id', $opdIds)
+                $alreadyAssigned = AuditorOpdAssignment::forYear()->whereIn('opd_id', $opdIds)
                     ->where('auditor_id', '!=', $auditorId)
                     ->with(['opd:id,nama', 'auditor:id,name'])
                     ->first();

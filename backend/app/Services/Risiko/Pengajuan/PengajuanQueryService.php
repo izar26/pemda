@@ -15,6 +15,18 @@ use Illuminate\Validation\ValidationException;
 
 class PengajuanQueryService
 {
+    private const SUBMISSION_RELATIONS = [
+        'opd:id,kode,nama,kategori',
+        'periodePenilaian:id,nama_periode,tahun_mulai,tahun_akhir,tahun_penilaian',
+        'auditor:id,name,nip,email,jabatan',
+        'kepalaOpd:id,name,nip,email,jabatan',
+        'pengawas:id,name,nip,email,jabatan',
+        'submittedBy:id,name',
+        'approvedBy:id,name',
+        'items.reviewedBy:id,name',
+        'histories.user:id,name',
+    ];
+
     public const REQUIRED_FORM_CODES = ['2b', '2c'];
 
     /**
@@ -43,15 +55,27 @@ class PengajuanQueryService
         return (string) $active->id;
     }
 
-    /**
-     * Get or create a submission record for an OPD and Periode.
-     */
+    public function readSubmission(string $opdId, string $periodeId): PengajuanPenilaianRisiko
+    {
+        $submission = PengajuanPenilaianRisiko::firstOrNew(
+            ['opd_id' => $opdId, 'periode_penilaian_id' => $periodeId],
+            ['status' => PengajuanPenilaianRisiko::STATUS_DRAFT, 'current_tier' => PengajuanPenilaianRisiko::TIER_OPERATOR]);
+        $submission->load(self::SUBMISSION_RELATIONS);
+        foreach (self::REQUIRED_FORM_CODES as $code) {
+            if (! $submission->items->contains('form_code', $code)) {
+                $submission->items->push(new PengajuanPenilaianRisikoItem(['form_code' => $code, 'current_tier' => $submission->current_tier, 'status' => PengajuanPenilaianRisikoItem::STATUS_DRAFT]));
+            }
+        }
+
+        return $submission;
+    }
+
     public function getOrCreateSubmission(string $opdId, ?string $periodeId = null): PengajuanPenilaianRisiko
     {
         $resolvedPeriodeId = $this->resolvePeriodeId($periodeId);
 
         // Find active assigned auditor for this OPD if any
-        $assignment = AuditorOpdAssignment::where('opd_id', $opdId)
+        $assignment = AuditorOpdAssignment::forYear($resolvedPeriodeId)->where('opd_id', $opdId)
             ->where('is_active', true)
             ->whereHas('auditor')
             ->first();
@@ -89,17 +113,7 @@ class PengajuanQueryService
             );
         }
 
-        return $submission->load([
-            'opd:id,kode,nama,kategori',
-            'periodePenilaian:id,nama_periode,tahun_mulai,tahun_akhir',
-            'auditor:id,name,nip,email,jabatan',
-            'kepalaOpd:id,name,nip,email,jabatan',
-            'pengawas:id,name,nip,email,jabatan',
-            'submittedBy:id,name',
-            'approvedBy:id,name',
-            'items.reviewedBy:id,name',
-            'histories.user:id,name',
-        ]);
+        return $submission->load(self::SUBMISSION_RELATIONS);
     }
 
     /**
@@ -272,7 +286,7 @@ class PengajuanQueryService
     {
         $submission = PengajuanPenilaianRisiko::with([
             'opd:id,kode,nama,kategori',
-            'periodePenilaian:id,nama_periode,tahun_mulai,tahun_akhir',
+            'periodePenilaian:id,nama_periode,tahun_mulai,tahun_akhir,tahun_penilaian',
             'auditor:id,name,nip,email,jabatan',
             'kepalaOpd:id,name,nip,email,jabatan',
             'pengawas:id,name,nip,email,jabatan',

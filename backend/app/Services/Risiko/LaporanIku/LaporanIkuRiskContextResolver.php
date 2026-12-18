@@ -8,6 +8,7 @@ use App\Models\Opd;
 use App\Models\Perencanaan\PeriodePenilaian;
 use App\Models\Risiko\StatusKejadianRisikoOpd;
 use App\Models\User;
+use App\Services\Perencanaan\PeriodeContextResolver;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -91,24 +92,7 @@ class LaporanIkuRiskContextResolver
 
     public function resolvePeriode(?int $tahun): PeriodePenilaian
     {
-        if ($tahun) {
-            $periode = PeriodePenilaian::where('tahun_penilaian', $tahun)->first();
-            if ($periode) {
-                return $periode;
-            }
-        }
-
-        $activePeriode = PeriodePenilaian::where('status', 'aktif')->first();
-        if ($activePeriode) {
-            return $activePeriode;
-        }
-
-        $latestPeriode = PeriodePenilaian::orderBy('tahun_penilaian', 'desc')->first();
-        if (! $latestPeriode) {
-            throw new NotFoundHttpException('Periode penilaian belum dikonfigurasi di sistem.');
-        }
-
-        return $latestPeriode;
+        return PeriodeContextResolver::resolve($tahun);
     }
 
     /**

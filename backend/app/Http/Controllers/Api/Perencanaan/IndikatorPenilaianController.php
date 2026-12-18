@@ -184,7 +184,7 @@ class IndikatorPenilaianController extends Controller
             $targetOpdId,
             $validated['sasaran_penilaian_id'] ?? null,
             $validated['jenis'] ?? null,
-            $request->user()
+            $request->user(), $request->boolean('copy_target')
         );
 
         return response()->json([

@@ -1,3 +1,4 @@
+import { PeriodeSwitchYearDialog } from './components/dialogs/periode-switch-year-dialog'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { render } from 'vitest-browser-react'
@@ -174,5 +175,38 @@ describe('PeriodeStatusBanner & PeriodeExtendDialog', () => {
       tanggal_perpanjangan: null,
       catatan_perpanjangan: null,
     })
+  })
+})
+
+describe('Aktivasi tahun dengan pengajuan berjalan', () => {
+  const source = createPeriodeFixture({ pending_submission_count: 2 })
+  const target = createPeriodeFixture({ id: 'periode-2', tahun_penilaian: 2027, is_aktif: false, status: 'tidak_aktif' })
+  beforeEach(() => {
+    vi.restoreAllMocks()
+    vi.spyOn(perencanaanService, 'getActivePeriode').mockResolvedValue(source)
+  })
+
+  it('menolak aktivasi oleh editor biasa saat ada review', async () => {
+    mockPermissions.hasPermission.mockImplementation(perm => perm === 'periode.edit')
+    const screen = await renderWithQuery(
+      <PeriodeSwitchYearDialog open currentRow={target} targetYear={2027} onOpenChange={vi.fn()} onSuccess={vi.fn()} />
+    )
+    await expect.element(screen.getByText(/Selesaikan pengajuan/)).toBeVisible()
+    await expect.element(screen.getByRole('button', {name: 'Aktifkan secara paksa'})).not.toBeInTheDocument()
+  })
+
+  it('meminta alasan dan konfirmasi serta mengirim ID sumber', async () => {
+    mockPermissions.hasPermission.mockImplementation(() => true)
+    const switchYear = vi.spyOn(perencanaanService, 'switchTahun').mockResolvedValue(target)
+    const screen = await renderWithQuery(
+      <PeriodeSwitchYearDialog open currentRow={target} targetYear={2027} onOpenChange={vi.fn()} onSuccess={vi.fn()} />
+    )
+    const confirm = screen.getByRole('button', {name: 'Aktifkan secara paksa'})
+    await expect.element(confirm).toBeDisabled()
+    await userEvent.fill(screen.getByRole('textbox'), 'Buka 2027')
+    await expect.element(confirm).toBeDisabled()
+    await userEvent.click(screen.getByRole('checkbox'))
+    await userEvent.click(confirm)
+    expect(switchYear).toHaveBeenCalledWith(target.id,2027,{ override:true, alasan:'Buka 2027', expected_active_periode_id:source.id })
   })
 })

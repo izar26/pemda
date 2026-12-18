@@ -17,12 +17,12 @@ use App\Models\Risiko\PengajuanPenilaianRisiko;
 use App\Models\Risiko\PengajuanPenilaianRisikoItem;
 use App\Models\Risiko\StatusFraudRiskAssessmentOpd;
 use App\Models\User;
+use App\Services\Perencanaan\PeriodeContextResolver;
 use App\Services\Risiko\ProgresOpd\FormCompletenessEvaluator;
 use App\Services\Risiko\ProgresOpd\ProgresOpdExcelExporter;
 use App\Services\Risiko\Registry\RiskFormRegistry;
 use Illuminate\Support\Collection;
 use Symfony\Component\HttpFoundation\StreamedResponse;
-use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 class ProgresOpdService
 {
@@ -299,12 +299,8 @@ class ProgresOpdService
      */
     private function getEvaluatorsByOpd(string $periodeId): array
     {
-        $assignments = AuditorOpdAssignment::with('auditor:id,name')
+        $assignments = AuditorOpdAssignment::forYear($periodeId)->with('auditor:id,name')
             ->where('is_active', true)
-            ->where(function ($q) use ($periodeId) {
-                $q->where('periode_penilaian_id', $periodeId)
-                    ->orWhereNull('periode_penilaian_id');
-            })
             ->get();
 
         $map = [];
@@ -444,24 +440,7 @@ class ProgresOpdService
 
     private function resolvePeriode(?int $tahun): PeriodePenilaian
     {
-        if ($tahun !== null) {
-            $byYear = PeriodePenilaian::where('tahun_penilaian', $tahun)->first();
-            if ($byYear) {
-                return $byYear;
-            }
-        }
-
-        $active = PeriodePenilaian::where('status', 'aktif')->first();
-        if ($active) {
-            return $active;
-        }
-
-        $latest = PeriodePenilaian::orderByDesc('tahun_penilaian')->first();
-        if (! $latest) {
-            throw new NotFoundHttpException('Periode penilaian belum dikonfigurasi di sistem.');
-        }
-
-        return $latest;
+        return PeriodeContextResolver::resolve($tahun);
     }
 
     /**

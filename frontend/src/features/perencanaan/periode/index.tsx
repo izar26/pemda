@@ -56,13 +56,7 @@ function PeriodeContent() {
   const isRefetching = isRefetchingTable || isRefetchingStats
 
   function handleRefresh() {
-    queryClient.invalidateQueries({ queryKey: ['perencanaan', 'periode'] })
-    queryClient.invalidateQueries({ queryKey: ['risiko'] })
-    queryClient.invalidateQueries({ queryKey: ['pengawasan'] })
-    queryClient.invalidateQueries({ queryKey: ['laporan'] })
-    queryClient.invalidateQueries({ queryKey: ['laporan-iku'] })
-    queryClient.invalidateQueries({ queryKey: ['pemantauan-pengendalian'] })
-    queryClient.invalidateQueries({ queryKey: ['kejadian-risiko-list'] })
+    void queryClient.invalidateQueries()
     refetchTable()
     refetchStats()
   }
@@ -74,7 +68,7 @@ function PeriodeContent() {
   const activeWithRisk = useMemo(() => {
     return (
       periodeList.find(
-        (p) => p.is_aktif && Boolean(p.has_risiko_transactions ?? p.has_transactions)
+        (p) => p.is_aktif && Boolean(p.pending_submission_count)
       ) ?? null
     )
   }, [periodeList])

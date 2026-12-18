@@ -42,7 +42,7 @@ class OperatorSubmissionStage
         }
 
         /** @var PengajuanPenilaianRisiko $submission */
-        $submission = $readiness['submission'];
+        $submission = $this->queryService->getOrCreateSubmission($opdId, $resolvedPeriodeId);
         $cleanFormCode = $formCode ? strtolower(trim($formCode)) : null;
 
         if ($submission->isDraft()) {

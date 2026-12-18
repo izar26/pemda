@@ -18,6 +18,7 @@ export interface TujuanTableProps {
   indikators: IndikatorPenilaianItem[]
   opds: Array<{ id: string | number; nama: string; kode: string }>
   onRefresh: () => void
+  readOnly?: boolean
   isOpdRole?: boolean
 }
 

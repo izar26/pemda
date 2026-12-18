@@ -66,6 +66,7 @@ class TujuanPenilaianTest extends TestCase
             'tanggal_akhir' => '2028-12-30',
             'status' => 'aktif',
         ]);
+        $this->withHeader('X-Periode-Id', $this->activePeriode->id);
     }
 
     public function test_can_list_tujuan_with_pagination(): void
@@ -726,8 +727,8 @@ class TujuanPenilaianTest extends TestCase
             'status' => 'aktif',
         ]);
 
-        $copyRes = $this->actingAs($bapperida)->postJson('/api/perencanaan/tujuan/copy', [
-            'source_periode_id' => $this->activePeriode->id,
+        $copyRes = $this->withHeader('X-Periode-Id', $nextPeriode->id)->actingAs($bapperida)->postJson('/api/perencanaan/tujuan/copy', [
+            'copy_target' => true, 'source_periode_id' => $this->activePeriode->id,
             'opd_id' => $this->puprOpd->id,
         ]);
         $copyRes->assertStatus(200)->assertJsonPath('copied_count', 1);
@@ -739,8 +740,14 @@ class TujuanPenilaianTest extends TestCase
         $this->assertEquals('88', $copiedTujuan->indikatorTujuans()->where('indikator', 'Indeks Kemantapan Infrastruktur Daerah')->first()?->target);
 
         // Restore active period and test bottom-up delete guard against Form 2B usage
-        $nextPeriode->update(['status' => 'selesai']);
+        $this->withHeader('X-Periode-Id', $this->activePeriode->id);
+        $nextPeriode->update(['status' => 'arsip']);
         $this->activePeriode->update(['status' => 'aktif']);
+
+        $this->actingAs($bapperida)->postJson('/api/perencanaan/tujuan/copy', [
+            'source_periode_id' => $nextPeriode->id,
+            'opd_id' => $this->puprOpd->id,
+        ])->assertUnprocessable()->assertJsonValidationErrors('source_periode_id');
 
         $konteks = KonteksPenilaian::create([
             'periode_penilaian_id' => $this->activePeriode->id,

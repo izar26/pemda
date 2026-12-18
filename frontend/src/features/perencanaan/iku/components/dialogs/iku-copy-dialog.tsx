@@ -3,6 +3,7 @@ import { isAxiosError } from 'axios'
 import { toast } from 'sonner'
 import { useQuery } from '@tanstack/react-query'
 import { Copy, Calendar, Loader2 } from 'lucide-react'
+import { useCopySourceYears } from '@/hooks/use-periode-status'
 import { opdService } from '@/services/opd-service'
 import { perencanaanService } from '@/services/perencanaan-service'
 import {
@@ -38,20 +39,13 @@ export function IkuCopyDialog({
   const [selectedJenis, setSelectedJenis] = useState<string>('all')
   const [isSubmitting, setIsSubmitting] = useState(false)
 
-  const { data: periodesData } = useQuery({
-    queryKey: ['periodes', 'for-copy-source-iku'],
-    queryFn: () => perencanaanService.getPaginatedPeriodes({ all: true }),
-    staleTime: 5 * 60 * 1000,
-  })
+  const { sourcePeriodes: pastPeriodes } = useCopySourceYears(open)
 
   const { data: opdList = [] } = useQuery({
     queryKey: ['opds', 'all-for-copy-iku'],
     queryFn: () => opdService.getOpds({ all: true }),
     staleTime: 5 * 60 * 1000,
   })
-
-  const periodes = periodesData?.data || []
-  const pastPeriodes = periodes.filter((p) => !p.is_aktif)
 
   async function handleCopy() {
     if (!sourcePeriodeId) {
@@ -90,7 +84,7 @@ export function IkuCopyDialog({
             </div>
             <div>
               <DialogTitle className='text-lg font-bold text-foreground'>
-                Salin Indikator / IKU dari Periode Lain
+                Salin Indikator / IKU dari Tahun Sebelumnya
               </DialogTitle>
               <DialogDescription className='text-xs text-muted-foreground mt-0.5'>
                 Duplikasi rumusan tolok ukur IKU dan Indikator Renstra dari siklus lampau ke periode aktif berjalan.
@@ -109,7 +103,7 @@ export function IkuCopyDialog({
 
           <div className='space-y-1.5'>
             <label className='text-xs font-semibold text-foreground'>
-              Periode Sumber (Asal) <span className='text-destructive'>*</span>
+              Tahun Sumber (Asal) <span className='text-destructive'>*</span>
             </label>
             <Select value={sourcePeriodeId} onValueChange={setSourcePeriodeId}>
               <SelectTrigger className='w-full'>
@@ -124,7 +118,7 @@ export function IkuCopyDialog({
               ) : (
                 pastPeriodes.map((p) => (
                   <SelectItem key={p.id} value={p.id}>
-                    {p.nama_periode} (Tahun {p.tahun_penilaian})
+                    {p.nama} (Tahun {p.tahun_penilaian})
                   </SelectItem>
                 ))
               )}

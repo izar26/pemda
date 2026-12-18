@@ -170,10 +170,19 @@ class PeriodePenilaian extends Model
         return $this->hasMany(PengajuanPenilaianRisiko::class, 'periode_penilaian_id');
     }
 
-    /**
-     * Check if this period has any actual Risk Management transactions filled by OPD
-     * (Form 2B Konteks Strategis, Form 2C Konteks Operasional, or non-draft Submissions).
-     */
+    public function affectedOpdCount(): int
+    {
+        return $this->konteksPenilaians()->pluck('opd_id')
+            ->merge($this->konteksOperasionals()->pluck('opd_id'))
+            ->merge($this->pengajuanPenilaians()->pluck('opd_id'))
+            ->unique()->count();
+    }
+
+    public function pendingSubmissions(): HasMany
+    {
+        return $this->pengajuanPenilaians()->whereNotIn('status', [PengajuanPenilaianRisiko::STATUS_DRAFT, PengajuanPenilaianRisiko::STATUS_APPROVED]);
+    }
+
     public function hasRisikoTransactions(): bool
     {
         return $this->getRisikoTransactionsCount() > 0;
@@ -237,7 +246,7 @@ class PeriodePenilaian extends Model
 
     /**
      * Get detailed transaction counts for this evaluation period, distinguishing between
-     * Risk Management entries (which lock evaluation year) and Planning entries (Renstra OPD).
+     * Risk Management entries and Planning entries (Renstra OPD).
      *
      * @return array{
      *     has_transactions: bool,

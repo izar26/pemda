@@ -173,7 +173,7 @@ class Opd extends Model
      */
     public function auditorAssignments(): HasMany
     {
-        return $this->hasMany(AuditorOpdAssignment::class, 'opd_id');
+        return $this->hasMany(AuditorOpdAssignment::class, 'opd_id')->forYear();
     }
 
     /**
@@ -181,7 +181,7 @@ class Opd extends Model
      */
     public function assignedAuditors(): BelongsToMany
     {
-        return $this->belongsToMany(User::class, 'auditor_opd_assignments', 'opd_id', 'auditor_id')
+        return $this->belongsToMany(User::class, 'auditor_opd_assignments', 'opd_id', 'auditor_id')->wherePivot('periode_penilaian_id', AuditorOpdAssignment::contextId())
             ->withPivot(['id', 'periode_penilaian_id', 'nomor_surat_tugas', 'tanggal_mulai', 'tanggal_selesai', 'catatan', 'is_active'])
             ->withTimestamps();
     }

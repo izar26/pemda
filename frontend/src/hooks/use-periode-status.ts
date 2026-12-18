@@ -84,7 +84,8 @@ export function usePeriodeStatus(
   const { data: fetchedPeriode, isLoading } = useQuery({
     queryKey: ACTIVE_PERIODE_QUERY_KEY,
     queryFn: () => perencanaanService.getActivePeriode(),
-    staleTime: 5 * 60 * 1000,
+    staleTime: 30_000,
+    refetchOnWindowFocus: 'always',
     enabled: overridePeriode === undefined,
   })
 
@@ -131,7 +132,8 @@ export function usePeriodeOptions(
   const { data: fetchedOptions, isLoading } = useQuery({
     queryKey: PERIODE_OPTIONS_QUERY_KEY,
     queryFn: () => perencanaanService.getPeriodeOptions(),
-    staleTime: 5 * 60 * 1000,
+    staleTime: 30_000,
+    refetchOnWindowFocus: 'always',
     enabled: hasFetcher,
   })
 
@@ -167,4 +169,17 @@ export function usePeriodeOptions(
     periodeOptions,
     isLoading,
   }
+}
+
+export function useCopySourceYears(open: boolean) {
+  const { data: years = [], isLoading } = useQuery({
+    queryKey: PERIODE_OPTIONS_QUERY_KEY,
+    queryFn: () => perencanaanService.getPeriodeOptions(),
+    enabled: open,
+  })
+  const activePeriode = years.find((year) => year.status === 'aktif')
+  const sourcePeriodes = activePeriode
+    ? years.filter((year) => year.tahun_penilaian < activePeriode.tahun_penilaian)
+    : []
+  return { activePeriode, sourcePeriodes, isLoading }
 }

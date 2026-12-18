@@ -113,7 +113,7 @@ export function RoleFormDialog({
         // Update name and description while preserving existing permissions
         const currentPermNames = (role.permissions || [])
           .map((p) => p.name)
-          .filter((name) => isSuperadmin || !name.startsWith('roles.'))
+          .filter((name) => isSuperadmin || (!name.startsWith('roles.') && name !== 'periode.override_tahun'))
         await rbacService.updateRole(role.id, {
           name: isSystem ? role.name : data.name,
           description: data.description,
@@ -130,7 +130,7 @@ export function RoleFormDialog({
             .filter(
               (p) =>
                 p.name.endsWith('.view') &&
-                (isSuperadmin || !p.name.startsWith('roles.'))
+                (isSuperadmin || (!p.name.startsWith('roles.') && p.name !== 'periode.override_tahun'))
             )
             .map((p) => p.name)
         } else if (data.template === 'copy' && data.copyFromRole) {
@@ -138,7 +138,7 @@ export function RoleFormDialog({
           initialPerms = source
             ? (source.permissions || [])
                 .map((p) => p.name)
-                .filter((name) => isSuperadmin || !name.startsWith('roles.'))
+                .filter((name) => isSuperadmin || (!name.startsWith('roles.') && name !== 'periode.override_tahun'))
             : []
         }
 

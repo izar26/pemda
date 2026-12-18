@@ -13,7 +13,7 @@ class SwitchTahunPeriodeRequest extends FormRequest
     {
         $user = $this->user() ?? auth('sanctum')->user();
 
-        return (bool) $user?->can('periode.edit');
+        return $user?->can('periode.edit') && (! $this->boolean('override') || $user->can('periode.override_tahun'));
     }
 
     protected function failedAuthorization(): void
@@ -29,7 +29,10 @@ class SwitchTahunPeriodeRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'tahun_penilaian' => ['required', 'integer', 'min:2000', 'max:2100'],
+            'override' => ['sometimes', 'boolean'],
+            'expected_active_periode_id' => ['required_if:override,true', 'nullable', 'uuid'],
+            'alasan' => ['required_if:override,true', 'nullable', 'string', 'max:500'],
+            'tahun_penilaian' => [$this->routeIs('periode.activate') ? 'prohibited' : 'required', 'integer', 'min:2000', 'max:2100'],
         ];
     }
 }

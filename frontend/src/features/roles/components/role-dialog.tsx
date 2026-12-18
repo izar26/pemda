@@ -76,7 +76,7 @@ export function RoleDialog({
       }
       const allowedPerms = isSuperadmin
         ? perms
-        : perms.filter((p) => !p.name.startsWith('roles.'))
+        : perms.filter((p) => (!p.name.startsWith('roles.') && p.name !== 'periode.override_tahun'))
       if (allowedPerms.length > 0) {
         result[groupName] = allowedPerms
       }
@@ -96,7 +96,7 @@ export function RoleDialog({
     return new Set(
       (role.permissions || [])
         .map((p) => p.name)
-        .filter((name) => isSuperadmin || !name.startsWith('roles.'))
+        .filter((name) => isSuperadmin || (!name.startsWith('roles.') && name !== 'periode.override_tahun'))
     )
   }, [role, isSuperRole, allAvailablePermissions, isSuperadmin])
 

@@ -9,6 +9,7 @@ use App\Models\Perencanaan\PeriodePenilaian;
 use App\Models\Risiko\PengajuanPenilaianRisiko;
 use App\Models\Risiko\PengajuanPenilaianRisikoItem;
 use App\Models\User;
+use App\Services\Perencanaan\Support\PeriodeWriteGuard;
 use App\Services\Risiko\Registry\RiskFormRegistry;
 use Illuminate\Validation\ValidationException;
 
@@ -31,10 +32,10 @@ class PengajuanReadinessService
         $isPeriodeExpired = $periode?->isExpired() ?? false;
         $isPeriodeTolerance = $periode?->isInTolerance() ?? false;
         $periodePhase = $periode?->resolveTimePhase() ?? 'normal';
-        $submission = $this->queryService->getOrCreateSubmission($opdId, $resolvedPeriodeId);
+        $submission = $this->queryService->readSubmission($opdId, $resolvedPeriodeId);
 
         // 1. Check Auditor Assignment (must point to an active, credentialed user account)
-        $assignment = AuditorOpdAssignment::where('opd_id', $opdId)
+        $assignment = AuditorOpdAssignment::forYear($resolvedPeriodeId)->where('opd_id', $opdId)
             ->where('is_active', true)
             ->whereHas('auditor', function ($q) {
                 $q->whereNotNull('password')
@@ -243,7 +244,7 @@ class PengajuanReadinessService
             'is_fra_approved' => ($formStatuses['fra'] ?? null) === PengajuanPenilaianRisikoItem::STATUS_APPROVED,
             'is_rca_approved' => ($formStatuses['rca'] ?? null) === PengajuanPenilaianRisikoItem::STATUS_APPROVED,
             'is_pengajuan_approved' => $submission->isApproved(),
-            'can_access_post_approval_monitoring' => $submission->isApproved() && ! $isPeriodeExpired,
+            'can_access_post_approval_monitoring' => $submission->isApproved() && $periode?->status === 'aktif' && ! $isPeriodeExpired,
             'form_completeness' => $formCompleteness,
             'form_statuses' => $formStatuses,
             'form_details' => $formDetails,
@@ -254,21 +255,21 @@ class PengajuanReadinessService
             'rejection_notes' => $rejectionNotes,
             'all_forms_complete' => $allFormsComplete,
             'missing_forms' => $missingForms,
-            'is_ready_to_submit' => ! $isPeriodeExpired && $isReadyToSubmit,
-            'is_locked' => $submission->isLockedForOperator() || $isPeriodeExpired,
-            'is_locked_for_operator' => $submission->isLockedForOperator() || $isPeriodeExpired,
+            'is_ready_to_submit' => $periode?->status === 'aktif' && ! $isPeriodeExpired && $isReadyToSubmit,
+            'is_locked' => $periode?->status !== 'aktif' || $submission->isLockedForOperator() || $isPeriodeExpired,
+            'is_locked_for_operator' => $periode?->status !== 'aktif' || $submission->isLockedForOperator() || $isPeriodeExpired,
             'is_periode_kadaluarsa' => $isPeriodeExpired,
             'is_masa_toleransi' => $isPeriodeTolerance,
             'periode_fase' => $periodePhase,
             'periode_batas_efektif' => $periode?->getEffectiveEndDate()?->format('Y-m-d'),
             'periode_catatan_perpanjangan' => $periode?->catatan_perpanjangan,
-            'can_submit_to_kepala' => ! $isPeriodeExpired && $canSubmitToKepala,
-            'can_review_kepala' => ! $isPeriodeExpired && $canReviewKepala,
-            'can_delegate_operator' => ! $isPeriodeExpired && $canDelegateOperator,
-            'can_review_auditor' => ! $isPeriodeExpired && $canReviewAuditor,
-            'can_forward_revision_auditor' => ! $isPeriodeExpired && $canForwardRevisionAuditor,
-            'can_resubmit_pengawas' => ! $isPeriodeExpired && $canResubmitPengawas,
-            'can_review_pengawas' => ! $isPeriodeExpired && $canReviewPengawas,
+            'can_submit_to_kepala' => $periode?->status === 'aktif' && ! $isPeriodeExpired && $canSubmitToKepala,
+            'can_review_kepala' => $periode?->status === 'aktif' && ! $isPeriodeExpired && $canReviewKepala,
+            'can_delegate_operator' => $periode?->status === 'aktif' && ! $isPeriodeExpired && $canDelegateOperator,
+            'can_review_auditor' => $periode?->status === 'aktif' && ! $isPeriodeExpired && $canReviewAuditor,
+            'can_forward_revision_auditor' => $periode?->status === 'aktif' && ! $isPeriodeExpired && $canForwardRevisionAuditor,
+            'can_resubmit_pengawas' => $periode?->status === 'aktif' && ! $isPeriodeExpired && $canResubmitPengawas,
+            'can_review_pengawas' => $periode?->status === 'aktif' && ! $isPeriodeExpired && $canReviewPengawas,
             'status' => $submission->status,
         ];
     }
@@ -294,7 +295,7 @@ class PengajuanReadinessService
         }
 
         // 1. Check if OPD has an active, credentialed assigned auditor (Strict: No role can bypass if OPD has no active auditor)
-        $hasAuditor = AuditorOpdAssignment::where('opd_id', $opdId)
+        $hasAuditor = AuditorOpdAssignment::forYear()->where('opd_id', $opdId)
             ->where('is_active', true)
             ->whereHas('auditor', function ($q) {
                 $q->whereNotNull('password')
@@ -309,6 +310,10 @@ class PengajuanReadinessService
         }
 
         $resolvedPeriodeId = $this->queryService->resolvePeriodeId($periodeId);
+
+        if ($active = request()->attributes->get('write_periode_id')) {
+            PeriodeWriteGuard::assertSame($active, $resolvedPeriodeId);
+        }
 
         // 2. Check submission & per-form lock
         $submission = PengajuanPenilaianRisiko::where('opd_id', $opdId)

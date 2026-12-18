@@ -281,8 +281,9 @@ class PeriodeExpirationAndExtensionTest extends TestCase
         ])->assertStatus(423);
     }
 
-    public function test_switch_tahun_clears_extension_fields(): void
+    public function test_switch_tahun_keeps_extension_on_source_only(): void
     {
+        $this->periode->replicate()->fill(['tahun_penilaian' => 2027, 'tanggal_mulai' => '2027-01-02', 'tanggal_akhir' => '2027-12-30', 'status' => 'tidak_aktif'])->save();
         Sanctum::actingAs($this->superadmin);
         $this->patchJson("/api/perencanaan/periode/{$this->periode->id}/extend", [
             'tanggal_perpanjangan' => '2027-01-10',
@@ -296,6 +297,7 @@ class PeriodeExpirationAndExtensionTest extends TestCase
             ->assertJsonPath('data.tahun_penilaian', 2027)
             ->assertJsonPath('data.tanggal_perpanjangan', null)
             ->assertJsonPath('data.catatan_perpanjangan', null);
+        $this->assertSame('Toleransi 2026', $this->periode->fresh()->catatan_perpanjangan);
     }
 
     public function test_security_spoofed_periode_id_boundary_hours_all_roles_and_admin_unblocked(): void

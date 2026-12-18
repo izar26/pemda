@@ -5,9 +5,12 @@ declare(strict_types=1);
 namespace App\Http\Middleware;
 
 use App\Models\Perencanaan\PeriodePenilaian;
+use App\Services\Perencanaan\PeriodeActivationService;
+use App\Services\Perencanaan\Support\PeriodeWriteGuard;
 use Carbon\Carbon;
 use Closure;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Symfony\Component\HttpFoundation\Response;
 
 class EnsurePeriodeNotExpired
@@ -23,20 +26,21 @@ class EnsurePeriodeNotExpired
             return $next($request);
         }
 
-        $activePeriode = PeriodePenilaian::where('status', 'aktif')->first();
-        if ($activePeriode instanceof PeriodePenilaian && $activePeriode->isExpired()) {
-            return $this->lockedResponse($activePeriode);
-        }
-
-        $periodeId = $request->input('periode_penilaian_id');
-        if (is_string($periodeId) && $periodeId !== '') {
-            $requestedPeriode = PeriodePenilaian::find($periodeId);
-            if ($requestedPeriode instanceof PeriodePenilaian && $requestedPeriode->isExpired()) {
-                return $this->lockedResponse($requestedPeriode);
+        return DB::transaction(function () use ($request, $next) {
+            PeriodeActivationService::lock(true);
+            $active = PeriodePenilaian::where('status', 'aktif')->first();
+            abort_unless($active, 422, 'Tidak ada tahun penilaian aktif.');
+            if ($active->isExpired()) {
+                return $this->lockedResponse($active);
             }
-        }
-
-        return $next($request);
+            PeriodeWriteGuard::check($request, $active);
+            try {
+                return $next($request);
+            } finally {
+                $request->attributes->remove('write_periode_id');
+                $request->attributes->remove('incident_year');
+            }
+        });
     }
 
     private function lockedResponse(PeriodePenilaian $periode): Response

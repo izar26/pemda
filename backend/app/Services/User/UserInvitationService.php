@@ -7,6 +7,7 @@ namespace App\Services\User;
 use App\Mail\UserInvitationMail;
 use App\Models\User;
 use App\Services\Audit\AuditLogService;
+use App\Services\Rbac\RoleService;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Mail;
@@ -49,6 +50,7 @@ class UserInvitationService
                 'invitation_notes' => ! empty($data['notes']) ? trim($data['notes']) : null,
             ]);
 
+            RoleService::assertAssignable($data['role']);
             $user->syncRoles([$data['role']]);
 
             $activationUrl = $this->buildActivationUrl($token);

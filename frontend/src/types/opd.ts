@@ -20,6 +20,7 @@ export interface OpdStats {
 }
 
 export interface OpdQueryParams {
+  periode_penilaian_id?: string
   page?: number
   per_page?: number
   search?: string

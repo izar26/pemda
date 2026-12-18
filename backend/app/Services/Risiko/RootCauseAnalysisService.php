@@ -83,9 +83,9 @@ class RootCauseAnalysisService
     }
 
     /**
-     * Get or create RCA record for a specific risk item (3B or 3C).
+     * Read RCA record for a specific risk item (3B or 3C).
      */
-    public function getOrCreateRcaByItem(string $itemId, ?User $user = null): RootCauseAnalysis
+    public function getRcaByItem(string $itemId, ?User $user = null): RootCauseAnalysis
     {
         $item3b = IdentifikasiRisikoOpdItem::with('dokumen')->find($itemId);
         if ($item3b) {
@@ -96,7 +96,7 @@ class RootCauseAnalysisService
                 }
             }
 
-            return RootCauseAnalysis::firstOrCreate(
+            return RootCauseAnalysis::firstOrNew(
                 ['identifikasi_risiko_opd_item_id' => $item3b->id],
                 [
                     'source_type' => '3b',
@@ -115,7 +115,7 @@ class RootCauseAnalysisService
                 }
             }
 
-            return RootCauseAnalysis::firstOrCreate(
+            return RootCauseAnalysis::firstOrNew(
                 ['identifikasi_risiko_opd_operasional_item_id' => $item3c->id],
                 [
                     'source_type' => '3c',
