@@ -152,24 +152,17 @@ try {
       'identifikasi_risiko_opd_items',
     ].map((t) => db.prepare('select * from ' + t + ' order by id').all())
   await check(
-    'OPD A hanya melihat tujuan miliknya di tahun aktif dan arsip',
+    'Halaman tujuan mengikuti tahun aktif tanpa pemilih tahun lokal',
     async () => {
       await op.goto('/perencanaan/tujuan')
-      for (const year of [2026, 2025, 2027, 2026]) {
-        const sel = op.getByLabel('Tahun penilaian', { exact: false }).first()
-        if (year !== 2026 || (await sel.inputValue()))
-          await sel.selectOption(
-            year === 2026 ? '' : { label: year + ' · RPJMD 2025 - 2029' }
-          )
-        await op
-          .getByText('Penanda A ' + year, { exact: false })
-          .first()
-          .waitFor()
-        const visible = (await op.locator('body').innerText()).match(
-          /Penanda [ABC] \d{4}/g
-        )
-        assert.deepEqual([...new Set(visible)], ['Penanda A ' + year])
-      }
+      await op.getByText('Penanda A 2026', { exact: false }).first().waitFor()
+      assert.equal(await op.getByLabel('Tahun penilaian', { exact: false }).count(), 0)
+      const visible = (await op.locator('body').innerText()).match(/Penanda [ABC] \d{4}/g)
+      assert.deepEqual([...new Set(visible)], ['Penanda A 2026'])
+      await superuser.goto('/perencanaan/tujuan')
+      await superuser.getByRole('button', { name: 'Salin dari Tahun Lain' }).click()
+      await superuser.getByRole('dialog', { name: 'Salin dari Tahun Lain' }).waitFor()
+      await superuser.keyboard.press('Escape')
     }
   )
   await check(
