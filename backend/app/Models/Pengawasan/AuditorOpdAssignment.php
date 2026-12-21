@@ -21,6 +21,9 @@ class AuditorOpdAssignment extends Model
 
     public static function contextId(): ?string
     {
+        if ($evaluation = request()->attributes->get('monitoring_evaluation_id')) {
+            return $evaluation;
+        }
         if (request()->isMethodSafe()) {
             $yearFilter = request()->is('api/risiko/laporan*', 'api/risiko/progres*');
             if ($yearFilter && request()->filled('tahun') && request()->filled('periode_penilaian_id')) {

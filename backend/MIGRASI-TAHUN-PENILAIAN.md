@@ -50,3 +50,15 @@ Dari direktori `frontend`, jalankan `npm run test:annual` setelah dependensi Com
 - Tes dengan data seeder memeriksa migrasi dua siklus, rentang bertumpuk, penugasan tanpa tahun, dan hak akses kustom. Tes tab lama menelusuri rute tulis perencanaan, risiko, pengawasan dan survei kecuali pengelolaan periode itu sendiri. Pemeriksaan ini menguji penolakan permintaan sebelum validasi bisnis.
 - Tes browser mencakup pemilihan tahun, simpan Form 3B, penolakan Administrator tanpa izin paksa, aktivasi paksa oleh Superadmin, konflik pada tab lama dan aktivasi kembali tahun arsip. Hasil terakhir ada di `frontend/annual-results/index.html` setelah tahap browser. Bila browser gagal, tangkapan layar dan rekaman Playwright disimpan di direktori yang sama. Rekaman dapat memuat token uji. Batasi akses ke artefak.
 - Jalankan `php artisan test` secara terpisah pada lingkungan pengujian untuk seluruh regresi backend termasuk alur persetujuan. Pengujian PostgreSQL memerlukan basis data pengujian tersendiri. Jangan arahkan PHPUnit ke basis data operasional karena tes dapat membuat ulang skema.
+
+## Pemantauan dan Pengendalian
+
+Jalankan `php artisan migrate` saat deploy backend bersama frontend yang baru. Migrasi jadwal menambah empat kolom nullable pada `periode_penilaians` dan dua izin untuk Superadmin. Tidak perlu reset, seeding ulang, atau memindahkan data lama. Sebelum deploy, pastikan backup dapat dipulihkan dan jalankan `php artisan periode:audit`.
+
+1. Buka Perencanaan Kinerja → Periode Penilaian dengan akun Superadmin. Pada bagian Pemantauan, periksa tahun evaluasi dan atur jadwal tahun aktif. Tahun yang sudah ada sebelum migrasi tetap terkunci sampai jadwal diisi. Tahun yang dibuat lewat aplikasi setelah migrasi mendapat jadwal awal 2 Januari sampai 31 Maret.
+2. Berikan `periode.monitoring_schedule` untuk mengatur jadwal dan `periode.monitoring_extend` untuk memperpanjang jika diperlukan. Penambahan waktu setelah jadwal ditetapkan memerlukan alasan. Tanggal mulai dan akhir termasuk hari pengisian menurut zona waktu aplikasi.
+3. Saat tahun aktif 2027, cek satu OPD dengan pengajuan 2026 yang sudah disahkan. Form 9 dan 10 memakai dokumen 2026. Tanggal kejadian harus dalam 2026. Pengisian mengikuti jadwal pemantauan 2027 meskipun jadwal pengelolaan risiko 2027 telah berakhir.
+4. Jika 2026 belum tersedia, aplikasi tidak memilih tahun lain. Pengajuan 2027 tidak menunggu Form 9 dan 10. Progres OPD menampilkan pemantauan terpisah. Laporan Form 9 dan 10 mengikuti tahun data yang dipilih secara langsung.
+5. Saat tahun aktif diganti, muat ulang tab lama. Klien API harus mengirim `X-Periode-Id` tahun aktif untuk perubahan Form 9 dan 10. Gunakan ID tahun evaluasi untuk `periode_penilaian_id`. Ambil kedua ID dan hak akses melalui `GET /api/risiko/monitoring/context?opd_id=...`.
+
+Jalankan `npm run test:monitoring` dari folder frontend untuk pengujian terfokus dan `npm run test:annual` untuk pengujian lengkap termasuk browser. Kedua perintah menggunakan data uji terisolasi. Rollback skema menghapus jadwal dan izin baru. Simpan konfigurasi tersebut sebelum rollback.

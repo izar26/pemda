@@ -25,12 +25,15 @@ use App\Services\Risiko\KejadianRisikoService;
 use App\Services\Risiko\LaporanRisikoService;
 use Database\Seeders\RbacSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Str;
 use Laravel\Sanctum\Sanctum;
+use Tests\Concerns\OpensMonitoringYear;
 use Tests\Concerns\SeedsRisikoPrerequisites;
 use Tests\TestCase;
 
 class KejadianRisikoTest extends TestCase
 {
+    use OpensMonitoringYear;
     use RefreshDatabase;
     use SeedsRisikoPrerequisites;
 
@@ -157,6 +160,7 @@ class KejadianRisikoTest extends TestCase
         ]);
 
         $this->seedPrerequisitesBefore((string) $this->opd->id, (string) $this->periode->id, 'fra');
+        $this->openMonitoringYear($this->periode);
         $this->ensurePengajuanApproved((string) $this->opd->id, (string) $this->periode->id);
     }
 
@@ -535,5 +539,119 @@ class KejadianRisikoTest extends TestCase
             'risk_item_id' => $this->item3c->id,
         ]);
         $res2->assertUnprocessable()->assertJsonValidationErrors(['source_type']);
+    }
+
+    public function test_laporan_includes_rows_beyond_first_thousand(): void
+    {
+        foreach (array_chunk(range(1, 1001), 50) as $batch) {
+            $records = [];
+            foreach ($batch as $i) {
+                $records[] = ['id' => (string) Str::uuid7(), 'opd_id' => $this->opd->id, 'periode_penilaian_id' => $this->periode->id, 'source_type' => '3b', 'identifikasi_risiko_opd_item_id' => $this->item3b->id, 'tanggal_kejadian' => '2026-05-12', 'sebab' => "Kejadian $i", 'dampak' => 'Dampak nyata'];
+            }
+            PencatatanKejadianRisiko::insert($records);
+        }
+        $laporan = app(LaporanRisikoService::class)->getLaporan('10', $this->opd->id, 2026, $this->opdUser);
+        $this->assertCount(1001, collect($laporan['content']['raw'])->unique('sebab'));
+    }
+
+    public function test_monitoring_context_enforces_year_approval_and_schedule_boundaries(): void
+    {
+        Sanctum::actingAs($this->opdUser);
+        $active = PeriodePenilaian::aktif()->firstOrFail();
+        $url = '/api/risiko/monitoring/context?opd_id='.$this->opd->id;
+        $write = '/api/risiko/kejadian-risiko/confirm-nihil';
+        $data = ['opd_id' => $this->opd->id, 'periode_penilaian_id' => $this->periode->id, 'is_nihil' => true];
+        $this->getJson($url)->assertOk()->assertJsonPath('data.active_period.id', $active->id)->assertJsonPath('data.evaluation_period.id', $this->periode->id)->assertJsonPath('data.permissions.create_form_10', true);
+        $this->getJson('/api/risiko/monitoring/context?opd_id='.$this->otherOpd->id)->assertForbidden();
+        $this->postJson($write, array_replace($data, ['periode_penilaian_id' => $active->id]))->assertConflict();
+        $this->withHeader('X-Periode-Id', $this->periode->id)->postJson($write, $data)->assertConflict();
+        $this->withHeader('X-Periode-Id', $active->id);
+        foreach (['2027-01-01' => 'NOT_STARTED', '2027-01-02' => 'OPEN', '2027-03-31' => 'OPEN', '2027-04-01' => 'EXPIRED'] as $date => $status) {
+            $this->travelTo(now()->parse($date.' 23:59:59'));
+            $this->getJson($url)->assertOk()->assertJsonPath('data.status', $status);
+            $this->postJson($write, $data)->assertStatus($status === 'OPEN' ? 200 : 423);
+        }
+        $this->assertDatabaseMissing('status_kejadian_risiko_opds', ['periode_penilaian_id' => $active->id]);
+        $active->update(['status' => 'tidak_aktif']);
+        $this->getJson($url)->assertJsonPath('data.status', 'NO_ACTIVE_YEAR');
+        $this->periode->update(['status' => 'aktif']);
+        $this->getJson($url)->assertJsonPath('data.status', 'NO_EVALUATION_YEAR')->assertJsonPath('data.evaluation_period', null);
+        $this->withHeader('X-Periode-Id', $this->periode->id)->postJson($write, $data)->assertStatus(423);
+    }
+
+    public function test_schedule_requires_permissions_and_reason_and_preserves_legacy_data(): void
+    {
+        $active = PeriodePenilaian::aktif()->firstOrFail();
+        $active->forceFill(['monitoring_tanggal_mulai' => null, 'monitoring_tanggal_akhir' => null])->save();
+        $url = '/api/risiko/monitoring/context?opd_id='.$this->opd->id;
+        $config = '/api/perencanaan/periode/'.$active->id.'/monitoring';
+        $dates = ['start' => '2027-01-01', 'end' => '2027-02-09'];
+        Sanctum::actingAs($this->opdUser);
+        $this->getJson($url)->assertJsonPath('data.status', 'NOT_CONFIGURED');
+        $this->patchJson($config, $dates)->assertForbidden();
+        $this->patchJson($config, ['extended_until' => '2027-04-01', 'reason' => 'Tambahan'])->assertForbidden();
+        $admin = User::factory()->create();
+        $admin->assignRole('Superadmin');
+        Sanctum::actingAs($admin);
+        $this->patchJson($config, array_replace($dates, ['start' => '2026-12-01']))->assertUnprocessable();
+        $this->patchJson($config, $dates)->assertOk();
+        $this->patchJson($config, ['extended_until' => '2027-02-15'])->assertJsonValidationErrors('reason');
+        $this->patchJson($config, ['extended_until' => '2027-02-15', 'reason' => 'Tambahan'])->assertOk();
+        $this->patchJson($config, ['extended_until' => '2027-02-12', 'reason' => 'Lebih singkat'])->assertUnprocessable();
+        Sanctum::actingAs($this->opdUser);
+        $this->getJson($url)->assertJsonPath('data.status', 'EXTENDED');
+        $this->travelTo(now()->parse('2027-02-16'));
+        $this->getJson($url)->assertJsonPath('data.status', 'EXPIRED');
+    }
+
+    public function test_monitoring_crosses_rpjmd_and_uses_previous_assignments_and_separate_progress(): void
+    {
+        $active = PeriodePenilaian::aktif()->firstOrFail();
+        $this->periode->update(['tahun_mulai' => 2022, 'tahun_akhir' => 2026]);
+        $active->update(['tahun_mulai' => 2027, 'tahun_akhir' => 2031]);
+        AuditorOpdAssignment::create([
+            'opd_id' => $this->otherOpd->id, 'auditor_id' => $this->auditorUser->id,
+            'periode_penilaian_id' => $active->id, 'is_active' => true,
+        ]);
+        Sanctum::actingAs($this->auditorUser);
+        $url = '/api/risiko/monitoring/context?opd_id=';
+        $this->getJson($url.$this->opd->id)->assertForbidden();
+        $this->auditorUser->givePermissionTo('kejadian_risiko.view');
+        $this->getJson($url.$this->opd->id.'&periode_penilaian_id='.$active->id)
+            ->assertOk()->assertJsonPath('data.evaluation_period.id', $this->periode->id)
+            ->assertJsonPath('data.permissions.create_form_10', false);
+        $this->getJson($url.$this->otherOpd->id)->assertForbidden();
+
+        Sanctum::actingAs($this->opdUser);
+        $this->postJson('/api/risiko/kejadian-risiko/confirm-nihil', [
+            'opd_id' => $this->opd->id, 'periode_penilaian_id' => $this->periode->id, 'is_nihil' => true,
+        ])->assertOk();
+        Sanctum::actingAs(User::factory()->create()->assignRole('Superadmin'));
+        $rows = collect($this->getJson('/api/risiko/progres-opd?tahun=2027')->assertOk()->json('data.items'))->keyBy('opd_id');
+        $row = $rows[$this->opd->id];
+        $this->assertSame(2026, $row['monitoring']['year']);
+        $this->assertTrue($row['monitoring']['form_10']);
+        $this->assertSame(0, $row['progress_percent']);
+        $this->assertSame(15, $row['total_steps']);
+        $this->assertNull($rows[$this->otherOpd->id]['monitoring']);
+    }
+
+    public function test_monitoring_does_not_skip_a_missing_year_or_override_approval(): void
+    {
+        $admin = User::factory()->create()->assignRole('Superadmin');
+        Sanctum::actingAs($admin);
+        $url = '/api/risiko/monitoring/context?opd_id='.$this->opd->id;
+        $payload = ['opd_id' => $this->opd->id, 'periode_penilaian_id' => $this->periode->id, 'is_nihil' => true];
+        $submission = PengajuanPenilaianRisiko::where('periode_penilaian_id', $this->periode->id)->where('opd_id', $this->opd->id)->firstOrFail();
+        foreach (['draft', 'in_review_auditor', 'revision_by_pengawas'] as $status) {
+            $submission->update(['status' => $status]);
+            $this->getJson($url)->assertJsonPath('data.status', 'WAITING_APPROVAL');
+            $this->postJson('/api/risiko/kejadian-risiko/confirm-nihil', $payload)->assertForbidden();
+        }
+        $submission->delete();
+        $this->getJson($url)->assertJsonPath('data.status', 'NO_SUBMISSION');
+        PeriodePenilaian::aktif()->update(['tahun_penilaian' => 2028]);
+        $this->getJson($url)->assertJsonPath('data.status', 'NO_EVALUATION_YEAR');
+        $this->postJson('/api/risiko/kejadian-risiko/confirm-nihil', $payload)->assertStatus(423);
     }
 }

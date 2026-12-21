@@ -22,11 +22,13 @@ use App\Models\User;
 use Database\Seeders\RbacSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Laravel\Sanctum\Sanctum;
+use Tests\Concerns\OpensMonitoringYear;
 use Tests\TestCase;
 use ZipArchive;
 
 class Round3AuditAndOutputVerificationTest extends TestCase
 {
+    use OpensMonitoringYear;
     use RefreshDatabase;
 
     private Opd $opd;
@@ -409,6 +411,7 @@ class Round3AuditAndOutputVerificationTest extends TestCase
         $this->assertSame(2, $form9List->json('meta.total'));
 
         // Sebelum disahkan Pengawas, Form 9 & Form 10 terkunci 403
+        $this->openMonitoringYear($this->periode);
         $this->putJson("/api/risiko/pemantauan-pengendalian/3b/{$item3bId}", [
             'bentuk_pemantauan' => 'Reviu Dokumen SK & Implementasi',
             'penanggung_jawab_pemantauan' => 'Inspektorat Pembantu I',
@@ -419,6 +422,7 @@ class Round3AuditAndOutputVerificationTest extends TestCase
             'periode_penilaian_id' => $this->periode->id,
             'is_nihil' => true,
         ])->assertForbidden();
+        $this->restorePlanningYear($this->periode);
 
         // Form FRA nihil
         $this->postJson('/api/risiko/fra/confirm-nihil', [
@@ -522,6 +526,7 @@ class Round3AuditAndOutputVerificationTest extends TestCase
 
         // Setelah Pengawas Sahkan Final: Operator dapat mengisi Form 9 & 10 secara mandiri (tanpa approval)
         Sanctum::actingAs($this->operator);
+        $this->openMonitoringYear($this->periode);
         $this->putJson("/api/risiko/pemantauan-pengendalian/3b/{$item3bId}", [
             'bentuk_pemantauan' => 'Reviu Dokumen SK & Implementasi',
             'penanggung_jawab_pemantauan' => 'Inspektorat Pembantu I',

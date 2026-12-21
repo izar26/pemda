@@ -2,27 +2,24 @@
 
 import { useEffect, useMemo } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import {
-  RefreshCw,
-  Loader2,
-  AlertTriangle,
-} from 'lucide-react'
-import type { PeriodePenilaianItem } from '@/types/perencanaan'
 import { perencanaanService } from '@/services/perencanaan-service'
+import type { PeriodePenilaianItem } from '@/types/perencanaan'
+import { RefreshCw, Loader2, AlertTriangle } from 'lucide-react'
+import { Button } from '@/components/ui/button'
+import { ConfigDrawer } from '@/components/config-drawer'
+import { ExportExcelButton } from '@/components/export-excel-button'
 import { Header } from '@/components/layout/header'
-import { NavbarStatus } from '@/components/layout/navbar-status'
 import { Main } from '@/components/layout/main'
+import { NavbarStatus } from '@/components/layout/navbar-status'
 import { PageHeader } from '@/components/layout/page-header'
 import { ProfileDropdown } from '@/components/profile-dropdown'
 import { Search } from '@/components/search'
 import { ThemeSwitch } from '@/components/theme-switch'
-import { ConfigDrawer } from '@/components/config-drawer'
-import { Button } from '@/components/ui/button'
-import { ExportExcelButton } from '@/components/export-excel-button'
-import { PeriodeProvider, usePeriode } from './components/periode-provider'
-import { PeriodePrimaryButtons } from './components/periode-primary-buttons'
-import { PeriodeTable } from './components/periode-table'
+import { MonitoringSchedule } from './components/monitoring-schedule'
 import { PeriodeDialogs } from './components/periode-dialogs'
+import { PeriodePrimaryButtons } from './components/periode-primary-buttons'
+import { PeriodeProvider, usePeriode } from './components/periode-provider'
+import { PeriodeTable } from './components/periode-table'
 
 function PeriodeContent() {
   const queryClient = useQueryClient()
@@ -61,7 +58,9 @@ function PeriodeContent() {
     refetchStats()
   }
 
-  const periodeList: PeriodePenilaianItem[] = Array.isArray(periodeResponse?.data)
+  const periodeList: PeriodePenilaianItem[] = Array.isArray(
+    periodeResponse?.data
+  )
     ? periodeResponse.data
     : []
 
@@ -91,17 +90,18 @@ function PeriodeContent() {
 
       <Main className='flex flex-1 flex-col gap-4 sm:gap-6'>
         {/* Header Title & Actions (Sticky) */}
-        <PageHeader className='flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4'>
-          <div className='space-y-0.5 min-w-0 flex-1'>
+        <PageHeader className='flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between'>
+          <div className='min-w-0 flex-1 space-y-0.5'>
             <h2 className='text-2xl font-bold tracking-tight text-foreground'>
               Periode Penilaian
             </h2>
             <p className='text-xs text-muted-foreground'>
-              Kelola siklus periode penilaian RPJMD, tahun anggaran aktif, dan masa perpanjangan toleransi pengisian.
+              Kelola siklus periode penilaian RPJMD, tahun anggaran aktif, dan
+              masa perpanjangan toleransi pengisian.
             </p>
           </div>
 
-          <div className='flex items-center gap-2 shrink-0 flex-wrap sm:flex-nowrap'>
+          <div className='flex shrink-0 flex-wrap items-center gap-2 sm:flex-nowrap'>
             <ExportExcelButton
               endpoint='/perencanaan/periode/export'
               params={tableFilters}
@@ -116,22 +116,32 @@ function PeriodeContent() {
               disabled={isLoading || isRefetching}
             >
               <RefreshCw
-                className={`h-3.5 w-3.5 mr-1.5 ${isRefetching ? 'animate-spin' : ''}`}
+                className={`mr-1.5 h-3.5 w-3.5 ${isRefetching ? 'animate-spin' : ''}`}
               />
               Segarkan
             </Button>
             <PeriodePrimaryButtons />
           </div>
         </PageHeader>
+        {periodeList
+          .filter((p) => p.is_aktif)
+          .map((p) => (
+            <MonitoringSchedule key={p.id} period={p} />
+          ))}
 
         {/* Warning Banner: Zero Active Period State Protection */}
         {!stats?.aktif && !isLoading && (
-          <div className='flex items-center gap-3 p-4 rounded-xl border border-amber-500/30 bg-amber-500/10 text-amber-800 dark:text-amber-300'>
+          <div className='flex items-center gap-3 rounded-xl border border-amber-500/30 bg-amber-500/10 p-4 text-amber-800 dark:text-amber-300'>
             <AlertTriangle className='h-5 w-5 shrink-0 text-amber-600 dark:text-amber-400' />
             <div className='flex-1 text-xs'>
-              <span className='font-semibold'>Perhatian: Belum Ada Periode Penilaian yang Aktif!</span>
+              <span className='font-semibold'>
+                Perhatian: Belum Ada Periode Penilaian yang Aktif!
+              </span>
               <p className='mt-0.5 text-muted-foreground'>
-                Seluruh modul turunan (Cascading Kinerja Makro Bapperida dan Pengelolaan Risiko OPD) membutuhkan satu periode aktif sebagai acuan. Silakan klik tombol <strong>"Aktifkan"</strong> pada salah satu baris periode di bawah ini.
+                Seluruh modul turunan (Cascading Kinerja Makro Bapperida dan
+                Pengelolaan Risiko OPD) membutuhkan satu periode aktif sebagai
+                acuan. Silakan klik tombol <strong>"Aktifkan"</strong> pada
+                salah satu baris periode di bawah ini.
               </p>
             </div>
           </div>
@@ -149,7 +159,10 @@ function PeriodeContent() {
           <PeriodeTable data={periodeList} />
         )}
 
-        <PeriodeDialogs activeWithRisk={activeWithRisk} onSuccess={handleRefresh} />
+        <PeriodeDialogs
+          activeWithRisk={activeWithRisk}
+          onSuccess={handleRefresh}
+        />
       </Main>
     </>
   )

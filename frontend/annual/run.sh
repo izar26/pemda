@@ -13,5 +13,6 @@ mkdir -p annual-results
   php artisan test --filter=Annual
   bash tests/Annual/mutation.sh
 ) | tee annual-results/backend.log
+npm run test:monitoring
 npm run build
 node annual/check.mjs

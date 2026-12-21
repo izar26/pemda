@@ -6,7 +6,10 @@ use App\Models\Perencanaan\IndikatorPenilaian;
 use App\Models\Perencanaan\PeriodePenilaian;
 use App\Models\Perencanaan\SasaranPenilaian;
 use App\Models\Perencanaan\TujuanPenilaian;
+use App\Models\Risiko\PemantauanPengendalianRisiko;
+use App\Models\Risiko\PencatatanKejadianRisiko;
 use App\Models\Risiko\PengajuanPenilaianRisiko;
+use App\Models\Risiko\StatusKejadianRisikoOpd;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
@@ -52,6 +55,15 @@ final class PeriodeWriteGuard
         $active = request()->attributes->get('write_periode_id');
         if (! $active) {
             return;
+        }
+        if (request()->routeIs('monitoring.*')
+            && Str::startsWith($model::class, ['App\\Models\\Risiko\\', 'App\\Models\\Perencanaan\\', 'App\\Models\\Pengawasan\\'])
+            && ! in_array($model::class, [
+                PemantauanPengendalianRisiko::class,
+                PencatatanKejadianRisiko::class,
+                StatusKejadianRisikoOpd::class,
+            ], true)) {
+            abort(409, 'Pemantauan tidak boleh mengubah dokumen sumber.');
         }
         foreach (['tujuan_penilaian_id' => TujuanPenilaian::class,
             'sasaran_penilaian_id' => SasaranPenilaian::class,

@@ -33,6 +33,11 @@ class PeriodePenilaianResource extends JsonResource
 
         return [
             'id' => $this->id,
+            'monitoring_tanggal_mulai' => $this->monitoring_tanggal_mulai,
+            'monitoring_tanggal_akhir' => $this->monitoring_tanggal_akhir,
+            'monitoring_tanggal_perpanjangan' => $this->monitoring_tanggal_perpanjangan,
+            'monitoring_alasan_perpanjangan' => $this->monitoring_alasan_perpanjangan,
+
             'nama_periode' => $this->nama_periode,
             'tahun_mulai' => $this->tahun_mulai,
             'tahun_akhir' => $this->tahun_akhir,

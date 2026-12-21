@@ -29,6 +29,7 @@ use App\Http\Controllers\Api\Risiko\KonteksPenilaianController;
 use App\Http\Controllers\Api\Risiko\LaporanIkuController;
 use App\Http\Controllers\Api\Risiko\LaporanRisikoController;
 use App\Http\Controllers\Api\Risiko\LaporanRisikoPemdaController;
+use App\Http\Controllers\Api\Risiko\MonitoringController;
 use App\Http\Controllers\Api\Risiko\PemantauanPengendalianController;
 use App\Http\Controllers\Api\Risiko\PengajuanRisikoController;
 use App\Http\Controllers\Api\Risiko\PetaRisikoController;
@@ -192,6 +193,7 @@ Route::middleware(['auth:sanctum', 'two_factor.fully_authenticated'])->group(fun
             Route::get('/periode/stats', [PeriodePenilaianController::class, 'stats']);
             Route::get('/periode/export', [PeriodePenilaianController::class, 'export']);
             Route::patch('/periode/{periode}/activate', [PeriodePenilaianController::class, 'activate'])->whereUuid('periode')->name('periode.activate');
+            Route::patch('/periode/{id}/monitoring', [MonitoringController::class, 'schedule'])->whereUuid('id');
             Route::patch('/periode/{periode}/switch-tahun', [PeriodePenilaianController::class, 'switchTahun'])->whereUuid('periode');
             Route::patch('/periode/{periode}/extend', [PeriodePenilaianController::class, 'extend'])->whereUuid('periode');
             Route::apiResource('/periode', PeriodePenilaianController::class)->parameters(['periode' => 'periode'])->whereUuid('periode');
@@ -281,15 +283,17 @@ Route::middleware(['auth:sanctum', 'two_factor.fully_authenticated'])->group(fun
             Route::get('/peta-risiko', [PetaRisikoController::class, 'index']);
             Route::get('/komunikasi-pengendalian', [KomunikasiPengendalianController::class, 'index']);
             Route::put('/komunikasi-pengendalian/{source}/{item}', [KomunikasiPengendalianController::class, 'save'])->whereIn('source', ['3b', '3c'])->whereUuid('item');
-            Route::get('/pemantauan-pengendalian', [PemantauanPengendalianController::class, 'index']);
-            Route::put('/pemantauan-pengendalian/{source}/{item}', [PemantauanPengendalianController::class, 'save'])->whereIn('source', ['3b', '3c'])->whereUuid('item');
-            Route::get('/kejadian-risiko', [KejadianRisikoController::class, 'index']);
-            Route::get('/kejadian-risiko/risk-options', [KejadianRisikoController::class, 'riskOptions']);
-            Route::post('/kejadian-risiko', [KejadianRisikoController::class, 'store']);
-            Route::put('/kejadian-risiko/{id}', [KejadianRisikoController::class, 'update'])->whereUuid('id');
-            Route::delete('/kejadian-risiko/{id}', [KejadianRisikoController::class, 'destroy'])->whereUuid('id');
-            Route::post('/kejadian-risiko/confirm-nihil', [KejadianRisikoController::class, 'confirmNihil']);
-
+            Route::get('/monitoring/context', [MonitoringController::class, 'context']);
+            Route::name('monitoring.')->group(function () {
+                Route::get('/pemantauan-pengendalian', [PemantauanPengendalianController::class, 'index'])->name('PemantauanPengendalianController.index');
+                Route::put('/pemantauan-pengendalian/{source}/{item}', [PemantauanPengendalianController::class, 'save'])->whereIn('source', ['3b', '3c'])->whereUuid('item')->name('PemantauanPengendalianController.save');
+                Route::get('/kejadian-risiko', [KejadianRisikoController::class, 'index'])->name('KejadianRisikoController.index');
+                Route::get('/kejadian-risiko/risk-options', [KejadianRisikoController::class, 'riskOptions'])->name('KejadianRisikoController.riskOptions');
+                Route::post('/kejadian-risiko', [KejadianRisikoController::class, 'store'])->name('KejadianRisikoController.store');
+                Route::put('/kejadian-risiko/{id}', [KejadianRisikoController::class, 'update'])->whereUuid('id')->name('KejadianRisikoController.update');
+                Route::delete('/kejadian-risiko/{id}', [KejadianRisikoController::class, 'destroy'])->whereUuid('id')->name('KejadianRisikoController.destroy');
+                Route::post('/kejadian-risiko/confirm-nihil', [KejadianRisikoController::class, 'confirmNihil'])->name('KejadianRisikoController.confirmNihil');
+            });
             // Form FRA: Fraud Risk Assessment (Penilaian Risiko Kecurangan)
             Route::get('/fra', [FraudRiskAssessmentController::class, 'index']);
             Route::get('/fra/reference-options', [FraudRiskAssessmentController::class, 'referenceOptions']);

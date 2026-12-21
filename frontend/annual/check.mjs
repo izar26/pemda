@@ -121,6 +121,26 @@ try {
       )
       .all()
   const original = active()[0]
+  await check('Pemantauan 2025 mengikuti jadwal 2026 dan menyimpan nihil di tahun evaluasi', async () => {
+    await op.goto('/pemantauan/pengendalian')
+    await op.getByText(/Jadwal pemantauan telah berakhir/).waitFor()
+    await op.getByText(/Evaluasi 2025/).waitFor()
+    await superuser.goto('/perencanaan/periode')
+    await superuser.getByText(/Pemantauan 2025 ·/).click()
+    await superuser.getByLabel('Perpanjang sampai').fill('2026-06-30')
+    await superuser.getByLabel('Alasan',{exact:true}).fill('Reviu semester pertama')
+    const extension=superuser.waitForResponse(r=>r.url().endsWith('/monitoring') && r.request().method()==='PATCH')
+    await superuser.getByRole('button',{name:'Perpanjang',exact:true}).click()
+    assert.equal((await extension).status(),200)
+    await op.goto('/pemantauan/kejadian-risiko')
+    await op.getByText(/Jadwal pemantauan diperpanjang/).waitFor()
+    const response=op.waitForResponse(r=>r.url().endsWith('/kejadian-risiko/confirm-nihil'))
+    await op.getByRole('button',{name:/Konfirmasi Status Nihil/i}).click()
+    const result=await response
+    assert.equal(result.status(),200)
+    assert.equal(result.request().headers()['x-periode-id'],original.id)
+    assert.equal(db.prepare('select tahun_penilaian from status_kejadian_risiko_opds s join periode_penilaians p on p.id=s.periode_penilaian_id where is_nihil=1').get().tahun_penilaian,2025)
+  })
   const snapshot = () =>
     [
       'auditor_opd_assignments',

@@ -57,6 +57,7 @@ export interface ProgresOpdItem {
   progress_category: Exclude<ProgresOpdStageFilter, 'all'>
   approval_stage: number
   approval_stage_label: string
+  monitoring?: { year: number; form_9: boolean; form_10: boolean } | null
   completed_forms_count: number
   total_forms: number
   completed_steps: number

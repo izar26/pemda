@@ -135,7 +135,7 @@ function KejadianDialogContent({
           <DialogDescription className='text-xs'>
             {initialData
               ? 'Perbarui data peristiwa risiko nyata dan realisasi pelaksanaan RTP.'
-              : 'Catat peristiwa risiko nyata tahun berjalan dan realisasi pelaksanaan RTP.'}
+              : 'Catat peristiwa risiko nyata tahun evaluasi dan realisasi pelaksanaan RTP.'}
           </DialogDescription>
         </DialogHeader>
 

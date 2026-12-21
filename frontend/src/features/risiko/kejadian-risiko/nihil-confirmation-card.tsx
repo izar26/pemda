@@ -24,14 +24,14 @@ export function NihilConfirmationCard({
 }: NihilConfirmationCardProps) {
   return (
     <RisikoNihilStatusCard
-      title='Pernyataan Status Kejadian Risiko Tahun Berjalan'
+      title='Pernyataan Status Kejadian Risiko Tahun Evaluasi'
       isNihil={isNihil}
       nihilInfo={nihilInfo}
       hasItems={hasIncidents}
       canEdit={canEdit}
       isLoading={isLoading}
-      confirmedMessage='Perangkat Daerah telah mengonfirmasi bahwa tidak ada kejadian risiko nyata yang terjadi sepanjang tahun berjalan.'
-      unconfirmedEmptyMessage='Jika selama tahun berjalan tidak terdapat insiden risiko yang terjadi, OPD dapat mengonfirmasi status nihil untuk melengkapi Form 10.'
+      confirmedMessage='Perangkat Daerah telah mengonfirmasi bahwa tidak ada kejadian risiko nyata yang terjadi sepanjang tahun evaluasi.'
+      unconfirmedEmptyMessage='Jika selama tahun evaluasi tidak terdapat insiden risiko yang terjadi, OPD dapat mengonfirmasi status nihil untuk melengkapi Form 10.'
       unconfirmedHasItemsMessage='Perangkat Daerah telah mencatat kejadian risiko nyata pada tabel di bawah.'
       onToggleNihil={onToggleNihil}
     />

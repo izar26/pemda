@@ -18,6 +18,7 @@ use App\Models\Risiko\PengajuanPenilaianRisikoItem;
 use App\Models\Risiko\StatusFraudRiskAssessmentOpd;
 use App\Models\User;
 use App\Services\Perencanaan\PeriodeContextResolver;
+use App\Services\Risiko\Monitoring\MonitoringContextResolver;
 use App\Services\Risiko\ProgresOpd\FormCompletenessEvaluator;
 use App\Services\Risiko\ProgresOpd\ProgresOpdExcelExporter;
 use App\Services\Risiko\Registry\RiskFormRegistry;
@@ -83,6 +84,13 @@ class ProgresOpdService
 
         $evaluatorsByOpd = $this->getEvaluatorsByOpd($periodeId);
         $opdsWithAnyData = $this->getOpdsWithFormData($periodeId);
+        $evaluation = app(MonitoringContextResolver::class)->evaluation($periode);
+        $approved = $evaluation ? PengajuanPenilaianRisiko::where('periode_penilaian_id', $evaluation->id)
+            ->where('status', PengajuanPenilaianRisiko::STATUS_APPROVED)->pluck('opd_id')->flip() : collect();
+        if ($evaluation && $user->isScopedAuditor()) {
+            $assigned = AuditorOpdAssignment::forYear($evaluation->id)->active()->where('auditor_id', $user->id)->pluck('opd_id');
+            $approved = $approved->only($assigned->all());
+        }
         $handlers = $this->registry->all();
         $totalForms = $handlers->count();
         $totalSteps = $totalForms + self::APPROVAL_STAGE_COUNT;
@@ -177,7 +185,16 @@ class ProgresOpdService
                 default => $inProgressOrReviewCount++,
             };
 
+            $monitoring = null;
+            if ($evaluation && $approved->has($opdId)) {
+                $monitoring = [
+                    'year' => $evaluation->tahun_penilaian,
+                    'form_9' => $this->registry->getForLaporan('9')->isComplete($opdId, $evaluation->id),
+                    'form_10' => $this->registry->getForLaporan('10')->isComplete($opdId, $evaluation->id),
+                ];
+            }
             $computedRows[] = [
+                'monitoring' => $monitoring,
                 'opd_id' => $opdId,
                 'kode_opd' => (string) $opd->kode,
                 'nama_opd' => (string) $opd->nama,

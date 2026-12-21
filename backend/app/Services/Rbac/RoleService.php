@@ -14,14 +14,16 @@ use Spatie\Permission\PermissionRegistrar;
 
 class RoleService
 {
+    private const SENSITIVE = ['periode.monitoring_schedule', 'periode.monitoring_extend', 'periode.override_tahun'];
+
     public function __construct(
         protected AuditLogService $auditLogService
     ) {}
 
     public static function assertAssignable(string $roleName): void
     {
-        if (! auth()->user()?->hasRole('Superadmin') && Role::where('name', $roleName)->whereHas('permissions', fn ($q) => $q->where('name', 'periode.override_tahun'))->exists()) {
-            abort(403, 'Hanya Superadmin dapat memberikan peran dengan aktivasi paksa.');
+        if (! auth()->user()?->hasRole('Superadmin') && Role::where('name', $roleName)->whereHas('permissions', fn ($q) => $q->whereIn('name', self::SENSITIVE))->exists()) {
+            abort(403, 'Hanya Superadmin dapat memberikan peran dengan izin khusus periode.');
         }
     }
 
@@ -77,7 +79,7 @@ class RoleService
         // Safeguard: Non-superadmin cannot grant roles.* permissions
         if ($user && ! $user->hasRole('Superadmin')) {
             $hasRolePermissions = collect($permissions)->contains(function ($perm) {
-                return $perm === 'periode.override_tahun' || str_starts_with((string) $perm, 'roles.');
+                return in_array($perm, self::SENSITIVE, true) || str_starts_with((string) $perm, 'roles.');
             });
             if ($hasRolePermissions) {
                 throw ValidationException::withMessages([
@@ -129,7 +131,7 @@ class RoleService
         if ($role->name === 'Superadmin' && ! $user?->hasRole('Superadmin')) {
             abort(404, 'Data peran tidak ditemukan.');
         }
-        abort_if(! $user?->hasRole('Superadmin') && $role->permissions()->where('name', 'periode.override_tahun')->exists(), 403, 'Hanya Superadmin dapat mengelola peran dengan aktivasi paksa.');
+        abort_if(! $user?->hasRole('Superadmin') && $role->permissions()->whereIn('name', self::SENSITIVE)->exists(), 403, 'Hanya Superadmin dapat mengelola peran dengan izin khusus periode.');
 
         // Safeguard: Non-superadmin cannot modify their own role permissions (prevent self-privilege escalation)
         if ($user && ! $user->hasRole('Superadmin') && $user->hasRole($role->name)) {
@@ -141,7 +143,7 @@ class RoleService
         // Safeguard: Non-superadmin cannot grant roles.* permissions
         if ($user && ! $user->hasRole('Superadmin')) {
             $hasRolePermissions = collect($permissions)->contains(function ($perm) {
-                return $perm === 'periode.override_tahun' || str_starts_with((string) $perm, 'roles.');
+                return in_array($perm, self::SENSITIVE, true) || str_starts_with((string) $perm, 'roles.');
             });
             if ($hasRolePermissions) {
                 throw ValidationException::withMessages([
@@ -213,7 +215,7 @@ class RoleService
         if ($role->name === 'Superadmin' && ! $user?->hasRole('Superadmin')) {
             abort(404, 'Data peran tidak ditemukan.');
         }
-        abort_if(! $user?->hasRole('Superadmin') && $role->permissions()->where('name', 'periode.override_tahun')->exists(), 403, 'Hanya Superadmin dapat mengelola peran dengan aktivasi paksa.');
+        abort_if(! $user?->hasRole('Superadmin') && $role->permissions()->whereIn('name', self::SENSITIVE)->exists(), 403, 'Hanya Superadmin dapat mengelola peran dengan izin khusus periode.');
 
         if ($role->is_system) {
             throw ValidationException::withMessages([

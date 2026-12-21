@@ -36,11 +36,13 @@ use App\Services\Risiko\Registry\RiskFormRegistry;
 use Database\Seeders\RbacSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Laravel\Sanctum\Sanctum;
+use Tests\Concerns\OpensMonitoringYear;
 use Tests\Concerns\SeedsRisikoPrerequisites;
 use Tests\TestCase;
 
 class SuperiorRevisionWorkflowTest extends TestCase
 {
+    use OpensMonitoringYear;
     use RefreshDatabase;
     use SeedsRisikoPrerequisites;
 
@@ -598,6 +600,7 @@ class SuperiorRevisionWorkflowTest extends TestCase
             ->assertJsonPath('data.0.realisasi_waktu_pemantauan', 'Juni 2027');
 
         // Sebelum pengajuan disahkan Pengawas, penyimpanan Form 9 terkunci 403
+        $this->openMonitoringYear($this->periode);
         $this->putJson("/api/risiko/pemantauan-pengendalian/3c/{$item3c->id}", [
             'bentuk_pemantauan' => 'Audit Mutu Lapangan',
             'penanggung_jawab_pemantauan' => 'Irban Teknis',
@@ -628,6 +631,7 @@ class SuperiorRevisionWorkflowTest extends TestCase
         ])->assertOk()
             ->assertJsonPath('data.complete', true);
         $this->assertTrue($handler9->isComplete($this->opd->id, $this->periode->id));
+        $this->restorePlanningYear($this->periode);
 
         // Demoting manual priorities cleanly removes them from priority list (in draft state before submission)
         PengajuanPenilaianRisiko::where('opd_id', $this->opd->id)

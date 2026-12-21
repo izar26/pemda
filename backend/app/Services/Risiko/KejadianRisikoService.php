@@ -12,8 +12,8 @@ use App\Models\Risiko\StatusKejadianRisikoOpd;
 use App\Models\User;
 use App\Policies\Risiko\PostApprovalMonitoringPolicy;
 use App\Services\Risiko\Pengajuan\PengajuanReadinessService;
-use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -57,10 +57,13 @@ class KejadianRisikoService
         $page = (int) ($filters['page'] ?? 1);
         $perPage = (int) ($filters['per_page'] ?? 20);
 
-        /** @var LengthAwarePaginator $paginated */
-        $paginated = $query->orderBy('tanggal_kejadian', 'desc')
-            ->orderBy('created_at', 'desc')
-            ->paginate($perPage, ['*'], 'page', $page);
+        $query->orderByDesc('tanggal_kejadian')->orderByDesc('created_at')->orderBy('id');
+        if ($forLaporan) {
+            $records = $query->get();
+            $paginated = new LengthAwarePaginator($records, $records->count(), max(1, $records->count()), 1);
+        } else {
+            $paginated = $query->paginate($perPage, ['*'], 'page', $page);
+        }
 
         $statusNihil = StatusKejadianRisikoOpd::query()
             ->with('confirmedBy')
@@ -193,6 +196,10 @@ class KejadianRisikoService
         abort_unless($this->policy->editKejadian($user, $opdId), 403, 'Anda tidak memiliki hak akses untuk mengubah catatan kejadian risiko pada perangkat daerah ini.');
         $this->readiness->assertPostApprovalMonitoringEditable($opdId, $periodeId, $user);
 
+        if (isset($data['opd_id']) && $data['opd_id'] !== $opdId) {
+            throw ValidationException::withMessages(['opd_id' => 'OPD kejadian tidak dapat diubah.']);
+        }
+
         return DB::transaction(function () use ($incident, $opdId, $periodeId, $data, $user) {
             PengajuanPenilaianRisiko::where('opd_id', $opdId)
                 ->where('periode_penilaian_id', $periodeId)
@@ -200,6 +207,9 @@ class KejadianRisikoService
                 ->first();
 
             $this->readiness->assertPostApprovalMonitoringEditable($opdId, $periodeId, $user);
+
+            $incident = PencatatanKejadianRisiko::where('opd_id', $opdId)
+                ->where('periode_penilaian_id', $periodeId)->lockForUpdate()->findOrFail($incident->id);
 
             if (! empty($data['source_type']) && ! empty($data['risk_item_id'])) {
                 $sourceType = $data['source_type'];

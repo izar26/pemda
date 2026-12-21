@@ -28,6 +28,16 @@ class PeriodePenilaian extends Model
      */
     public string $auditModule = 'Perencanaan Kinerja';
 
+    protected static function booted(): void
+    {
+        static::creating(function (self $period) {
+            if ($period->tahun_penilaian && ! array_key_exists('monitoring_tanggal_mulai', $period->getAttributes())) {
+                $period->monitoring_tanggal_mulai = $period->tahun_penilaian.'-01-02';
+                $period->monitoring_tanggal_akhir = $period->tahun_penilaian.'-03-31';
+            }
+        });
+    }
+
     protected $fillable = [
         'nama_periode',
         'tahun_mulai',

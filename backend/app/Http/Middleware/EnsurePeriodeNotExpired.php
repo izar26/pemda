@@ -30,10 +30,14 @@ class EnsurePeriodeNotExpired
             PeriodeActivationService::lock(true);
             $active = PeriodePenilaian::where('status', 'aktif')->first();
             abort_unless($active, 422, 'Tidak ada tahun penilaian aktif.');
-            if ($active->isExpired()) {
-                return $this->lockedResponse($active);
+            if ($request->routeIs('monitoring.*')) {
+                app(EnsureMonitoringContext::class)->check($request, $active);
+            } else {
+                if ($active->isExpired()) {
+                    return $this->lockedResponse($active);
+                }
+                PeriodeWriteGuard::check($request, $active);
             }
-            PeriodeWriteGuard::check($request, $active);
             try {
                 return $next($request);
             } finally {

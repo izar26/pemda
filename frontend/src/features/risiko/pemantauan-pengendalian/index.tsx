@@ -1,13 +1,8 @@
 import { useState } from 'react'
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { isAxiosError } from 'axios'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
-import { ConfigDrawer } from '@/components/config-drawer'
-import { Header } from '@/components/layout/header'
-import { NavbarStatus } from '@/components/layout/navbar-status'
-import { ProfileDropdown } from '@/components/profile-dropdown'
-import { Search } from '@/components/search'
-import { ThemeSwitch } from '@/components/theme-switch'
+import { usePermissions } from '@/hooks/use-permissions'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import {
@@ -17,12 +12,17 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
+import { ConfigDrawer } from '@/components/config-drawer'
+import { Header } from '@/components/layout/header'
+import { NavbarStatus } from '@/components/layout/navbar-status'
+import { ProfileDropdown } from '@/components/profile-dropdown'
+import { Search } from '@/components/search'
+import { ThemeSwitch } from '@/components/theme-switch'
 import {
   MonitoringPageHeader,
   MonitoringStatusBanner,
 } from '@/features/pemantauan/shared/monitoring-status-banner'
 import { useMonitoringContext } from '@/features/pemantauan/shared/use-monitoring-context'
-import { usePermissions } from '@/hooks/use-permissions'
 import { RisikoMain } from '../shared/risiko-main'
 import { pemantauanApi, type PemantauanInput, type PemantauanRow } from './api'
 import { PemantauanCards } from './pemantauan-cards'
@@ -30,6 +30,22 @@ import { PemantauanDialog } from './pemantauan-dialog'
 
 export function PemantauanPengendalianPage() {
   const monitoring = useMonitoringContext()
+  return (
+    <MonitoringContent
+      key={[
+        monitoring.effectiveOpdId,
+        monitoring.activePeriode?.id,
+        monitoring.evaluation?.id,
+      ].join('/')}
+      monitoring={monitoring}
+    />
+  )
+}
+function MonitoringContent({
+  monitoring,
+}: {
+  monitoring: ReturnType<typeof useMonitoringContext>
+}) {
   const { hasPermission } = usePermissions()
   const queryClient = useQueryClient()
   const [selected, setSelected] = useState<PemantauanRow | null>(null)
@@ -39,7 +55,7 @@ export function PemantauanPengendalianPage() {
   const [pageState, setPageState] = useState({ context: '', page: 1 })
 
   const opdId = monitoring.effectiveOpdId
-  const periodeId = monitoring.activePeriode?.id
+  const periodeId = monitoring.evaluation?.id
   const context = `${opdId || ''}:${periodeId || ''}`
   const page = pageState.context === context ? pageState.page : 1
   const setPage = (value: number) => setPageState({ context, page: value })
@@ -49,6 +65,7 @@ export function PemantauanPengendalianPage() {
       'pemantauan-pengendalian',
       opdId,
       periodeId,
+      monitoring.activePeriode?.id,
       page,
       search,
       source,
@@ -75,6 +92,7 @@ export function PemantauanPengendalianPage() {
           queryKey: ['pemantauan-pengendalian'],
         }),
         queryClient.invalidateQueries({ queryKey: ['laporan'] }),
+        queryClient.invalidateQueries({ queryKey: ['progres-opd'] }),
       ])
     },
     onError: (error: unknown) => {
@@ -88,7 +106,8 @@ export function PemantauanPengendalianPage() {
 
   const canEdit = () =>
     Boolean(
-      monitoring.canMutateData && hasPermission('pemantauan_pengendalian.edit')
+      monitoring.permissions?.edit_form_9 &&
+      hasPermission('pemantauan_pengendalian.edit')
     )
 
   return (
@@ -111,14 +130,7 @@ export function PemantauanPengendalianPage() {
           activePeriode={monitoring.activePeriode}
         />
 
-        <MonitoringStatusBanner
-          activePeriode={monitoring.activePeriode}
-          submissionStatus={monitoring.submissionStatus}
-          isApprovedByPengawas={monitoring.isApprovedByPengawas}
-          isPeriodeExpired={monitoring.isPeriodeExpired}
-          isPeriodeTolerance={monitoring.isPeriodeTolerance}
-          isLoading={monitoring.isLoading}
-        />
+        <MonitoringStatusBanner monitoring={monitoring} />
 
         <div className='flex flex-wrap gap-2 rounded-lg border bg-card p-3'>
           <Input
@@ -187,8 +199,7 @@ export function PemantauanPengendalianPage() {
           <div className='flex items-center justify-between text-xs'>
             <span>
               {result.data.meta.total} risiko · Halaman{' '}
-              {result.data.meta.current_page} dari{' '}
-              {result.data.meta.last_page}
+              {result.data.meta.current_page} dari {result.data.meta.last_page}
             </span>
             <div className='flex gap-2'>
               <Button
