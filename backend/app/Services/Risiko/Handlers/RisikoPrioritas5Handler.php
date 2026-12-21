@@ -88,13 +88,25 @@ class RisikoPrioritas5Handler implements LaporanFormHandlerInterface, RiskFormHa
             (string) $opd->id,
             (string) $periode->id,
             $user,
-            ['per_page' => 1000]
+            forReport: true
         );
 
         return [
             'raw' => $result['items'] ?? [],
         ];
     }
+
+    private const DETAILS = [
+        'tujuan' => '3B · Tujuan', 'sasaran' => '3B · Sasaran',
+        'program' => '3C · Program', 'kegiatan' => '3C · Kegiatan', 'sub_kegiatan' => '3C · Sub Kegiatan', 'probis' => '3C · Proses Bisnis',
+        'indikator' => '3B/3C · Indikator', 'uraian_sebab' => '3B/3C · Sebab Awal', 'sumber_risiko' => '3B/3C · Sumber Awal',
+        'sifat_risiko' => '3B/3C · Sifat Risiko', 'pihak_terkena' => '3B/3C · Pihak Terdampak',
+        'why_1' => 'RCA · Why 1', 'why_2' => 'RCA · Why 2', 'why_3' => 'RCA · Why 3', 'why_4' => 'RCA · Why 4', 'why_5' => 'RCA · Why 5',
+        'rca_kegiatan_pengendalian' => 'RCA · Kegiatan Pengendalian',
+        'inheren_kemungkinan' => '4 · Kemungkinan Inheren', 'inheren_dampak' => '4 · Dampak Inheren', 'skala_inheren' => '4 · Skala Inheren',
+        'pengendalian_ada' => '4 · Ada Pengendalian', 'pengendalian_uraian' => '4 · Uraian Pengendalian', 'pengendalian_memadai' => '4 · Pengendalian Memadai',
+        'residual_kemungkinan' => '4 · Kemungkinan Residual', 'residual_dampak' => '4 · Dampak Residual',
+    ];
 
     public function getExcelHeaders(): array
     {
@@ -109,7 +121,7 @@ class RisikoPrioritas5Handler implements LaporanFormHandlerInterface, RiskFormHa
             'Penyebab (Akar Masalah)',
             'Sumber Risiko (RCA)',
             'Uraian Dampak',
-            'Status Prioritas',
+            'Status Prioritas', ...array_values(self::DETAILS),
         ];
     }
 
@@ -117,9 +129,9 @@ class RisikoPrioritas5Handler implements LaporanFormHandlerInterface, RiskFormHa
     {
         $items = $laporanData['raw'] ?? [];
 
-        if (empty($items)) {
+        if (count($items) === 0) {
             return [
-                ['1', '-', '-', 'Tidak ada risiko prioritas yang melampaui selera risiko untuk periode ini', '-', '-', '-', '-', '-', '-', '-'],
+                array_pad(['1', '-', '-', 'Tidak ada risiko prioritas untuk tahun ini'], count($this->getExcelHeaders()), '-'),
             ];
         }
 
@@ -130,6 +142,11 @@ class RisikoPrioritas5Handler implements LaporanFormHandlerInterface, RiskFormHa
             $statusPrioritas = ((int) ($r['skala_residual'] ?? 0)) > 9
                 ? 'Memerlukan Mitigasi'
                 : 'Prioritas Manual';
+            $details = [];
+            foreach (array_keys(self::DETAILS) as $key) {
+                $value = $r[$key] ?? '-';
+                $details[] = is_bool($value) ? ($value ? 'Ya' : 'Tidak') : (string) $value;
+            }
             $rows[] = [
                 (string) ($no++),
                 strtoupper((string) ($r['source'] ?? '-')),
@@ -138,10 +155,10 @@ class RisikoPrioritas5Handler implements LaporanFormHandlerInterface, RiskFormHa
                 $r['kategori_risiko'] ?? '-',
                 (string) ($r['skala_residual'] ?? '-'),
                 $r['pemilik_risiko'] ?? '-',
-                $r['akar_penyebab'] ?? '-',
-                $r['rca_sumber_risiko'] ?? '-',
+                ($r['akar_penyebab'] ?? null) ?: ($r['uraian_sebab'] ?? '-'),
+                ($r['rca_sumber_risiko'] ?? null) ?: ($r['sumber_risiko'] ?? '-'),
                 $r['uraian_dampak'] ?? '-',
-                $statusPrioritas,
+                $statusPrioritas, ...$details,
             ];
         }
 

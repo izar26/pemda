@@ -48,7 +48,10 @@ class TindakPengendalianService
                     'i.pemilik_risiko',
                     'i.uraian_sebab',
                     'i.sumber_risiko',
-                    'i.uraian_dampak',
+                    'i.uraian_dampak', 'i.pihak_terkena', 'i.sifat_risiko',
+                    'r.why_1', 'r.why_2', 'r.why_3', 'r.why_4', 'r.why_5',
+                    'a.inheren_kemungkinan', 'a.inheren_dampak', 'a.residual_kemungkinan', 'a.residual_dampak',
+                    'a.pengendalian_ada', 'a.pengendalian_memadai',
                     'i.urutan',
                     'a.id as analysis_id',
                     'a.is_prioritas_manual',
@@ -63,6 +66,7 @@ class TindakPengendalianService
                     't.treated_dampak'
                 )
                 ->selectRaw("CASE WHEN a.pengendalian_ada = true THEN COALESCE(NULLIF(a.pengendalian_uraian, ''), r.kegiatan_pengendalian) ELSE a.pengendalian_uraian END as pengendalian_uraian")
+                ->selectRaw($this->skala->sql('a.inheren_kemungkinan', 'a.inheren_dampak').' as skala_inheren')
                 ->selectRaw('? as source', [$source])
                 ->selectRaw($this->skala->sql('a.residual_kemungkinan', 'a.residual_dampak').' as skala_residual')
                 ->selectRaw($this->skala->sql('t.treated_kemungkinan', 't.treated_dampak').' as skala_treated');
@@ -72,10 +76,12 @@ class TindakPengendalianService
             ->where(fn (Builder $q) => $q->where('skala_residual', '>', 9)->orWhere('is_prioritas_manual', true));
     }
 
-    public function list(string $opdId, string $periodeId, User $user, array $filters = []): array
+    public function list(string $opdId, string $periodeId, User $user, array $filters = [], bool $forReport = false): array
     {
         abort_unless($this->policy->view($user, $opdId), 403);
         $query = $this->query($opdId, $periodeId);
+        $context = new PriorityRiskContext($opdId, $periodeId);
+        $context->filter($query, $filters);
         if (! empty($filters['source'])) {
             $query->where('source', $filters['source']);
         }
@@ -90,8 +96,22 @@ class TindakPengendalianService
         $page = (int) ($filters['page'] ?? 1);
         $perPage = (int) ($filters['per_page'] ?? 20);
         $total = (clone $query)->count();
-        $rows = $query->orderBy('source')->orderByDesc('skala_residual')->orderBy('urutan')->orderBy('id')->forPage($page, $perPage)->get();
+        $query->orderBy('source')->orderByDesc('skala_residual')->orderBy('urutan')->orderBy('id');
+        if ($forReport) {
+            $perPage = max(1, $total);
+        } else {
+            $query->forPage($page, $perPage);
+        }
+        $rows = $query->get();
+        foreach ($rows->chunk(400) as $batch) {
+            $context->attach($batch);
+        }
         $rows->each(function ($row): void {
+            foreach (['pengendalian_ada', 'pengendalian_memadai'] as $field) {
+                if ($row->$field !== null) {
+                    $row->$field = (bool) $row->$field;
+                }
+            }
             $row->complete = self::isComplete((array) $row);
             $row->is_prioritas_manual = (bool) ($row->is_prioritas_manual ?? false);
         });

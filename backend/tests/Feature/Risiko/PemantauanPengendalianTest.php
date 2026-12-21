@@ -15,6 +15,7 @@ use App\Models\Risiko\PengajuanPenilaianRisiko;
 use App\Models\Risiko\TindakPengendalianRisiko;
 use App\Models\User;
 use App\Services\Risiko\Handlers\PemantauanPengendalian9Handler;
+use App\Services\Risiko\Handlers\RisikoPrioritas5Handler;
 use App\Services\Risiko\LaporanRisikoService;
 use Database\Seeders\RbacSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -256,5 +257,7 @@ class PemantauanPengendalianTest extends TestCase
         }
         $data = app(PemantauanPengendalian9Handler::class)->getLaporanData($this->opd, $this->periode, $this->opdUser);
         $this->assertCount(1001, collect($data['rows'])->unique('id'));
+        $priority = app(RisikoPrioritas5Handler::class)->getLaporanData($this->opd, $this->periode, $this->opdUser);
+        $this->assertCount(1001, collect($priority['raw'])->unique('id'));
     }
 }
