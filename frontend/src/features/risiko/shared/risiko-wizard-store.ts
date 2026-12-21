@@ -1,4 +1,3 @@
-import type { PeriodeOptionItem } from '@/types/perencanaan'
 import { useQuery } from '@tanstack/react-query'
 import { useLocation } from '@tanstack/react-router'
 import { opdService } from '@/services/opd-service'
@@ -172,15 +171,11 @@ export const LAPORAN_FORM_STEPS: RisikoWizardStepConfig<LaporanFormStepId>[] =
   RISIKO_WIZARD_STEPS.map((step, idx) => ({ ...step, stepNumber: idx + 1 }))
 
 interface RisikoWizardStoreState {
-  preview: PeriodeOptionItem | null
-  setPreview: (year: PeriodeOptionItem | null) => void
   selectedOpdId: string
   setSelectedOpdId: (opdId: string) => void
 }
 
 export const useRisikoWizardStore = create<RisikoWizardStoreState>((set) => ({
-  preview: null,
-  setPreview: (preview) => set({ preview, selectedOpdId: '' }),
   selectedOpdId: '',
   setSelectedOpdId: (opdId: string) => set({ selectedOpdId: opdId }),
 }))
@@ -200,7 +195,7 @@ export interface ResolvedWizardStep extends RisikoWizardStepConfig {
  */
 export function useRisikoWizardProgress(enabled = true) {
   const user = useAuthStore((state) => state.auth.user)
-  const { selectedOpdId, setSelectedOpdId, preview } = useRisikoWizardStore()
+  const { selectedOpdId, setSelectedOpdId } = useRisikoWizardStore()
   const pathname = useLocation({ select: (loc) => loc.pathname })
 
   const userRoles = Array.isArray(user?.roles)
@@ -224,15 +219,12 @@ export function useRisikoWizardProgress(enabled = true) {
   )
 
   // Fetch active evaluation period
-  const { data: workingYear, isLoading: isLoadingPeriode } = useQuery({
+  const { data: activePeriode, isLoading: isLoadingPeriode } = useQuery({
     queryKey: ACTIVE_PERIODE_QUERY_KEY,
     queryFn: () => perencanaanService.getActivePeriode(),
     enabled: Boolean(user) && enabled,
     staleTime: 30_000,
   })
-
-  const viewingHistory = Boolean(preview && preview.id !== workingYear?.id)
-  const activePeriode = viewingHistory ? preview : workingYear
 
   // Fetch OPD list for Admin / Superadmin / Auditor selector
   const { data: opdResponse, isLoading: isLoadingOpds } = useQuery({
@@ -476,7 +468,7 @@ export function useRisikoWizardProgress(enabled = true) {
   const activeRouteStep = RISIKO_WIZARD_STEPS.find((s) =>
     pathname.startsWith(s.url)
   )
-  const activePeriodePhase = resolvePeriodeTimePhase(workingYear)
+  const activePeriodePhase = resolvePeriodeTimePhase(activePeriode)
   const isPeriodeExpired = Boolean(
     readiness?.is_periode_kadaluarsa ??
       (activePeriode && activePeriodePhase === 'kadaluarsa')
@@ -486,7 +478,7 @@ export function useRisikoWizardProgress(enabled = true) {
       (activePeriode && activePeriodePhase === 'toleransi')
   )
   const editableForms = readiness?.editable_forms ?? []
-  const isCurrentFormLocked = viewingHistory || isPeriodeExpired
+  const isCurrentFormLocked = !activePeriode || isPeriodeExpired
     ? true
     : readiness
       ? isDraftSubmission

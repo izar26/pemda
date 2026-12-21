@@ -180,6 +180,7 @@ try {
         (x) => x.periode_penilaian_id === original.id
       ).singkatan_opd = 'DINAS'
       await op.getByPlaceholder('PUTR').fill('DINAS')
+      assert.equal(await op.getByLabel('Tahun yang dilihat').count(), 0)
       const saved = op.waitForResponse((r) =>
         r.url().endsWith('/identifikasi-opd/header')
       )
