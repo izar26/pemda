@@ -13,6 +13,16 @@ Setiap tahun dalam RPJMD memiliki UUID sendiri. Migrasi mempertahankan UUID dan 
 2. Hentikan proses bila perintah gagal atau `issues` berisi masalah. Periksa rentang bertumpuk, tahun duplikat dan penugasan auditor tanpa tahun. Cocokkan tahun aktif dengan keputusan pengelola. Daftar `missing_years` menunjukkan tahun yang akan dibuat.
 3. Saat rilis, hentikan akses tulis termasuk worker, ambil cadangan dan uji pemulihannya di basis data terpisah. Ulangi audit pada basis data tujuan. Skrip `docker-deploy.sh` dapat melanjutkan proses ketika pencadangan gagal, jadi periksa cadangan secara terpisah.
 
+## Pemetaan penugasan auditor lama
+
+Jalankan `php artisan periode:audit` untuk simulasi tanpa perubahan data. Keluaran JSON mencatat jumlah penugasan kosong di `auditor_mapping.unassigned`, jumlah yang dapat dipetakan di `to_map`, tahun tujuan di `target_year` dan UUID tujuan di `target_id`. Periksa hasil simulasi dengan surat tugas sebelum melanjutkan.
+
+Jika masih ada penugasan tanpa tahun pada skema lama, migrasi mensyaratkan tepat satu tahun tersimpan dengan status aktif dan rentang RPJMD valid. Tanggal mulai dan selesai boleh kosong. Setiap tanggal yang terisi harus berada dalam tahun kalender tujuan dan tanggal selesai tidak boleh mendahului tanggal mulai. Satu konflik menghentikan seluruh pemetaan. Tentukan tahun dari dokumen sumber bila data ambigu. Jangan menebak berdasarkan tahun aktif atau waktu pembuatan baris.
+
+Migrasi hanya mengisi `periode_penilaian_id` yang kosong, termasuk pada penugasan nonaktif. Status, surat tugas dan waktu perubahan tetap sama. Tidak ada penyalinan penugasan ke tahun berikutnya. PostgreSQL mengunci penulisan pada tabel periode dan penugasan selama transaksi. Bila perubahan skema gagal, pemetaan ikut dibatalkan.
+
+Instalasi yang sudah menyelesaikan migrasi `2026_12_14_000000` tidak menjalankannya lagi. Jangan memaksa rollback untuk mengulang pemetaan. Jika audit menemukan penugasan kosong pada skema tahunan, periksa manual.
+
 ## Penerapan dan pemeriksaan
 
 Jalankan sekali dengan kode baru. Bila memakai skrip deploy, langkah migrasi sudah termasuk di dalamnya. **Jangan jalankan `db:seed` atau opsi deploy `--seed` pada instalasi berisi data.** `DatabaseSeeder` memanggil `UserAccountSeeder` yang menghapus akun selain akun bawaan dan mengatur ulang kata sandi Superadmin. `RbacSeeder` juga menyinkronkan seluruh izin peran bawaan. Migrasi izin tahunan sudah menambahkan izin yang dibutuhkan.
@@ -22,7 +32,7 @@ php artisan migrate --force
 php artisan periode:audit --json > audit-sesudah.json
 ```
 
-- Pastikan `issues` dan `missing_years` kosong. Cocokkan UUID tahun lama dan jumlah data per tabel, UUID, OPD serta status pengajuan dengan hasil awal. Bandingkan berdasarkan kunci kelompok karena urutan baris dapat berbeda.
+- Pastikan `issues` dan `missing_years` kosong. Pastikan `auditor_mapping.unassigned` bernilai nol. Pada penugasan yang dipetakan, kelompok UUID kosong berpindah ke UUID tujuan dengan jumlah per OPD tetap. Cocokkan UUID tahun lama dan jumlah data per tabel, UUID, OPD serta status pengajuan dengan hasil awal. Bandingkan berdasarkan kunci kelompok karena urutan baris dapat berbeda.
 - Periksa jadwal dan perpanjangan tahun lama. Tinjau jadwal bawaan 2 Januari sampai 30 Desember untuk tahun baru sebelum digunakan.
 - Pastikan hanya Superadmin yang mendapat izin baru secara default. Di lingkungan uji, coba aktivasi biasa saat ada pengajuan berjalan, lalu aktivasi paksa dengan alasan. Periksa log, status pengajuan lama dan penolakan simpan dari tab lama.
 - Gunakan frontend dan backend versi yang sama. Mulai ulang worker dan buka akses setelah pemeriksaan berhasil.

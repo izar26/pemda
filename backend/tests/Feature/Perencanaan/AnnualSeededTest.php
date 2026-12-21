@@ -15,10 +15,13 @@ use App\Models\User;
 use Database\Seeders\DatabaseSeeder;
 use Database\Seeders\OpdSeeder;
 use Database\Seeders\RbacSeeder;
+use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\Concerns\SeedsRisikoPrerequisites;
 use Tests\TestCase;
 
@@ -94,22 +97,99 @@ final class AnnualSeededTest extends TestCase
         $this->assertTrue(Schema::hasIndex('periode_penilaians', 'unique_cycle_periode'));
     }
 
-    public function test_unassigned_year_is_not_inferred_from_active_cycle(): void
+    public function test_four_legacy_assignments_are_previewed_and_mapped_without_changing_history(): void
     {
         $migration = require database_path('migrations/2026_12_14_000000_support_annual_periode_penilaians.php');
         $migration->down();
         $this->seed(OpdSeeder::class);
-        $assignment = AuditorOpdAssignment::create(['opd_id' => Opd::firstOrFail()->id, 'auditor_id' => User::factory()->create()->id, 'is_active' => true]);
-        $this->cycle(2025, 2026, 'aktif');
-        $this->artisan('periode:audit --json')->assertFailed();
+        $auditor = User::factory()->create();
+        $units = Opd::orderBy('kode')->limit(5)->get();
+        foreach ($units->take(4) as $i => $unit) {
+            AuditorOpdAssignment::create([
+                'opd_id' => $unit->id, 'auditor_id' => $auditor->id,
+                'is_active' => $i !== 0, 'nomor_surat_tugas' => "SK-$i",
+                'tanggal_mulai' => $i === 1 ? '2026-01-01' : null,
+                'tanggal_selesai' => $i === 2 ? '2026-12-31' : null,
+            ]);
+        }
+        $period = $this->cycle(2026, 2026, 'aktif');
+        AuditorOpdAssignment::create(['opd_id' => $units->last()->id, 'auditor_id' => $auditor->id, 'periode_penilaian_id' => $period->id, 'is_active' => true]);
+        $submission = $this->ensurePengajuanApproved($units->first()->id, $period->id)->refresh();
+        $before = DB::table('auditor_opd_assignments')->orderBy('id')->get();
+        $this->assertSame(0, Artisan::call('periode:audit --json'));
+        $report = json_decode(Artisan::output(), true, flags: JSON_THROW_ON_ERROR);
+        $this->assertSame(['unassigned' => 4, 'to_map' => 4, 'target_year' => 2026, 'target_id' => $period->id], $report['auditor_mapping']);
+        $this->assertSame([], $report['issues']);
+        $this->assertEquals($before, DB::table('auditor_opd_assignments')->orderBy('id')->get());
+        $migration->up();
+        foreach ($before as $row) {
+            $row->periode_penilaian_id = $period->id;
+        }
+        $this->assertEquals($before, DB::table('auditor_opd_assignments')->orderBy('id')->get());
+        $this->assertDatabaseCount('periode_penilaians', 5);
+        $this->assertSame($submission->getRawOriginal(), $submission->fresh()->getRawOriginal());
+        $this->assertSame(0, Artisan::call('periode:audit --json'));
+        $this->assertSame(0, json_decode(Artisan::output(), true, flags: JSON_THROW_ON_ERROR)['auditor_mapping']['to_map']);
+    }
+
+    public function test_schema_failure_rolls_back_the_automatic_mapping(): void
+    {
+        $migration = require database_path('migrations/2026_12_14_000000_support_annual_periode_penilaians.php');
+        $migration->down();
+        $this->seed(OpdSeeder::class);
+        $assignment = AuditorOpdAssignment::create(['opd_id' => Opd::firstOrFail()->id, 'auditor_id' => User::factory()->create()->id]);
+        $this->cycle(2026, 2026, 'aktif');
+        // Force an index name collision after the assignments have been mapped.
+        DB::statement('CREATE INDEX uq_periode_single_active ON opds(kode)');
         try {
             $migration->up();
-            $this->fail('Penugasan tanpa tahun diterima');
-        } catch (\RuntimeException $e) {
-            $this->assertStringContainsString('tanpa tahun', $e->getMessage());
+            $this->fail('Migrasi seharusnya gagal saat membuat indeks.');
+        } catch (QueryException $e) {
+            $this->assertStringContainsString('uq_periode_single_active', $e->getSql());
         }
         $this->assertNull($assignment->fresh()->periode_penilaian_id);
+        $this->assertTrue(Schema::hasIndex('periode_penilaians', 'unique_cycle_periode'));
         $this->assertDatabaseCount('periode_penilaians', 1);
+    }
+
+    public static function ambiguousAssignments(): array
+    {
+        return [
+            'tanpa periode' => [[], null, null],
+            'satu arsip' => [[2026 => 'arsip'], null, null],
+            'dua periode' => [[2021 => 'arsip', 2026 => 'aktif'], null, null],
+            'mulai sebelum tahun' => [[2026 => 'aktif'], '2025-12-31', null],
+            'selesai setelah tahun' => [[2026 => 'aktif'], null, '2027-01-01'],
+            'tanggal terbalik' => [[2026 => 'aktif'], '2026-11-01', '2026-03-01'],
+        ];
+    }
+
+    #[DataProvider('ambiguousAssignments')]
+    public function test_ambiguous_assignment_blocks_the_entire_batch(array $years, ?string $start, ?string $end): void
+    {
+        $migration = require database_path('migrations/2026_12_14_000000_support_annual_periode_penilaians.php');
+        $migration->down();
+        $this->seed(OpdSeeder::class);
+        foreach (Opd::limit(2)->get() as $i => $unit) {
+            AuditorOpdAssignment::create(['opd_id' => $unit->id, 'auditor_id' => User::factory()->create()->id, 'is_active' => true,
+                'tanggal_mulai' => $i ? $start : null, 'tanggal_selesai' => $i ? $end : null]);
+        }
+        foreach ($years as $year => $status) {
+            $this->cycle($year, $year, $status);
+        }
+        $this->assertSame(1, Artisan::call('periode:audit --json'));
+        $report = json_decode(Artisan::output(), true, flags: JSON_THROW_ON_ERROR);
+        $this->assertSame(0, $report['auditor_mapping']['to_map']);
+        $this->assertNotEmpty($report['issues']);
+        try {
+            $migration->up();
+            $this->fail('Penugasan ambigu diterima');
+        } catch (\RuntimeException $e) {
+            $this->assertStringContainsString('periode:audit', $e->getMessage());
+        }
+        $this->assertSame(2, DB::table('auditor_opd_assignments')->whereNull('periode_penilaian_id')->count());
+        $this->assertDatabaseCount('periode_penilaians', count($years));
+        $this->assertTrue(Schema::hasIndex('periode_penilaians', 'unique_cycle_periode'));
     }
 
     public function test_existing_custom_permissions_survive_repeated_override_migration(): void
