@@ -18,11 +18,13 @@ use App\Models\User;
 use Database\Seeders\RbacSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Laravel\Sanctum\Sanctum;
+use Tests\Concerns\OpensMonitoringYear;
 use Tests\Concerns\SeedsRisikoPrerequisites;
 use Tests\TestCase;
 
 class SequentialFormPrerequisiteTest extends TestCase
 {
+    use OpensMonitoringYear;
     use RefreshDatabase;
     use SeedsRisikoPrerequisites;
 
@@ -127,6 +129,7 @@ class SequentialFormPrerequisiteTest extends TestCase
         foreach ([$this->operator, $this->superadmin] as $actor) {
             Sanctum::actingAs($actor);
 
+            $this->openMonitoringYear($this->periode);
             $this->putJson("/api/risiko/pemantauan-pengendalian/3b/{$item3b->id}", [
                 'bentuk_pemantauan' => 'Reviu Dokumen',
                 'penanggung_jawab_pemantauan' => 'Irban',
@@ -138,6 +141,7 @@ class SequentialFormPrerequisiteTest extends TestCase
                 'periode_penilaian_id' => $this->periode->id,
                 'is_nihil' => true,
             ])->assertForbidden();
+            $this->restorePlanningYear($this->periode);
 
             $this->postJson('/api/risiko/fra/confirm-nihil', [
                 'opd_id' => $this->opd->id,
@@ -150,11 +154,13 @@ class SequentialFormPrerequisiteTest extends TestCase
         $this->ensureForm8Complete((string) $this->opd->id, (string) $this->periode->id);
         Sanctum::actingAs($this->operator);
 
+        $this->openMonitoringYear($this->periode);
         $this->putJson("/api/risiko/pemantauan-pengendalian/3b/{$item3b->id}", [
             'bentuk_pemantauan' => 'Reviu Dokumen',
             'penanggung_jawab_pemantauan' => 'Irban',
             'rencana_waktu_pemantauan' => 'Triwulan IV',
         ])->assertForbidden();
+        $this->restorePlanningYear($this->periode);
 
         $this->postJson('/api/risiko/fra/confirm-nihil', [
             'opd_id' => $this->opd->id,
@@ -165,6 +171,7 @@ class SequentialFormPrerequisiteTest extends TestCase
         // After Pengawas final approval, Form 9 & 10 become freely editable in any order
         $this->ensurePengajuanApproved((string) $this->opd->id, (string) $this->periode->id);
 
+        $this->openMonitoringYear($this->periode);
         $this->postJson('/api/risiko/kejadian-risiko/confirm-nihil', [
             'opd_id' => $this->opd->id,
             'periode_penilaian_id' => $this->periode->id,
@@ -176,6 +183,7 @@ class SequentialFormPrerequisiteTest extends TestCase
             'penanggung_jawab_pemantauan' => 'Irban',
             'rencana_waktu_pemantauan' => 'Triwulan IV',
         ])->assertOk();
+        $this->restorePlanningYear($this->periode);
     }
 
     public function test_backend_rejects_early_forms_2c_and_3b_when_preceding_form_incomplete(): void
@@ -269,10 +277,12 @@ class SequentialFormPrerequisiteTest extends TestCase
             'is_nihil' => false,
         ])->assertForbidden();
 
+        $this->openMonitoringYear($this->periode);
         $this->postJson('/api/risiko/kejadian-risiko/confirm-nihil', [
             'opd_id' => $this->opd->id,
             'periode_penilaian_id' => $this->periode->id,
             'is_nihil' => true,
         ])->assertForbidden();
+        $this->restorePlanningYear($this->periode);
     }
 }

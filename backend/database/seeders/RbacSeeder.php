@@ -89,6 +89,8 @@ class RbacSeeder extends Seeder
                     ['name' => 'periode.view', 'description' => 'Melihat daftar siklus periode penilaian RPJMD (Fitur 13)'],
                     ['name' => 'periode.create', 'description' => 'Menambahkan siklus periode penilaian RPJMD baru (Fitur 13)'],
                     ['name' => 'periode.edit', 'description' => 'Mengubah periode penilaian dan mengganti tahun aktif (Fitur 13)'],
+                    ['name' => 'periode.monitoring_schedule', 'description' => 'Mengatur jadwal pemantauan'],
+                    ['name' => 'periode.monitoring_extend', 'description' => 'Memperpanjang jadwal pemantauan'],
                     ['name' => 'periode.override_tahun', 'description' => 'Mengaktifkan tahun meski pengajuan masih berjalan'],
                     ['name' => 'periode.delete', 'description' => 'Menghapus periode penilaian yang belum memiliki relasi data (Fitur 13)'],
                 ],

@@ -1,3 +1,4 @@
+import { isRestrictedPeriodPermission } from '@/features/roles/data/restricted-permissions'
 import type { AuthUser } from '@/types/auth'
 import type { Permission, Role } from '@/types/rbac'
 import {
@@ -128,7 +129,7 @@ export function filterGroupedPermissions(params: {
     }
 
     const filtered = perms.filter((perm) => {
-      if (!isSuperadmin && (perm.name === 'periode.override_tahun' || (perm.name.startsWith('roles.') && !canEditPermissions))) {
+      if (!isSuperadmin && (isRestrictedPeriodPermission(perm.name) || (perm.name.startsWith('roles.') && !canEditPermissions))) {
         return false
       }
 

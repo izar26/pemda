@@ -278,6 +278,18 @@ export const PERMISSION_METADATA: Record<string, PermissionMetadata> = {
     risk: 'medium',
     badgeLabel: 'Menengah',
   },
+  'periode.monitoring_schedule': {
+    label: 'Atur Jadwal Pemantauan',
+    description: 'Menentukan jadwal pengisian Form 9 dan 10 untuk evaluasi tahun sebelumnya.',
+    risk: 'critical',
+    badgeLabel: 'Kritis',
+  },
+  'periode.monitoring_extend': {
+    label: 'Perpanjang Jadwal Pemantauan',
+    description: 'Memperpanjang waktu pengisian Form 9 dan 10 dengan alasan wajib.',
+    risk: 'critical',
+    badgeLabel: 'Kritis',
+  },
   'periode.override_tahun': {
     label: 'Aktivasi Paksa Tahun Penilaian',
     description: 'Mengaktifkan tahun lain meski pengajuan masih berjalan. Memerlukan izin edit periode.',

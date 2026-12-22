@@ -29,7 +29,7 @@ export function TujuanPrimaryButtons() {
           }}
         >
           <Copy className='h-4 w-4 mr-1.5' />
-          Salin dari Periode Lain
+          Salin dari Tahun Lain
         </Button>
       )}
 

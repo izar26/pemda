@@ -1,3 +1,4 @@
+import { isRestrictedPeriodPermission } from '@/features/roles/data/restricted-permissions'
 import { useCallback, useMemo, useState } from 'react'
 import { isAxiosError } from 'axios'
 import { toast } from 'sonner'
@@ -162,7 +163,7 @@ export function useRoleMatrix({
   function togglePermission(roleId: string, permName: string) {
     const role = roles.find((r) => r.id === roleId)
     if (!role || !isRoleEditable(role)) return
-    if (!isSuperadmin && (permName.startsWith('roles.') || permName === 'periode.override_tahun')) return
+    if (!isSuperadmin && (permName.startsWith('roles.') || isRestrictedPeriodPermission(permName))) return
 
     updateRolePermissions(roleId, (current) => {
       if (current.has(permName)) {
@@ -180,7 +181,7 @@ export function useRoleMatrix({
 
     const modulePermNames = modulePerms
       .map((p) => p.name)
-      .filter((name) => isSuperadmin || (!name.startsWith('roles.') && name !== 'periode.override_tahun'))
+      .filter((name) => isSuperadmin || (!name.startsWith('roles.') && !isRestrictedPeriodPermission(name)))
     if (modulePermNames.length === 0) return
 
     updateRolePermissions(roleId, (current) => {
@@ -201,7 +202,7 @@ export function useRoleMatrix({
     const allPermNames = Object.values(groupedPermissions)
       .flat()
       .map((p) => p.name)
-      .filter((name) => isSuperadmin || (!name.startsWith('roles.') && name !== 'periode.override_tahun'))
+      .filter((name) => isSuperadmin || (!name.startsWith('roles.') && !isRestrictedPeriodPermission(name)))
 
     updateRolePermissions(roleId, () => new Set(allPermNames))
     toast.info('Semua hak akses diberikan ke peran ini (belum disimpan).')
@@ -216,7 +217,7 @@ export function useRoleMatrix({
       .filter(
         (p) =>
           p.name.endsWith('.view') &&
-          (isSuperadmin || (!p.name.startsWith('roles.') && p.name !== 'periode.override_tahun'))
+          (isSuperadmin || (!p.name.startsWith('roles.') && !isRestrictedPeriodPermission(p.name)))
       )
       .map((p) => p.name)
 
@@ -245,7 +246,7 @@ export function useRoleMatrix({
       const promises = Array.from(dirtyRoleIds).map((roleId) => {
         const role = roles.find((r) => r.id === roleId)!
         const perms = Array.from(matrixState[roleId] || []).filter(
-          (name) => isSuperadmin || (!name.startsWith('roles.') && name !== 'periode.override_tahun')
+          (name) => isSuperadmin || (!name.startsWith('roles.') && !isRestrictedPeriodPermission(name))
         )
 
         return rbacService.updateRole(role.id, {

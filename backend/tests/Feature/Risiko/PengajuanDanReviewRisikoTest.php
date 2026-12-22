@@ -33,10 +33,12 @@ use Database\Seeders\RbacSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Laravel\Sanctum\Sanctum;
+use Tests\Concerns\OpensMonitoringYear;
 use Tests\TestCase;
 
 class PengajuanDanReviewRisikoTest extends TestCase
 {
+    use OpensMonitoringYear;
     use RefreshDatabase;
 
     protected User $opdUser;
@@ -529,8 +531,10 @@ class PengajuanDanReviewRisikoTest extends TestCase
         $this->putJson("/api/risiko/komunikasi-pengendalian/3c/{$item3c->id}", $komunikasi)->assertOk();
         // Form 9 & 10 terkunci 403 sebelum pengajuan disahkan Pengawas
         $pemantauan = ['bentuk_pemantauan' => 'Reviu Dokumen', 'penanggung_jawab_pemantauan' => 'Irban Khusus', 'rencana_waktu_pemantauan' => 'Triwulan IV'];
+        $this->openMonitoringYear($this->activePeriode);
         $this->putJson("/api/risiko/pemantauan-pengendalian/3b/{$item3b->id}", $pemantauan)->assertForbidden();
         $this->postJson('/api/risiko/kejadian-risiko/confirm-nihil', array_merge($request, ['is_nihil' => true]))->assertForbidden();
+        $this->restorePlanningYear($this->activePeriode);
         $this->postJson('/api/risiko/fra/confirm-nihil', array_merge($request, ['is_nihil' => true]))->assertOk();
         $this->postJson('/api/risiko/pengajuan/submit', $request)->assertOk();
         $this->assertDatabaseHas('pengajuan_penilaian_risiko_items', ['form_code' => '4', 'status' => 'submitted']);

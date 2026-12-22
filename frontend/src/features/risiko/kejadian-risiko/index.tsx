@@ -1,15 +1,9 @@
 import { useState } from 'react'
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { isAxiosError } from 'axios'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Plus } from 'lucide-react'
 import { toast } from 'sonner'
-import { ConfigDrawer } from '@/components/config-drawer'
-import { ConfirmDialog } from '@/components/confirm-dialog'
-import { Header } from '@/components/layout/header'
-import { NavbarStatus } from '@/components/layout/navbar-status'
-import { ProfileDropdown } from '@/components/profile-dropdown'
-import { Search } from '@/components/search'
-import { ThemeSwitch } from '@/components/theme-switch'
+import { usePermissions } from '@/hooks/use-permissions'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import {
@@ -19,12 +13,18 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
+import { ConfigDrawer } from '@/components/config-drawer'
+import { ConfirmDialog } from '@/components/confirm-dialog'
+import { Header } from '@/components/layout/header'
+import { NavbarStatus } from '@/components/layout/navbar-status'
+import { ProfileDropdown } from '@/components/profile-dropdown'
+import { Search } from '@/components/search'
+import { ThemeSwitch } from '@/components/theme-switch'
 import {
   MonitoringPageHeader,
   MonitoringStatusBanner,
 } from '@/features/pemantauan/shared/monitoring-status-banner'
 import { useMonitoringContext } from '@/features/pemantauan/shared/use-monitoring-context'
-import { usePermissions } from '@/hooks/use-permissions'
 import { RisikoMain } from '../shared/risiko-main'
 import { RisikoNihilStatusCard } from '../shared/risiko-nihil-status-card'
 import { kejadianRisikoApi } from './api'
@@ -34,6 +34,22 @@ import type { KejadianRisikoInput, KejadianRisikoRow } from './types'
 
 export function KejadianRisikoPage() {
   const monitoring = useMonitoringContext()
+  return (
+    <MonitoringContent
+      key={[
+        monitoring.effectiveOpdId,
+        monitoring.activePeriode?.id,
+        monitoring.evaluation?.id,
+      ].join('/')}
+      monitoring={monitoring}
+    />
+  )
+}
+function MonitoringContent({
+  monitoring,
+}: {
+  monitoring: ReturnType<typeof useMonitoringContext>
+}) {
   const { hasPermission } = usePermissions()
   const queryClient = useQueryClient()
 
@@ -43,10 +59,12 @@ export function KejadianRisikoPage() {
   const [sourceFilter, setSourceFilter] = useState('')
   const [search, setSearch] = useState('')
   const [pageState, setPageState] = useState({ context: '', page: 1 })
-  const [deleteTarget, setDeleteTarget] = useState<KejadianRisikoRow | null>(null)
+  const [deleteTarget, setDeleteTarget] = useState<KejadianRisikoRow | null>(
+    null
+  )
 
   const opdId = monitoring.effectiveOpdId
-  const periodeId = monitoring.activePeriode?.id
+  const periodeId = monitoring.evaluation?.id
   const context = `${opdId || ''}:${periodeId || ''}`
   const page = pageState.context === context ? pageState.page : 1
   const setPage = (value: number) => setPageState({ context, page: value })
@@ -56,6 +74,7 @@ export function KejadianRisikoPage() {
       'kejadian-risiko-list',
       opdId,
       periodeId,
+      monitoring.activePeriode?.id,
       page,
       search,
       sourceFilter,
@@ -82,6 +101,7 @@ export function KejadianRisikoPage() {
     await Promise.all([
       queryClient.invalidateQueries({ queryKey: ['kejadian-risiko-list'] }),
       queryClient.invalidateQueries({ queryKey: ['laporan'] }),
+      queryClient.invalidateQueries({ queryKey: ['progres-opd'] }),
       queryClient.invalidateQueries({ queryKey: ['laporan-iku'] }),
     ])
   }
@@ -165,18 +185,22 @@ export function KejadianRisikoPage() {
   })
 
   const canCreate = Boolean(
-    monitoring.canMutateData && hasPermission('kejadian_risiko.create')
+    monitoring.permissions?.create_form_10 &&
+    hasPermission('kejadian_risiko.create')
   )
   const canEdit = Boolean(
-    monitoring.canMutateData && hasPermission('kejadian_risiko.edit')
+    monitoring.permissions?.edit_form_10 &&
+    hasPermission('kejadian_risiko.edit')
   )
   const canDelete = Boolean(
-    monitoring.canMutateData && hasPermission('kejadian_risiko.delete')
+    monitoring.permissions?.delete_form_10 &&
+    hasPermission('kejadian_risiko.delete')
   )
   const canConfirmNihil = Boolean(
-    monitoring.canMutateData &&
-      (hasPermission('kejadian_risiko.edit') ||
-        hasPermission('kejadian_risiko.create'))
+    (monitoring.permissions?.create_form_10 ||
+      monitoring.permissions?.edit_form_10) &&
+    (hasPermission('kejadian_risiko.edit') ||
+      hasPermission('kejadian_risiko.create'))
   )
 
   const items = listQuery.data?.data || []
@@ -225,7 +249,7 @@ export function KejadianRisikoPage() {
       <RisikoMain>
         <MonitoringPageHeader
           title='Pencatatan Kejadian Risiko & Realisasi RTP'
-          subtitle='Catat peristiwa risiko konkret yang terjadi pada tahun berjalan berdasarkan risiko teridentifikasi (3B dan 3C), serta pantau realisasi Rencana Tindak Pengendalian (Form 10).'
+          subtitle='Catat peristiwa risiko konkret yang terjadi pada tahun evaluasi berdasarkan risiko teridentifikasi (3B dan 3C), serta pantau realisasi Rencana Tindak Pengendalian (Form 10).'
           isOpdRole={monitoring.isOpdRole}
           opds={monitoring.opds}
           effectiveOpdId={opdId}
@@ -233,25 +257,18 @@ export function KejadianRisikoPage() {
           activePeriode={monitoring.activePeriode}
         />
 
-        <MonitoringStatusBanner
-          activePeriode={monitoring.activePeriode}
-          submissionStatus={monitoring.submissionStatus}
-          isApprovedByPengawas={monitoring.isApprovedByPengawas}
-          isPeriodeExpired={monitoring.isPeriodeExpired}
-          isPeriodeTolerance={monitoring.isPeriodeTolerance}
-          isLoading={monitoring.isLoading}
-        />
+        <MonitoringStatusBanner monitoring={monitoring} />
 
         {/* 1. Status Nihil Confirmation Card */}
         <RisikoNihilStatusCard
-          title='Pernyataan Status Kejadian Risiko Tahun Berjalan'
+          title='Pernyataan Status Kejadian Risiko Tahun Evaluasi'
           isNihil={isNihil}
           nihilInfo={nihilInfo}
           hasItems={items.length > 0}
           canEdit={canConfirmNihil}
           isLoading={confirmNihilMutation.isPending}
-          confirmedMessage='Perangkat Daerah telah mengonfirmasi bahwa tidak ada kejadian risiko nyata yang terjadi sepanjang tahun berjalan.'
-          unconfirmedEmptyMessage='Jika selama tahun berjalan tidak terdapat insiden risiko yang terjadi, OPD dapat mengonfirmasi status nihil untuk melengkapi Form 10.'
+          confirmedMessage='Perangkat Daerah telah mengonfirmasi bahwa tidak ada kejadian risiko nyata yang terjadi sepanjang tahun evaluasi.'
+          unconfirmedEmptyMessage='Jika selama tahun evaluasi tidak terdapat insiden risiko yang terjadi, OPD dapat mengonfirmasi status nihil untuk melengkapi Form 10.'
           unconfirmedHasItemsMessage='Perangkat Daerah telah mencatat kejadian risiko nyata pada tabel di bawah.'
           onToggleNihil={(nextNihil) => confirmNihilMutation.mutate(nextNihil)}
         />
@@ -379,7 +396,7 @@ export function KejadianRisikoPage() {
           isLoading={storeMutation.isPending || updateMutation.isPending}
           opdId={opdId}
           periodeId={periodeId!}
-          tahun={monitoring.activePeriode?.tahun_penilaian}
+          tahun={monitoring.evaluation?.tahun_penilaian}
         />
 
         <ConfirmDialog
@@ -391,7 +408,10 @@ export function KejadianRisikoPage() {
           desc={
             <>
               Apakah Anda yakin ingin menghapus catatan kejadian untuk risiko{' '}
-              <strong className='text-foreground'>"{deleteTarget?.kode_risiko}"</strong>?
+              <strong className='text-foreground'>
+                "{deleteTarget?.kode_risiko}"
+              </strong>
+              ?
             </>
           }
           confirmText='Hapus Kejadian'

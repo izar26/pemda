@@ -33,7 +33,7 @@ class ProgresOpdExcelExporter
 
         return new StreamedResponse(function () use ($report) {
             $formDefs = $report['meta']['form_definitions'] ?? [];
-            $totalCols = 9 + count($formDefs);
+            $totalCols = 11 + count($formDefs);
 
             $options = $this->buildSheetOptions($totalCols, count($formDefs), empty($report['items']));
             $writer = new Writer($options);
@@ -111,6 +111,8 @@ class ProgresOpdExcelExporter
             foreach ($formDefs as $def) {
                 $headers[] = (string) ($def['short_label'] ?? strtoupper((string) ($def['code'] ?? '')));
             }
+            $headers[] = 'Form 9 · '.((int) $periode['tahun_penilaian'] - 1);
+            $headers[] = 'Form 10 · '.((int) $periode['tahun_penilaian'] - 1);
             $writer->addRow($this->styledRow($headers, $tableHeaderStyle, 30.0));
 
             $leftCols = [2, 4, 5];
@@ -139,6 +141,9 @@ class ProgresOpdExcelExporter
                         $rowVals[] = (string) ($form['status_label'] ?? '-');
                     }
 
+                    foreach (['form_9', 'form_10'] as $form) {
+                        $rowVals[] = ! isset($item['monitoring']) ? 'N/A' : ($item['monitoring'][$form] ? 'Lengkap' : 'Belum lengkap');
+                    }
                     $cells = [];
                     foreach ($rowVals as $colIdx => $val) {
                         $style = in_array($colIdx, $leftCols, true) ? $dataLeftStyle : $dataCenterStyle;
@@ -161,7 +166,7 @@ class ProgresOpdExcelExporter
     {
         $options = new Options;
         $widths = [6, 16, 36, 14, 24, 24, 14, 16, 14];
-        for ($i = 0; $i < $formCount; $i++) {
+        for ($i = 0; $i < $formCount + 2; $i++) {
             $widths[] = 13;
         }
         foreach ($widths as $colIdx => $width) {

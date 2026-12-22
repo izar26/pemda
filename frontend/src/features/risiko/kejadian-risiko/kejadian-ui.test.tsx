@@ -61,7 +61,7 @@ describe('Form 10: Pencatatan Kejadian Risiko (Risk Event Log) UI', () => {
     )
 
     await expect
-      .element(screen.getByText('Pernyataan Status Kejadian Risiko Tahun Berjalan'))
+      .element(screen.getByText('Pernyataan Status Kejadian Risiko Tahun Evaluasi'))
       .toBeInTheDocument()
 
     const confirmBtn = screen.getByRole('button', { name: 'Konfirmasi Status Nihil' })

@@ -1,19 +1,21 @@
-import { Eye } from 'lucide-react'
-import { Badge } from '@/components/ui/badge'
-import { Button } from '@/components/ui/button'
-import { Card } from '@/components/ui/card'
 import type {
   ProgresOpdFormStatus,
   ProgresOpdItem,
   ProgresOpdPillStatus,
 } from '@/types/progres-opd'
+import { Eye } from 'lucide-react'
+import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
+import { Card } from '@/components/ui/card'
 
 interface ProgresOpdTableProps {
   items: ProgresOpdItem[]
   onSelectOpd: (opdId: string) => void
 }
 
-function getCategoryBadgeClass(category: ProgresOpdItem['progress_category']): string {
+function getCategoryBadgeClass(
+  category: ProgresOpdItem['progress_category']
+): string {
   switch (category) {
     case 'approved':
       return 'bg-emerald-600/15 text-emerald-700 border-emerald-600/30 dark:text-emerald-300'
@@ -28,7 +30,10 @@ function getCategoryBadgeClass(category: ProgresOpdItem['progress_category']): s
   }
 }
 
-function getProgressBarClass(percent: number, category: ProgresOpdItem['progress_category']): string {
+function getProgressBarClass(
+  percent: number,
+  category: ProgresOpdItem['progress_category']
+): string {
   if (category === 'revision') return 'bg-rose-500'
   if (percent >= 100) return 'bg-emerald-600'
   if (percent >= 60) return 'bg-blue-600'
@@ -52,33 +57,35 @@ function getPillClass(status: ProgresOpdPillStatus): string {
 
 export function ProgresOpdTable({ items, onSelectOpd }: ProgresOpdTableProps) {
   return (
-    <Card className='border-border/80 shadow-xs overflow-hidden'>
-      <div className='border-b border-border/70 bg-muted/20 px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-[11px] text-muted-foreground'>
+    <Card className='overflow-hidden border-border/80 shadow-xs'>
+      <div className='flex flex-wrap items-center justify-between gap-2 border-b border-border/70 bg-muted/20 px-4 py-2.5 text-[11px] text-muted-foreground'>
         <span className='font-medium'>
-          Menampilkan <strong className='text-foreground'>{items.length}</strong> Perangkat Daerah
+          Menampilkan{' '}
+          <strong className='text-foreground'>{items.length}</strong> Perangkat
+          Daerah
         </span>
         <div className='flex flex-wrap items-center gap-3'>
           <span className='inline-flex items-center gap-1'>
-            <span className='h-2.5 w-2.5 rounded-xs bg-emerald-600/40 border border-emerald-600/60' />
+            <span className='h-2.5 w-2.5 rounded-xs border border-emerald-600/60 bg-emerald-600/40' />
             Lengkap / Disetujui
           </span>
           <span className='inline-flex items-center gap-1'>
-            <span className='h-2.5 w-2.5 rounded-xs bg-blue-600/35 border border-blue-600/60' />
+            <span className='h-2.5 w-2.5 rounded-xs border border-blue-600/60 bg-blue-600/35' />
             Dalam Review
           </span>
           <span className='inline-flex items-center gap-1'>
-            <span className='h-2.5 w-2.5 rounded-xs bg-rose-600/35 border border-rose-600/60' />
+            <span className='h-2.5 w-2.5 rounded-xs border border-rose-600/60 bg-rose-600/35' />
             Perlu Revisi
           </span>
           <span className='inline-flex items-center gap-1'>
-            <span className='h-2.5 w-2.5 rounded-xs bg-muted border border-border' />
+            <span className='h-2.5 w-2.5 rounded-xs border border-border bg-muted' />
             Belum Lengkap
           </span>
         </div>
       </div>
 
       <div className='overflow-x-auto'>
-        <table className='w-full text-start text-xs border-collapse'>
+        <table className='w-full border-collapse text-start text-xs'>
           <thead className='border-b bg-muted/50 text-[11px] font-semibold text-muted-foreground'>
             <tr>
               <th className='w-10 p-2.5 text-center'>No</th>
@@ -116,13 +123,13 @@ export function ProgresOpdTable({ items, onSelectOpd }: ProgresOpdTableProps) {
                 <tr
                   key={item.opd_id}
                   onClick={() => onSelectOpd(item.opd_id)}
-                  className='hover:bg-muted/25 cursor-pointer transition-colors align-top'
+                  className='cursor-pointer align-top transition-colors hover:bg-muted/25'
                 >
                   <td className='p-2.5 text-center font-mono text-muted-foreground'>
                     {item.no}
                   </td>
-                  <td className='p-2.5 space-y-0.5'>
-                    <div className='font-semibold text-foreground leading-snug'>
+                  <td className='space-y-0.5 p-2.5'>
+                    <div className='leading-snug font-semibold text-foreground'>
                       {item.nama_opd}
                     </div>
                     <div className='flex items-center gap-1.5 text-[10px] text-muted-foreground'>
@@ -146,7 +153,7 @@ export function ProgresOpdTable({ items, onSelectOpd }: ProgresOpdTableProps) {
                       </span>
                     )}
                   </td>
-                  <td className='p-2.5 space-y-1'>
+                  <td className='space-y-1 p-2.5'>
                     <Badge
                       variant='outline'
                       className={`text-[10px] font-semibold ${getCategoryBadgeClass(
@@ -159,7 +166,7 @@ export function ProgresOpdTable({ items, onSelectOpd }: ProgresOpdTableProps) {
                       Tahap {item.approval_stage}/4: {item.approval_stage_label}
                     </p>
                   </td>
-                  <td className='p-2.5 space-y-1.5'>
+                  <td className='space-y-1.5 p-2.5'>
                     <div className='flex items-center justify-between text-[11px]'>
                       <span className='font-bold text-foreground'>
                         {item.progress_percent}%
@@ -168,7 +175,7 @@ export function ProgresOpdTable({ items, onSelectOpd }: ProgresOpdTableProps) {
                         {item.completed_steps}/{item.total_steps} langkah
                       </span>
                     </div>
-                    <div className='h-2 w-full rounded-full bg-muted overflow-hidden'>
+                    <div className='h-2 w-full overflow-hidden rounded-full bg-muted'>
                       <div
                         className={`h-full rounded-full transition-all ${getProgressBarClass(
                           item.progress_percent,
@@ -178,7 +185,22 @@ export function ProgresOpdTable({ items, onSelectOpd }: ProgresOpdTableProps) {
                       />
                     </div>
                     <p className='text-[10px] text-muted-foreground'>
-                      {item.completed_forms_count}/{item.total_forms} form lengkap
+                      {item.completed_forms_count}/{item.total_forms} form
+                      lengkap
+                      <span className='block'>
+                        {item.monitoring
+                          ? 'Pemantauan ' +
+                            item.monitoring.year +
+                            ' · F9 ' +
+                            (item.monitoring.form_9
+                              ? 'lengkap'
+                              : 'belum lengkap') +
+                            ' · F10 ' +
+                            (item.monitoring.form_10
+                              ? 'lengkap'
+                              : 'belum lengkap')
+                          : 'Pemantauan N/A'}
+                      </span>
                     </p>
                   </td>
                   <td className='p-2.5'>
@@ -193,7 +215,7 @@ export function ProgresOpdTable({ items, onSelectOpd }: ProgresOpdTableProps) {
                                 ? ` — ${form.incomplete_message}`
                                 : ''
                           }`}
-                          className={`inline-flex items-center px-1.5 py-0.5 rounded border text-[9px] font-semibold leading-tight ${getPillClass(
+                          className={`inline-flex items-center rounded border px-1.5 py-0.5 text-[9px] leading-tight font-semibold ${getPillClass(
                             form.pill_status
                           )}`}
                         >
@@ -207,7 +229,7 @@ export function ProgresOpdTable({ items, onSelectOpd }: ProgresOpdTableProps) {
                       type='button'
                       variant='ghost'
                       size='sm'
-                      className='h-7 px-2 text-xs gap-1'
+                      className='h-7 gap-1 px-2 text-xs'
                       onClick={(e) => {
                         e.stopPropagation()
                         onSelectOpd(item.opd_id)

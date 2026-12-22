@@ -36,11 +36,13 @@ use App\Services\Risiko\Registry\RiskFormRegistry;
 use Database\Seeders\RbacSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Laravel\Sanctum\Sanctum;
+use Tests\Concerns\OpensMonitoringYear;
 use Tests\Concerns\SeedsRisikoPrerequisites;
 use Tests\TestCase;
 
 class SuperiorRevisionWorkflowTest extends TestCase
 {
+    use OpensMonitoringYear;
     use RefreshDatabase;
     use SeedsRisikoPrerequisites;
 
@@ -598,6 +600,7 @@ class SuperiorRevisionWorkflowTest extends TestCase
             ->assertJsonPath('data.0.realisasi_waktu_pemantauan', 'Juni 2027');
 
         // Sebelum pengajuan disahkan Pengawas, penyimpanan Form 9 terkunci 403
+        $this->openMonitoringYear($this->periode);
         $this->putJson("/api/risiko/pemantauan-pengendalian/3c/{$item3c->id}", [
             'bentuk_pemantauan' => 'Audit Mutu Lapangan',
             'penanggung_jawab_pemantauan' => 'Irban Teknis',
@@ -628,6 +631,7 @@ class SuperiorRevisionWorkflowTest extends TestCase
         ])->assertOk()
             ->assertJsonPath('data.complete', true);
         $this->assertTrue($handler9->isComplete($this->opd->id, $this->periode->id));
+        $this->restorePlanningYear($this->periode);
 
         // Demoting manual priorities cleanly removes them from priority list (in draft state before submission)
         PengajuanPenilaianRisiko::where('opd_id', $this->opd->id)
@@ -644,5 +648,51 @@ class SuperiorRevisionWorkflowTest extends TestCase
         $this->getJson("/api/risiko/tindak-pengendalian?opd_id={$this->opd->id}&periode_penilaian_id={$this->periode->id}")
             ->assertOk()
             ->assertJsonCount(0, 'data');
+    }
+
+    public function test_priority_context_and_filters_match_report_before_pagination(): void
+    {
+        $this->seedPrerequisitesBefore($this->opd->id, $this->periode->id, '6', true);
+        Sanctum::actingAs($this->opdUser);
+        $url = "/api/risiko/tindak-pengendalian?opd_id={$this->opd->id}&periode_penilaian_id={$this->periode->id}&per_page=1";
+        $this->getJson($url.'&source=3c')->assertOk()->assertJsonPath('data.0.program', null)->assertJsonPath('data.0.sub_kegiatan', 'Sub Kegiatan Prasyarat');
+        $item = IdentifikasiRisikoOpdOperasionalItem::firstOrFail();
+        $program = KonteksOperasionalItem::where('jenis', 'program')->firstOrFail();
+        $program->update(['nama' => 'Program Jalan']);
+        $parent = $program;
+        foreach (['kegiatan' => 'Perbaikan', 'sub_kegiatan' => 'Aspal'] as $kind => $name) {
+            $parent = KonteksOperasionalItem::create(['parent_id' => $parent->id, 'konteks_operasional_id' => $program->konteks_operasional_id, 'jenis' => $kind, 'nama' => $name, 'kode' => $kind === 'kegiatan' ? '9.02' : '9.03', 'urutan' => 1]);
+        }
+        $item->update(['operasional_sub_kegiatan_id' => $parent->id, 'sub_kegiatan_kustom' => null, 'indikator_keluaran_kustom' => 'Panjang jalan']);
+        $this->getJson($url.'&program=jalan&category=operasional&priority=automatic')->assertOk()
+            ->assertJsonPath('meta.total', 1)->assertJsonPath('data.0.program', 'Program Jalan')
+            ->assertJsonPath('data.0.kegiatan', 'Perbaikan')->assertJsonPath('data.0.sub_kegiatan', '9.03 Aspal')
+            ->assertJsonPath('data.0.indikator', 'Panjang jalan')->assertJsonPath('data.0.residual_dampak', 4);
+        $this->getJson($url.'&sasaran=mantap')->assertOk()->assertJsonPath('data.0.tujuan', 'Infrastruktur Daerah Berkualitas');
+        $this->getJson($url.'&priority=manual')->assertOk()->assertJsonPath('meta.total', 0);
+        $this->getJson($url.'&priority=unknown')->assertUnprocessable();
+        $handler = app(RisikoPrioritas5Handler::class);
+        $report = $handler->getLaporanData($this->opd, $this->periode, $this->opdUser);
+        $rows = iterator_to_array($handler->getExcelRows($report));
+        $this->assertCount(2, $rows);
+        $this->assertSame('Program Jalan', array_combine($handler->getExcelHeaders(), $rows[1])['3C · Program']);
+    }
+
+    public function test_priority_export_falls_back_to_original_cause_only_when_rca_is_missing(): void
+    {
+        $handler = app(RisikoPrioritas5Handler::class);
+        $original = ['source' => '3c', 'uraian_sebab' => 'Sebab awal', 'sumber_risiko' => 'Internal', 'skala_residual' => 12, 'pengendalian_memadai' => false];
+        $rows = iterator_to_array($handler->getExcelRows(['raw' => [
+            $original,
+            ['akar_penyebab' => 'Hasil RCA', 'rca_sumber_risiko' => 'Method'] + $original,
+        ]]));
+        $first = array_combine($handler->getExcelHeaders(), $rows[0]);
+        $second = array_combine($handler->getExcelHeaders(), $rows[1]);
+        $this->assertSame('Sebab awal', $first['Penyebab (Akar Masalah)']);
+        $this->assertSame('Internal', $first['Sumber Risiko (RCA)']);
+        $this->assertSame('Tidak', $first['4 · Pengendalian Memadai']);
+        $this->assertSame('Hasil RCA', $second['Penyebab (Akar Masalah)']);
+        $this->assertSame('Method', $second['Sumber Risiko (RCA)']);
+        $this->assertSame('Sebab awal', $second['3B/3C · Sebab Awal']);
     }
 }

@@ -1,5 +1,6 @@
 <?php
 
+use App\Services\Perencanaan\Support\LegacyAuditorMapping;
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\DB;
@@ -10,11 +11,20 @@ return new class extends Migration
 {
     public function up(): void
     {
+        DB::transaction(function () {
+            if (DB::getDriverName() === 'pgsql') {
+                DB::statement('LOCK TABLE periode_penilaians, auditor_opd_assignments IN SHARE ROW EXCLUSIVE MODE');
+            }
+            $this->migrateCycles();
+        });
+    }
+
+    private function migrateCycles(): void
+    {
         $cycles = DB::table('periode_penilaians')->get();
         $active = $cycles->where('status', 'aktif');
-        $unassigned = DB::table('auditor_opd_assignments')->whereNull('periode_penilaian_id');
-        if ($active->count() > 1 || $unassigned->exists()) {
-            throw new RuntimeException('Periksa tahun aktif dan penugasan tanpa tahun melalui periode:audit.');
+        if ($active->count() > 1) {
+            throw new RuntimeException('Lebih dari satu tahun aktif. Jalankan php artisan periode:audit.');
         }
         $years = [];
         $missing = [];
@@ -39,6 +49,8 @@ return new class extends Migration
                 }
             }
         }
+        LegacyAuditorMapping::preview($cycles)->apply();
+
         Schema::table('periode_penilaians', function (Blueprint $table) {
             $table->dropUnique('unique_cycle_periode');
             $table->unique('tahun_penilaian', 'uq_periode_tahun_penilaian');

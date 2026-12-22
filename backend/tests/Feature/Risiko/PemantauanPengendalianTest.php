@@ -15,15 +15,19 @@ use App\Models\Risiko\PengajuanPenilaianRisiko;
 use App\Models\Risiko\TindakPengendalianRisiko;
 use App\Models\User;
 use App\Services\Risiko\Handlers\PemantauanPengendalian9Handler;
+use App\Services\Risiko\Handlers\RisikoPrioritas5Handler;
 use App\Services\Risiko\LaporanRisikoService;
 use Database\Seeders\RbacSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Str;
 use Laravel\Sanctum\Sanctum;
+use Tests\Concerns\OpensMonitoringYear;
 use Tests\Concerns\SeedsRisikoPrerequisites;
 use Tests\TestCase;
 
 class PemantauanPengendalianTest extends TestCase
 {
+    use OpensMonitoringYear;
     use RefreshDatabase;
     use SeedsRisikoPrerequisites;
 
@@ -126,6 +130,7 @@ class PemantauanPengendalianTest extends TestCase
         ]);
 
         $this->seedPrerequisitesBefore((string) $this->opd->id, (string) $this->periode->id, 'fra');
+        $this->openMonitoringYear($this->periode);
     }
 
     public function test_opd_can_list_pemantauan_pengendalian(): void
@@ -236,5 +241,23 @@ class PemantauanPengendalianTest extends TestCase
         Sanctum::actingAs($this->auditorUser);
         $laporan = app(LaporanRisikoService::class)->getLaporan('9', $this->opd->id, 2026, $this->opdUser);
         $this->assertSame('Reviu Dokumen dan Wawancara', $laporan['content']['rows'][0]->bentuk_pemantauan ?? null);
+    }
+
+    public function test_laporan_includes_rows_beyond_first_thousand(): void
+    {
+        foreach (array_chunk(range(1, 1000), 25) as $batch) {
+            $items = $analyses = [];
+            foreach ($batch as $i) {
+                $id = (string) Str::uuid7();
+                $items[] = ['id' => $id, 'kode_risiko' => "UJI.$i"] + $this->priorityItem->getAttributes();
+                $analyses[] = ['id' => (string) Str::uuid7(), 'risiko_opd_item_id' => $id] + $this->priorityAnalysis->getAttributes();
+            }
+            IdentifikasiRisikoOpdItem::insert($items);
+            AnalisisRisiko::insert($analyses);
+        }
+        $data = app(PemantauanPengendalian9Handler::class)->getLaporanData($this->opd, $this->periode, $this->opdUser);
+        $this->assertCount(1001, collect($data['rows'])->unique('id'));
+        $priority = app(RisikoPrioritas5Handler::class)->getLaporanData($this->opd, $this->periode, $this->opdUser);
+        $this->assertCount(1001, collect($priority['raw'])->unique('id'));
     }
 }

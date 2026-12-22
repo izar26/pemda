@@ -94,7 +94,7 @@ class TindakPengendalian6Handler implements LaporanFormHandlerInterface, RiskFor
             (string) $opd->id,
             (string) $periode->id,
             $user,
-            ['per_page' => 1000]
+            forReport: true
         );
 
         return [

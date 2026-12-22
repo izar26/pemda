@@ -54,3 +54,31 @@ describe('Form 5 dan 6', () => {
     }
   })
 })
+
+it('membuka rincian operasional Form 5 tanpa memberi akses edit saat review', async () => {
+  const screen = await render(
+    <RiskCards form='5' items={[{
+      ...row, source: '3c', program: 'Program Jalan', kegiatan: 'Rehabilitasi',
+      sub_kegiatan: 'Aspal', indikator: 'Panjang jalan', probis: 'Pengadaan',
+      why_1: 'Jadwal tertunda', skala_inheren: 20, pengendalian_memadai: false,
+    }]} />
+  )
+  await expect.element(screen.getByText('Program Jalan')).toBeVisible()
+  await expect.element(screen.getByText('Aspal')).toBeVisible()
+  await expect.element(screen.getByText('Sasaran')).not.toBeInTheDocument()
+  await expect.element(screen.getByText(/Jadwal tertunda/)).not.toBeVisible()
+  await userEvent.click(screen.getByText('Detail analisis risiko'))
+  await expect.element(screen.getByText(/Jadwal tertunda/)).toBeVisible()
+  await expect.element(screen.getByText('Tidak', { exact: true })).toBeVisible()
+  await expect.element(screen.getByText('Isi / Ubah Rencana')).not.toBeInTheDocument()
+})
+
+it('mempertahankan konteks strategis pada Form 6', async () => {
+  const screen = await render(
+    <RiskCards form='6' items={[{ ...row, sasaran: 'Jalan mantap', indikator: 'Persentase jalan baik' }]} />
+  )
+  await expect.element(screen.getByText('Jalan mantap')).toBeVisible()
+  await expect.element(screen.getByText('Persentase jalan baik')).toBeVisible()
+  await expect.element(screen.getByText('Program')).not.toBeInTheDocument()
+  await expect.element(screen.getByText('Detail analisis risiko')).not.toBeInTheDocument()
+})

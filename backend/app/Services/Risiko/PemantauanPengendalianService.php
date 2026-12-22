@@ -91,7 +91,14 @@ class PemantauanPengendalianService
         $page = (int) ($filters['page'] ?? 1);
         $perPage = (int) ($filters['per_page'] ?? 20);
         $total = (clone $query)->count();
-        $rows = $query->orderBy('source')->orderByDesc('skala_residual')->orderBy('urutan')->orderBy('id')->forPage($page, $perPage)->get();
+        $query->orderBy('source')->orderByDesc('skala_residual')->orderBy('urutan')->orderBy('id');
+        if ($forLaporan) {
+            $page = 1;
+            $perPage = max(1, $total);
+            $rows = $query->get();
+        } else {
+            $rows = $query->forPage($page, $perPage)->get();
+        }
         $rows->each(fn ($row) => $row->complete = self::isComplete((array) $row));
 
         return ['items' => $rows, 'pagination' => [

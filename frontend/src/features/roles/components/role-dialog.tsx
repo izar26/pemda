@@ -1,3 +1,4 @@
+import { isRestrictedPeriodPermission } from '@/features/roles/data/restricted-permissions'
 import { useEffect, useMemo, useState } from 'react'
 import {
   Check,
@@ -76,7 +77,7 @@ export function RoleDialog({
       }
       const allowedPerms = isSuperadmin
         ? perms
-        : perms.filter((p) => (!p.name.startsWith('roles.') && p.name !== 'periode.override_tahun'))
+        : perms.filter((p) => (!p.name.startsWith('roles.') && !isRestrictedPeriodPermission(p.name)))
       if (allowedPerms.length > 0) {
         result[groupName] = allowedPerms
       }
@@ -96,7 +97,7 @@ export function RoleDialog({
     return new Set(
       (role.permissions || [])
         .map((p) => p.name)
-        .filter((name) => isSuperadmin || (!name.startsWith('roles.') && name !== 'periode.override_tahun'))
+        .filter((name) => isSuperadmin || (!name.startsWith('roles.') && !isRestrictedPeriodPermission(name)))
     )
   }, [role, isSuperRole, allAvailablePermissions, isSuperadmin])
 

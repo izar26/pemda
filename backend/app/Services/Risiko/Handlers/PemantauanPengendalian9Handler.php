@@ -80,7 +80,7 @@ class PemantauanPengendalian9Handler implements LaporanFormHandlerInterface, Ris
 
     public function getLaporanData(Opd $opd, PeriodePenilaian $periode, User $user): array
     {
-        $result = $this->pemantauanService->list((string) $opd->id, (string) $periode->id, $user, ['per_page' => 1000], true);
+        $result = $this->pemantauanService->list((string) $opd->id, (string) $periode->id, $user, forLaporan: true);
         $urusan = IdentifikasiRisikoOpd::where('opd_id', (string) $opd->id)
             ->where('periode_penilaian_id', (string) $periode->id)
             ->with('urusanPemerintahan:id,kode,nama')

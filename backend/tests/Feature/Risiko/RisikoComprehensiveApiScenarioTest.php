@@ -27,10 +27,12 @@ use App\Models\User;
 use Database\Seeders\RbacSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Laravel\Sanctum\Sanctum;
+use Tests\Concerns\OpensMonitoringYear;
 use Tests\TestCase;
 
 class RisikoComprehensiveApiScenarioTest extends TestCase
 {
+    use OpensMonitoringYear;
     use RefreshDatabase;
 
     protected User $operatorUser;
@@ -401,6 +403,7 @@ class RisikoComprehensiveApiScenarioTest extends TestCase
         ])->assertOk();
 
         // Form 9 & Form 10 terkunci (403) sebelum pengajuan disahkan final oleh Pengawas
+        $this->openMonitoringYear($this->activePeriode);
         $this->putJson("/api/risiko/pemantauan-pengendalian/3b/{$item3b->id}", [
             'bentuk_pemantauan' => 'Observasi Fisik Sekolah',
             'penanggung_jawab_pemantauan' => 'Irban Wilayah I',
@@ -412,6 +415,7 @@ class RisikoComprehensiveApiScenarioTest extends TestCase
             'periode_penilaian_id' => $this->activePeriode->id,
             'is_nihil' => true,
         ])->assertForbidden();
+        $this->restorePlanningYear($this->activePeriode);
 
         // Form FRA: Penilaian Risiko Kecurangan (Nihil atau Item Log)
         $this->postJson('/api/risiko/fra/confirm-nihil', [
@@ -620,6 +624,7 @@ class RisikoComprehensiveApiScenarioTest extends TestCase
         ])->assertForbidden();
 
         // Form 9 & Form 10 kini terbuka bagi Operator tanpa perlu approval lagi
+        $this->openMonitoringYear($this->activePeriode);
         $this->putJson("/api/risiko/pemantauan-pengendalian/3b/{$item3b->id}", [
             'bentuk_pemantauan' => 'Observasi Fisik Sekolah',
             'penanggung_jawab_pemantauan' => 'Irban Wilayah I',
@@ -637,6 +642,7 @@ class RisikoComprehensiveApiScenarioTest extends TestCase
             'periode_penilaian_id' => $this->activePeriode->id,
             'is_nihil' => true,
         ])->assertOk();
+        $this->restorePlanningYear($this->activePeriode);
 
         Sanctum::actingAs($this->kepalaOpdUser);
         $this->putJson("/api/risiko/analisis-risiko/3b/{$item3b->id}", [

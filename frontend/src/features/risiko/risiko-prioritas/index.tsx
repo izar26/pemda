@@ -1,14 +1,9 @@
 import { useState } from 'react'
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { isAxiosError } from 'axios'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Plus } from 'lucide-react'
 import { toast } from 'sonner'
-import { Header } from '@/components/layout/header'
-import { NavbarStatus } from '@/components/layout/navbar-status'
-import { Search } from '@/components/search'
-import { ThemeSwitch } from '@/components/theme-switch'
-import { ConfigDrawer } from '@/components/config-drawer'
-import { ProfileDropdown } from '@/components/profile-dropdown'
+import { usePermissions } from '@/hooks/use-permissions'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import {
@@ -27,15 +22,24 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
-import { usePermissions } from '@/hooks/use-permissions'
+import { ConfigDrawer } from '@/components/config-drawer'
+import { Header } from '@/components/layout/header'
+import { NavbarStatus } from '@/components/layout/navbar-status'
+import { ProfileDropdown } from '@/components/profile-dropdown'
+import { Search } from '@/components/search'
+import { ThemeSwitch } from '@/components/theme-switch'
+import { RisikoMain } from '../shared/risiko-main'
 import {
   RisikoWizardHeader,
   RisikoWorkflowBanners,
 } from '../shared/risiko-wizard-header'
-import { RisikoMain } from '../shared/risiko-main'
 import { useRisikoWizardProgress } from '../shared/risiko-wizard-store'
 import { WizardFooterNav } from '../shared/wizard-footer-nav'
-import { tindakApi, type PrioritasCandidateRow, type TindakRow } from '../tindak-pengendalian/api'
+import {
+  tindakApi,
+  type PrioritasCandidateRow,
+  type TindakRow,
+} from '../tindak-pengendalian/api'
 import { RiskCards } from '../tindak-pengendalian/risk-cards'
 
 export function RisikoPrioritasPage() {
@@ -44,6 +48,15 @@ export function RisikoPrioritasPage() {
   const queryClient = useQueryClient()
   const [source, setSource] = useState('all')
   const [search, setSearch] = useState('')
+  const [category, setCategory] = useState('')
+  const [priority, setPriority] = useState('all')
+  const [contextSearch, setContextSearch] = useState('')
+  const filters = {
+    category: category.trim() || undefined,
+    priority: priority === 'all' ? undefined : priority,
+    program: source === '3c' ? contextSearch.trim() || undefined : undefined,
+    sasaran: source === '3b' ? contextSearch.trim() || undefined : undefined,
+  }
   const [pageState, setPageState] = useState({ context: '', page: 1 })
   const [candidateOpen, setCandidateOpen] = useState(false)
   const [candidateSearch, setCandidateSearch] = useState('')
@@ -63,6 +76,7 @@ export function RisikoPrioritasPage() {
       search,
       source === 'all' ? '' : source,
       '',
+      filters,
     ],
     queryFn: () =>
       tindakApi.list(
@@ -71,20 +85,35 @@ export function RisikoPrioritasPage() {
         page,
         search,
         source === 'all' ? '' : source,
-        ''
+        '',
+        filters
       ),
     enabled: Boolean(opdId && periodeId && wizard.readiness?.is_4_complete),
   })
 
   const candidatesQuery = useQuery({
-    queryKey: ['tindak-pengendalian-candidates', opdId, periodeId, candidateSearch],
+    queryKey: [
+      'tindak-pengendalian-candidates',
+      opdId,
+      periodeId,
+      candidateSearch,
+    ],
     queryFn: () => tindakApi.candidates(opdId, periodeId!, candidateSearch),
-    enabled: Boolean(candidateOpen && opdId && periodeId && wizard.readiness?.is_4_complete),
+    enabled: Boolean(
+      candidateOpen && opdId && periodeId && wizard.readiness?.is_4_complete
+    ),
   })
 
   const toggleManual = useMutation({
-    mutationFn: ({ source: s, id, isPrioritasManual }: { source: '3b' | '3c'; id: string; isPrioritasManual: boolean }) =>
-      tindakApi.setPrioritasManual(s, id, isPrioritasManual),
+    mutationFn: ({
+      source: s,
+      id,
+      isPrioritasManual,
+    }: {
+      source: '3b' | '3c'
+      id: string
+      isPrioritasManual: boolean
+    }) => tindakApi.setPrioritasManual(s, id, isPrioritasManual),
     onSuccess: async (_data, vars) => {
       toast.success(
         vars.isPrioritasManual
@@ -93,18 +122,25 @@ export function RisikoPrioritasPage() {
       )
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ['tindak-pengendalian'] }),
-        queryClient.invalidateQueries({ queryKey: ['tindak-pengendalian-candidates'] }),
+        queryClient.invalidateQueries({
+          queryKey: ['tindak-pengendalian-candidates'],
+        }),
         queryClient.invalidateQueries({ queryKey: ['analisis-risiko'] }),
         queryClient.invalidateQueries({ queryKey: ['peta-risiko'] }),
-        queryClient.invalidateQueries({ queryKey: ['komunikasi-pengendalian'] }),
-        queryClient.invalidateQueries({ queryKey: ['pemantauan-pengendalian'] }),
+        queryClient.invalidateQueries({
+          queryKey: ['komunikasi-pengendalian'],
+        }),
+        queryClient.invalidateQueries({
+          queryKey: ['pemantauan-pengendalian'],
+        }),
         wizard.refetchWizardProgress(),
       ])
     },
     onError: (error: unknown) => {
       toast.error(
         isAxiosError<{ message?: string }>(error)
-          ? error.response?.data?.message || 'Gagal memperbarui status prioritas.'
+          ? error.response?.data?.message ||
+              'Gagal memperbarui status prioritas.'
           : 'Gagal memperbarui status prioritas.'
       )
     },
@@ -120,23 +156,25 @@ export function RisikoPrioritasPage() {
 
   const canManageManual = Boolean(
     belongsToSubmission &&
-      wizard.hasAuditor &&
-      wizard.readiness?.is_4_complete &&
-      !wizard.isLocked &&
-      !wizard.readiness?.is_5_approved &&
-      !wizard.readiness?.is_6_approved &&
-      (hasPermission('identifikasi_risiko_opd.edit') ||
-        hasPermission('identifikasi_risiko_opd_operasional.edit'))
+    wizard.hasAuditor &&
+    wizard.readiness?.is_4_complete &&
+    !wizard.isLocked &&
+    !wizard.readiness?.is_5_approved &&
+    !wizard.readiness?.is_6_approved &&
+    (hasPermission('identifikasi_risiko_opd.edit') ||
+      hasPermission('identifikasi_risiko_opd_operasional.edit'))
   )
 
-  const canToggleRow = (row: Pick<TindakRow | PrioritasCandidateRow, 'source'>) =>
+  const canToggleRow = (
+    row: Pick<TindakRow | PrioritasCandidateRow, 'source'>
+  ) =>
     Boolean(
       canManageManual &&
-        hasPermission(
-          row.source === '3b'
-            ? 'identifikasi_risiko_opd.edit'
-            : 'identifikasi_risiko_opd_operasional.edit'
-        )
+      hasPermission(
+        row.source === '3b'
+          ? 'identifikasi_risiko_opd.edit'
+          : 'identifikasi_risiko_opd_operasional.edit'
+      )
     )
 
   return (
@@ -196,6 +234,7 @@ export function RisikoPrioritasPage() {
                 value={source}
                 onValueChange={(val) => {
                   setSource(val)
+                  setContextSearch('')
                   setPage(1)
                 }}
               >
@@ -206,6 +245,53 @@ export function RisikoPrioritasPage() {
                   <SelectItem value='all'>Semua sumber</SelectItem>
                   <SelectItem value='3b'>Strategis OPD</SelectItem>
                   <SelectItem value='3c'>Operasional OPD</SelectItem>
+                </SelectContent>
+              </Select>
+              {source !== 'all' && (
+                <Input
+                  aria-label={source === '3b' ? 'Cari sasaran' : 'Cari program'}
+                  placeholder={
+                    source === '3b' ? 'Cari sasaran' : 'Cari program'
+                  }
+                  className='min-w-40 flex-1'
+                  maxLength={200}
+                  value={contextSearch}
+                  onChange={(e) => {
+                    setContextSearch(e.target.value)
+                    setPage(1)
+                  }}
+                />
+              )}
+              <Input
+                aria-label='Cari kategori'
+                placeholder='Cari kategori'
+                className='min-w-36 flex-1'
+                maxLength={200}
+                value={category}
+                onChange={(e) => {
+                  setCategory(e.target.value)
+                  setPage(1)
+                }}
+              />
+              <Select
+                value={priority}
+                onValueChange={(v) => {
+                  setPriority(v)
+                  setPage(1)
+                }}
+              >
+                <SelectTrigger
+                  aria-label='Status prioritas'
+                  className='w-full sm:w-48'
+                >
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value='all'>Semua prioritas</SelectItem>
+                  <SelectItem value='automatic'>
+                    Otomatis (di atas 9)
+                  </SelectItem>
+                  <SelectItem value='manual'>Prioritas manual</SelectItem>
                 </SelectContent>
               </Select>
               {canManageManual && (
@@ -284,16 +370,17 @@ export function RisikoPrioritasPage() {
         />
 
         <Dialog open={candidateOpen} onOpenChange={setCandidateOpen}>
-          <DialogContent className='sm:max-w-2xl max-h-[85dvh] flex flex-col p-0 gap-0 overflow-hidden'>
-            <DialogHeader className='px-4 sm:px-6 py-4 border-b shrink-0'>
-              <DialogTitle className='text-sm sm:text-base font-bold'>
+          <DialogContent className='flex max-h-[85dvh] flex-col gap-0 overflow-hidden p-0 sm:max-w-2xl'>
+            <DialogHeader className='shrink-0 border-b px-4 py-4 sm:px-6'>
+              <DialogTitle className='text-sm font-bold sm:text-base'>
                 Tambah / Kelola Risiko Prioritas Manual (Skala &le; 9)
               </DialogTitle>
               <DialogDescription className='text-xs'>
-                Pilih risiko dari Form 4 dengan skala residual &le; 9 untuk dimasukkan ke dalam Form 5, Form 6, Form 8, dan Form 9.
+                Pilih risiko dari Form 4 dengan skala residual &le; 9 untuk
+                dimasukkan ke dalam Form 5, Form 6, Form 8, dan Form 9.
               </DialogDescription>
             </DialogHeader>
-            <div className='px-4 sm:px-6 pt-3 pb-2 border-b'>
+            <div className='border-b px-4 pt-3 pb-2 sm:px-6'>
               <Input
                 value={candidateSearch}
                 onChange={(e) => setCandidateSearch(e.target.value)}
@@ -301,37 +388,56 @@ export function RisikoPrioritasPage() {
                 className='h-8 text-xs'
               />
             </div>
-            <div className='flex-1 overflow-y-auto px-4 sm:px-6 py-3 space-y-2.5'>
+            <div className='flex-1 space-y-2.5 overflow-y-auto px-4 py-3 sm:px-6'>
               {candidatesQuery.isLoading ? (
-                <p className='text-xs text-muted-foreground py-6 text-center'>Memuat kandidat risiko Form 4...</p>
+                <p className='py-6 text-center text-xs text-muted-foreground'>
+                  Memuat kandidat risiko Form 4...
+                </p>
               ) : (candidatesQuery.data || []).length === 0 ? (
-                <p className='text-xs text-muted-foreground py-6 text-center'>Tidak ada risiko berskala residual &le; 9 yang memenuhi syarat.</p>
+                <p className='py-6 text-center text-xs text-muted-foreground'>
+                  Tidak ada risiko berskala residual &le; 9 yang memenuhi
+                  syarat.
+                </p>
               ) : (
                 (candidatesQuery.data || []).map((cand) => (
                   <div
                     key={`${cand.source}-${cand.id}`}
                     className='flex items-start justify-between gap-3 rounded-lg border bg-card p-3 text-xs'
                   >
-                    <div className='space-y-1 min-w-0'>
+                    <div className='min-w-0 space-y-1'>
                       <div className='flex flex-wrap items-center gap-1.5'>
-                        <Badge variant='outline'>{cand.source.toUpperCase()}</Badge>
-                        <span className='font-mono font-semibold'>{cand.kode_risiko}</span>
-                        <Badge variant='secondary'>Skala {cand.skala_residual}</Badge>
+                        <Badge variant='outline'>
+                          {cand.source.toUpperCase()}
+                        </Badge>
+                        <span className='font-mono font-semibold'>
+                          {cand.kode_risiko}
+                        </span>
+                        <Badge variant='secondary'>
+                          Skala {cand.skala_residual}
+                        </Badge>
                         {cand.rca_sumber_risiko && (
-                          <Badge variant='outline'>Sumber: {cand.rca_sumber_risiko}</Badge>
+                          <Badge variant='outline'>
+                            Sumber: {cand.rca_sumber_risiko}
+                          </Badge>
                         )}
                       </div>
-                      <p className='font-medium text-foreground'>{cand.pernyataan_risiko}</p>
+                      <p className='font-medium text-foreground'>
+                        {cand.pernyataan_risiko}
+                      </p>
                       {cand.akar_penyebab && (
-                        <p className='text-muted-foreground text-[11px]'>Akar Masalah: {cand.akar_penyebab}</p>
+                        <p className='text-[11px] text-muted-foreground'>
+                          Akar Masalah: {cand.akar_penyebab}
+                        </p>
                       )}
                     </div>
                     <Button
                       type='button'
                       size='sm'
-                      variant={cand.is_prioritas_manual ? 'destructive' : 'default'}
+                      variant={
+                        cand.is_prioritas_manual ? 'destructive' : 'default'
+                      }
                       disabled={toggleManual.isPending || !canToggleRow(cand)}
-                      className='shrink-0 text-xs h-8'
+                      className='h-8 shrink-0 text-xs'
                       onClick={() =>
                         toggleManual.mutate({
                           source: cand.source,
@@ -346,8 +452,13 @@ export function RisikoPrioritasPage() {
                 ))
               )}
             </div>
-            <DialogFooter className='px-4 sm:px-6 py-3 border-t bg-muted/10 shrink-0'>
-              <Button type='button' variant='outline' size='sm' onClick={() => setCandidateOpen(false)}>
+            <DialogFooter className='shrink-0 border-t bg-muted/10 px-4 py-3 sm:px-6'>
+              <Button
+                type='button'
+                variant='outline'
+                size='sm'
+                onClick={() => setCandidateOpen(false)}
+              >
                 Tutup
               </Button>
             </DialogFooter>

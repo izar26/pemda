@@ -1,15 +1,14 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { perencanaanService } from '@/services/perencanaan-service'
+import type { PeriodePenilaianItem } from '@/types/perencanaan'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { render } from 'vitest-browser-react'
-import type { ReadinessResponse } from '@/services/pengajuan/types'
-import { pengajuanRisikoService } from '@/services/pengajuan-risiko-service'
-import { perencanaanService } from '@/services/perencanaan-service'
-import { pemantauanApi } from '@/features/risiko/pemantauan-pengendalian/api'
-import { PemantauanPengendalianPage } from '@/features/risiko/pemantauan-pengendalian'
-import { kejadianRisikoApi } from '@/features/risiko/kejadian-risiko/api'
-import { KejadianRisikoPage } from '@/features/risiko/kejadian-risiko'
 import { useAuthStore } from '@/stores/auth-store'
-import type { PeriodePenilaianItem } from '@/types/perencanaan'
+import { apiClient } from '@/lib/api-client'
+import { KejadianRisikoPage } from '@/features/risiko/kejadian-risiko'
+import { kejadianRisikoApi } from '@/features/risiko/kejadian-risiko/api'
+import { PemantauanPengendalianPage } from '@/features/risiko/pemantauan-pengendalian'
+import { pemantauanApi } from '@/features/risiko/pemantauan-pengendalian/api'
 
 vi.mock('@tanstack/react-router', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@tanstack/react-router')>()
@@ -60,45 +59,28 @@ const ACTIVE_PERIODE: PeriodePenilaianItem = {
   status: 'aktif',
 }
 
-function makeReadiness(overrides: Partial<ReadinessResponse> = {}): ReadinessResponse {
-  return {
-    submission: {
-      id: 'sub-1',
-      opd_id: 'opd-1',
-      periode_penilaian_id: 'per-2026',
-      auditor_id: 'aud-1',
-      status: 'draft',
-      current_tier: 'operator',
-      submitted_at: null,
-      approved_at: null,
-      catatan_umum: null,
+function mockContext(status: string) {
+  vi.spyOn(apiClient, 'get').mockResolvedValue({
+    data: {
+      data: {
+        status,
+        active_period: ACTIVE_PERIODE,
+        evaluation_period: { id: 'per-2025', tahun_penilaian: 2025 },
+        submission: {
+          status:
+            status === 'WAITING_APPROVAL'
+              ? 'submitted_to_pengawas'
+              : 'approved',
+        },
+        schedule: { start: '2026-01-02', end: '2026-03-31' },
+        permissions: {
+          edit_form_9: status === 'OPEN',
+          create_form_10: status === 'OPEN',
+        },
+      },
     },
-    current_tier: 'operator',
-    has_auditor: true,
-    assigned_auditor: null,
-    is_2b_complete: true,
-    is_2c_complete: true,
-    all_forms_complete: false,
-    missing_forms: [],
-    is_ready_to_submit: false,
-    is_locked: false,
-    is_locked_for_operator: false,
-    is_periode_kadaluarsa: false,
-    is_masa_toleransi: false,
-    is_pengajuan_approved: false,
-    can_access_post_approval_monitoring: false,
-    can_submit_to_kepala: false,
-    can_review_kepala: false,
-    can_delegate_operator: false,
-    can_review_auditor: false,
-    can_forward_revision_auditor: false,
-    can_resubmit_pengawas: false,
-    can_review_pengawas: false,
-    status: 'draft',
-    ...overrides,
-  }
+  })
 }
-
 function createQc() {
   return new QueryClient({ defaultOptions: { queries: { retry: false } } })
 }
@@ -127,13 +109,13 @@ describe('Pemantauan & Pengendalian standalone post-approval pages', () => {
       two_factor_enabled: false,
     })
 
-    vi.spyOn(perencanaanService, 'getActivePeriode').mockResolvedValue(ACTIVE_PERIODE)
+    vi.spyOn(perencanaanService, 'getActivePeriode').mockResolvedValue(
+      ACTIVE_PERIODE
+    )
   })
 
   it('locks PemantauanPengendalianPage before Pengawas approves and omits wizard stepper & submit controls', async () => {
-    vi.spyOn(pengajuanRisikoService, 'getReadiness').mockResolvedValue(
-      makeReadiness({ status: 'submitted_to_pengawas', is_pengajuan_approved: false })
-    )
+    mockContext('WAITING_APPROVAL')
     vi.spyOn(pemantauanApi, 'list').mockResolvedValue({
       data: [
         {
@@ -157,22 +139,17 @@ describe('Pemantauan & Pengendalian standalone post-approval pages', () => {
     )
 
     await expect
-      .element(screen.getByText(/Terkunci — Menunggu Pengesahan Final Pengawas/i))
+      .element(screen.getByText(/Menunggu pengesahan akhir tahun evaluasi/i))
       .toBeVisible()
     expect(document.body.textContent).not.toContain('Ajukan Penilaian Risiko')
     await expect.element(screen.getByText('Lihat Pemantauan')).toBeVisible()
-    await expect.element(screen.getByText('Isi / Ubah Pemantauan')).not.toBeInTheDocument()
+    await expect
+      .element(screen.getByText('Isi / Ubah Pemantauan'))
+      .not.toBeInTheDocument()
   })
 
   it('unlocks PemantauanPengendalianPage once Pengawas approves submission', async () => {
-    vi.spyOn(pengajuanRisikoService, 'getReadiness').mockResolvedValue(
-      makeReadiness({
-        status: 'approved',
-        current_tier: 'completed',
-        is_pengajuan_approved: true,
-        can_access_post_approval_monitoring: true,
-      })
-    )
+    mockContext('OPEN')
     vi.spyOn(pemantauanApi, 'list').mockResolvedValue({
       data: [
         {
@@ -196,21 +173,19 @@ describe('Pemantauan & Pengendalian standalone post-approval pages', () => {
     )
 
     await expect
-      .element(screen.getByText(/Terbuka untuk Pengisian Langsung — Pengelolaan Risiko Telah Disahkan Pengawas/i))
+      .element(screen.getByText(/Jadwal pemantauan terbuka/i))
       .toBeVisible()
-    await expect.element(screen.getByText('Isi / Ubah Pemantauan')).toBeVisible()
+    await expect
+      .element(screen.getByText('Isi / Ubah Pemantauan'))
+      .toBeVisible()
+    expect(vi.mocked(pemantauanApi.list).mock.calls[0].slice(0, 2)).toEqual([
+      'opd-1',
+      'per-2025',
+    ])
   })
 
   it('locks KejadianRisikoPage when periode is expired even after approval, and unlocks when approved & active', async () => {
-    vi.spyOn(pengajuanRisikoService, 'getReadiness').mockResolvedValue(
-      makeReadiness({
-        status: 'approved',
-        current_tier: 'completed',
-        is_pengajuan_approved: true,
-        is_periode_kadaluarsa: true,
-        can_access_post_approval_monitoring: false,
-      })
-    )
+    mockContext('EXPIRED')
     vi.spyOn(kejadianRisikoApi, 'list').mockResolvedValue({
       data: [],
       meta: { current_page: 1, per_page: 20, total: 0, last_page: 1 },
@@ -231,7 +206,7 @@ describe('Pemantauan & Pengendalian standalone post-approval pages', () => {
     )
 
     await expect
-      .element(screen.getByText(/Periode Penilaian Telah Berakhir \(Mode Read-Only\)/i))
+      .element(screen.getByText(/Jadwal pemantauan telah berakhir/i))
       .toBeVisible()
     await expect
       .element(screen.getByRole('button', { name: /Tambah Kejadian Risiko/i }))

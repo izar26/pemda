@@ -10,6 +10,7 @@ use App\Models\Risiko\PengajuanPenilaianRisiko;
 use App\Models\Risiko\PengajuanPenilaianRisikoItem;
 use App\Models\User;
 use App\Services\Perencanaan\Support\PeriodeWriteGuard;
+use App\Services\Risiko\Monitoring\MonitoringContextResolver;
 use App\Services\Risiko\Registry\RiskFormRegistry;
 use Illuminate\Validation\ValidationException;
 
@@ -244,7 +245,6 @@ class PengajuanReadinessService
             'is_fra_approved' => ($formStatuses['fra'] ?? null) === PengajuanPenilaianRisikoItem::STATUS_APPROVED,
             'is_rca_approved' => ($formStatuses['rca'] ?? null) === PengajuanPenilaianRisikoItem::STATUS_APPROVED,
             'is_pengajuan_approved' => $submission->isApproved(),
-            'can_access_post_approval_monitoring' => $submission->isApproved() && $periode?->status === 'aktif' && ! $isPeriodeExpired,
             'form_completeness' => $formCompleteness,
             'form_statuses' => $formStatuses,
             'form_details' => $formDetails,
@@ -347,7 +347,7 @@ class PengajuanReadinessService
 
     /**
      * Post-approval monitoring (Form 9 & Form 10) is editable ONLY after Pengawas final approval
-     * and while the evaluation period is still active and not expired.
+     * during the separate monitoring window of the following assessment year.
      */
     public function assertPostApprovalMonitoringEditable(
         string $opdId,
@@ -360,25 +360,7 @@ class PengajuanReadinessService
             }
         }
 
-        $resolvedPeriodeId = $this->queryService->resolvePeriodeId($periodeId);
-        $periode = PeriodePenilaian::find($resolvedPeriodeId);
-        if (! $periode || $periode->status !== 'aktif') {
-            throw ValidationException::withMessages([
-                'periode' => ['Periode penilaian tidak aktif.'],
-            ]);
-        }
-
-        if ($periode->isExpired()) {
-            abort(423, 'Periode penilaian telah berakhir dan memasuki masa kadaluarsa. Data pemantauan terkunci (read-only).');
-        }
-
-        $submission = PengajuanPenilaianRisiko::where('opd_id', $opdId)
-            ->where('periode_penilaian_id', $resolvedPeriodeId)
-            ->first();
-
-        if (! $submission || ! $submission->isApproved()) {
-            abort(403, 'Menu Pemantauan & Pengendalian baru dapat diisi setelah Pengajuan Pengelolaan Risiko OPD disahkan Final (Approved) oleh Pengawas.');
-        }
+        app(MonitoringContextResolver::class)->assertEditable($opdId, $periodeId);
     }
 
     /**

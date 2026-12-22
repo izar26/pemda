@@ -78,7 +78,7 @@ export function TujuanCopyDialog({
 
   async function handleCopy() {
     if (!effectiveSourcePeriodeId) {
-      toast.error('Silakan pilih periode sumber terlebih dahulu.')
+      toast.error('Silakan pilih tahun sumber terlebih dahulu.')
       return
     }
 
@@ -108,7 +108,7 @@ export function TujuanCopyDialog({
           toast.error(errors.source_periode_id[0])
         } else {
           toast.error(
-            error.response?.data?.message || 'Gagal menyalin data dari periode sumber.'
+            error.response?.data?.message || 'Gagal menyalin data dari tahun sumber.'
           )
         }
       } else {
@@ -129,7 +129,7 @@ export function TujuanCopyDialog({
             </div>
             <div>
               <DialogTitle className='text-lg font-bold text-foreground'>
-                Salin dari Tahun Sebelumnya
+                Salin dari Tahun Lain
               </DialogTitle>
               <DialogDescription className='text-xs text-muted-foreground mt-0.5'>
                 Salin satu paket pohon Tujuan, Sasaran &amp; Indikator dari tahun sebelumnya ke tahun penilaian aktif.
@@ -151,7 +151,7 @@ export function TujuanCopyDialog({
               </p>
             ) : (
               <p className='text-xs text-destructive font-medium'>
-                Belum ada periode penilaian yang aktif!
+                Belum ada tahun penilaian yang aktif!
               </p>
             )}
           </div>
@@ -167,13 +167,13 @@ export function TujuanCopyDialog({
               allowClear={false}
               placeholder={
                 isLoadingPeriodes
-                  ? 'Memuat daftar periode...'
+                  ? 'Memuat daftar tahun...'
                   : periodeOptions.length === 0
-                    ? 'Tidak ada periode sumber lain yang tersedia'
+                    ? 'Tidak ada tahun sumber lain yang tersedia'
                     : 'Pilih tahun asal...'
               }
-              searchPlaceholder='Cari nama atau tahun periode...'
-              emptyMessage='Tidak ada periode lain yang tersedia.'
+              searchPlaceholder='Cari tahun sumber...'
+              emptyMessage='Tidak ada tahun sumber yang tersedia.'
               disabled={isLoadingPeriodes || isCopying || periodeOptions.length === 0}
             />
           </div>

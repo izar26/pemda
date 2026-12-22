@@ -1,5 +1,5 @@
-import { usePeriodeOptions, usePeriodeStatus } from '@/hooks/use-periode-status'
-import { useMemo, useState } from 'react'
+import { usePeriodeStatus } from '@/hooks/use-periode-status'
+import { useMemo } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import {
   Building2,
@@ -31,11 +31,9 @@ import { TujuanPrimaryButtons } from './components/tujuan-primary-buttons'
 import { TujuanDialogs } from './components/tujuan-dialogs'
 
 function TujuanContent() {
-  const { activePeriode } = usePeriodeStatus()
-  const { periodeOptions } = usePeriodeOptions(undefined, activePeriode)
-  const [selectedYear, setSelectedYear] = useState('')
-  const periodeId = selectedYear || activePeriode?.id
-  const readOnly = !periodeId || periodeId !== activePeriode?.id
+  const { activePeriode, isLoading: isLoadingYear } = usePeriodeStatus()
+  const periodeId = activePeriode?.id
+  const readOnly = !periodeId
   const { tableFilters } = useTujuan()
   const user = useAuthStore((state) => state.auth.user)
   const { hasRole } = usePermissions()
@@ -58,6 +56,7 @@ function TujuanContent() {
     refetch: refetchStats,
   } = useQuery({
     queryKey: ['perencanaan', 'tujuan', 'stats', periodeId, isOpdRole ? user?.opd_id : 'all'],
+    enabled: Boolean(periodeId),
     queryFn: () => perencanaanService.getTujuanStats(periodeId),
     staleTime: 60 * 1000,
   })
@@ -85,6 +84,7 @@ function TujuanContent() {
     refetch: refetchTujuan,
   } = useQuery({
     queryKey: ['perencanaan', 'tujuan', 'list', periodeId, user?.opd_id],
+    enabled: Boolean(periodeId),
     queryFn: () => perencanaanService.getPaginatedTujuan({ all: true, periode_penilaian_id: periodeId }),
   })
 
@@ -96,6 +96,7 @@ function TujuanContent() {
     refetch: refetchSasaran,
   } = useQuery({
     queryKey: ['perencanaan', 'sasaran', 'list', periodeId, user?.opd_id],
+    enabled: Boolean(periodeId),
     queryFn: () => perencanaanService.getPaginatedSasaran({ all: true, periode_penilaian_id: periodeId }),
   })
 
@@ -107,6 +108,7 @@ function TujuanContent() {
     refetch: refetchIndikator,
   } = useQuery({
     queryKey: ['perencanaan', 'indikator', 'list', periodeId, user?.opd_id],
+    enabled: Boolean(periodeId),
     queryFn: () => perencanaanService.getPaginatedIndikator({ all: true, periode_penilaian_id: periodeId }),
   })
 
@@ -118,6 +120,7 @@ function TujuanContent() {
   )
 
   const isLoading =
+    isLoadingYear ||
     isLoadingTujuan ||
     isLoadingSasaran ||
     isLoadingIndikator ||
@@ -143,7 +146,7 @@ function TujuanContent() {
       value: stats?.total_tujuan ?? 0,
       subtitle: isOpdRole
         ? `Rumusan tujuan ${user?.opd?.nama || 'OPD Anda'}`
-        : 'Rumusan tujuan OPD periode ini',
+        : 'Rumusan tujuan OPD tahun aktif',
       icon: Flag,
     },
     {
@@ -192,12 +195,12 @@ function TujuanContent() {
             <p className='text-xs text-muted-foreground'>
               {isOpdRole
                 ? `Pohon Kinerja (Cascading) Tujuan, Sasaran, dan Indikator Kinerja Utama ${user?.opd?.nama || 'Perangkat Daerah'}.`
-                : 'Pohon Kinerja (Cascading) Seluruh Perangkat Daerah Kabupaten Cianjur Periode Aktif.'}
+                : 'Pohon Kinerja (Cascading) Seluruh Perangkat Daerah Kabupaten Cianjur pada tahun aktif.'}
             </p>
           </div>
 
           <div className='flex items-center gap-2 shrink-0 flex-wrap sm:flex-nowrap'>
-            {!isOpdRole && (
+            {!isOpdRole && periodeId && (
               <ExportExcelButton
                 endpoint='/perencanaan/tujuan/export'
                 params={{...tableFilters, periode_penilaian_id: periodeId}}
@@ -211,7 +214,7 @@ function TujuanContent() {
               size='sm'
               className='h-9 text-xs'
               onClick={handleRefreshAll}
-              disabled={isLoading || isRefetching}
+              disabled={readOnly || isLoading || isRefetching}
             >
               <RefreshCw
                 className={`h-3.5 w-3.5 mr-1.5 ${isRefetching ? 'animate-spin' : ''}`}
@@ -223,13 +226,9 @@ function TujuanContent() {
           </div>
         </PageHeader>
 
-        <div className="flex items-center gap-3 text-sm">
-          <label>Tahun penilaian <select className="rounded-md border bg-background p-2" value={selectedYear} onChange={e=>setSelectedYear(e.target.value)}>
-            <option value="">Aktif · {activePeriode?.tahun_penilaian ?? 'Belum tersedia'}</option>
-            {periodeOptions.filter(p=>p.id !== activePeriode?.id).map(p=><option key={p.id} value={p.id}>{p.tahun_penilaian} · {p.nama}</option>)}
-          </select></label>
-          {readOnly && <span>Hanya baca</span>}
-        </div>
+        {!isLoadingYear && !periodeId && (
+          <p role='status'>Tahun aktif belum tersedia.</p>
+        )}
         {!readOnly && <PeriodeStatusBanner />}
 
         {/* KPI Summary Cards (Dihilangkan untuk role OPD) */}

@@ -73,7 +73,7 @@ class KejadianRisiko10Handler implements LaporanFormHandlerInterface, RiskFormHa
 
     public function getLaporanData(Opd $opd, PeriodePenilaian $periode, User $user): array
     {
-        $result = $this->kejadianService->list((string) $opd->id, (string) $periode->id, $user, ['per_page' => 1000], true);
+        $result = $this->kejadianService->list((string) $opd->id, (string) $periode->id, $user, forLaporan: true);
 
         return [
             'raw' => KejadianRisikoResource::collection($result['items'])->resolve(),

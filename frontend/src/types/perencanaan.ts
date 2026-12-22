@@ -2,6 +2,9 @@ export type PeriodeStatus = 'aktif' | 'tidak_aktif' | 'arsip'
 export type PeriodeTimePhase = 'normal' | 'toleransi' | 'kadaluarsa'
 
 export interface PeriodePenilaianItem {
+  monitoring_tanggal_mulai?: string | null
+  monitoring_tanggal_akhir?: string | null
+  monitoring_tanggal_perpanjangan?: string | null
   id: string
   nama_periode: string
   tahun_mulai: number

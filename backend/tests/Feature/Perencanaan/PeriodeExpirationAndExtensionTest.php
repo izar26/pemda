@@ -395,6 +395,7 @@ class PeriodeExpirationAndExtensionTest extends TestCase
         $this->putJson('/api/risiko/analisis-risiko/3b/00000000-0000-0000-0000-000000000000', [])->assertStatus(423);
         $this->putJson('/api/risiko/tindak-pengendalian/3b/00000000-0000-0000-0000-000000000000', [])->assertStatus(423);
         $this->putJson('/api/risiko/komunikasi-pengendalian/3c/00000000-0000-0000-0000-000000000000', [])->assertStatus(423);
+        $this->withHeader('X-Periode-Id', $this->periode->id);
         $this->putJson('/api/risiko/pemantauan-pengendalian/3b/00000000-0000-0000-0000-000000000000', [])->assertStatus(423);
         $this->postJson('/api/risiko/kejadian-risiko/confirm-nihil', [])->assertStatus(423);
         $this->postJson('/api/risiko/fra/confirm-nihil', [])->assertStatus(423);

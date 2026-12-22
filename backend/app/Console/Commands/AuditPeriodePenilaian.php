@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Console\Commands;
 
+use App\Services\Perencanaan\Support\LegacyAuditorMapping;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
@@ -41,6 +42,10 @@ final class AuditPeriodePenilaian extends Command
                 $cycles[$number] = $start;
             }
         }
+        $mapping = LegacyAuditorMapping::preview($periods);
+        if ($mapping->issue !== null) {
+            $issues[] = 'auditor_opd_assignments: '.$mapping->issue;
+        }
         $counts = [];
         foreach (Schema::getTableListing(schemaQualified: false) as $table) {
             $columns = Schema::getColumnListing($table);
@@ -56,16 +61,36 @@ final class AuditPeriodePenilaian extends Command
             }
             $counts[$table] = DB::table($table)->select($group)->selectRaw('count(*) as jumlah')->groupBy(...$group)->orderBy('periode_penilaian_id')->get();
             foreach ($counts[$table] as $row) {
+                if ($table === 'auditor_opd_assignments' && $row->periode_penilaian_id === null) {
+                    continue;
+                }
                 if (! in_array($row->periode_penilaian_id, $years, true)) {
                     $issues[] = "{$table}: referensi kosong atau tidak ditemukan. Periksa pemetaan sebelum migrasi.";
                 }
             }
         }
-        $report = ['years' => $years, 'active_count' => $active, 'missing_years' => array_keys(array_diff_key($cycles, $years)), 'issues' => array_values(array_unique($issues)), 'counts' => $counts];
+        $report = [
+            'years' => $years,
+            'active_count' => $active,
+            'missing_years' => array_keys(array_diff_key($cycles, $years)),
+            'auditor_mapping' => [
+                'unassigned' => $mapping->unassigned,
+                'to_map' => $mapping->periodId !== null ? $mapping->unassigned : 0,
+                'target_year' => $mapping->year,
+                'target_id' => $mapping->periodId,
+            ],
+            'issues' => array_values(array_unique($issues)),
+            'counts' => $counts,
+        ];
         if ($this->option('json')) {
             $this->line(json_encode($report, JSON_THROW_ON_ERROR));
         } else {
             $this->info(count($years)." tahun, {$active} aktif. Tahun belum terbentuk: ".implode(', ', $report['missing_years']));
+            if ($mapping->periodId !== null) {
+                $this->info("Simulasi: {$mapping->unassigned} penugasan auditor tanpa tahun akan dipetakan ke {$mapping->year} saat migrasi.");
+            } elseif ($mapping->unassigned > 0) {
+                $this->warn("Pemetaan otomatis diblokir. Periksa {$mapping->unassigned} penugasan auditor tanpa tahun.");
+            }
             foreach ($counts as $table => $rows) {
                 $this->line($table.': '.$rows->sum('jumlah'));
             }
