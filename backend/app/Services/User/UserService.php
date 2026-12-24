@@ -6,6 +6,7 @@ namespace App\Services\User;
 
 use App\Models\User;
 use App\Services\Audit\AuditLogService;
+use App\Services\Auth\EmailChangeService;
 use App\Services\Rbac\RoleService;
 use App\Services\User\Concerns\GuardsUserDeletion;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
@@ -169,6 +170,8 @@ class UserService
                 ]);
             }
         }
+
+        EmailChangeService::guardAdminEdit($user, $data['email'] ?? null);
 
         if ($user->id === $currentUser->id && isset($data['status']) && $data['status'] !== 'active') {
             throw ValidationException::withMessages([

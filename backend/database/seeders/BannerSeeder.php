@@ -15,7 +15,7 @@ class BannerSeeder extends Seeder
      */
     public function run(): void
     {
-        $superadmin = User::where('email', 'superadmin@pemda.go.id')->first();
+        $superadmin = User::role('Superadmin')->oldest()->first();
         $adminId = $superadmin?->id;
 
         $banners = [

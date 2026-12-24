@@ -33,8 +33,8 @@ import { type SidebarData } from '../types'
 
 export const sidebarData: SidebarData = {
   user: {
-    name: 'Superadmin',
-    email: 'superadmin@pemda.go.id',
+    name: 'Pengguna',
+    email: '',
     avatar: '',
   },
   teams: [

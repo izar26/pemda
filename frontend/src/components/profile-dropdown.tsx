@@ -45,10 +45,10 @@ export function ProfileDropdown() {
           <DropdownMenuLabel className='font-normal'>
             <div className='flex flex-col gap-1.5'>
               <p className='text-sm leading-none font-medium'>
-                {user?.name || 'Superadmin'}
+                {user?.name || 'Pengguna'}
               </p>
               <p className='text-xs leading-none text-muted-foreground'>
-                {user?.email || 'superadmin@pemda.go.id'}
+                {user?.email || ''}
               </p>
               {user?.nip && (
                 <p className='text-[10px] leading-none text-muted-foreground'>

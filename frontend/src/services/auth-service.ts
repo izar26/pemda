@@ -55,6 +55,15 @@ export const authService = {
     return response.data
   },
 
+  async requestEmailChange(email: string, currentPassword: string) {
+    await apiClient.post('/auth/profile/email', { email, current_password: currentPassword })
+  },
+
+  async confirmEmailChange(email: string, code: string) {
+    const response = await apiClient.put<{ user: AuthUser }>('/auth/profile/email', { email, code })
+    return response.data.user
+  },
+
   /**
    * Update current authenticated user profile
    */

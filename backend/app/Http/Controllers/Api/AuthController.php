@@ -6,6 +6,7 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Auth\ActivateUserRequest;
+use App\Http\Requests\Auth\ChangeEmailRequest;
 use App\Http\Requests\Auth\ChangePasswordRequest;
 use App\Http\Requests\Auth\ConfirmTwoFactorRequest;
 use App\Http\Requests\Auth\DisableTwoFactorRequest;
@@ -19,6 +20,7 @@ use App\Http\Resources\UserResource;
 use App\Models\User;
 use App\Services\Audit\AuditLogService;
 use App\Services\Auth\AuthenticationService;
+use App\Services\Auth\EmailChangeService;
 use App\Services\Auth\PasswordResetService;
 use App\Services\Auth\TwoFactorService;
 use App\Services\User\UserService;
@@ -386,6 +388,20 @@ class AuthController extends Controller
             'message' => 'Akun pegawai berhasil diaktifkan. Silakan masuk menggunakan kata sandi yang baru dibuat.',
             'user' => new UserResource($user),
         ]);
+    }
+
+    public function requestEmailChange(ChangeEmailRequest $request, EmailChangeService $service): JsonResponse
+    {
+        $service->send($request->user(), $request->validated('email'));
+
+        return response()->json(['message' => 'Kode dikirim ke email baru.']);
+    }
+
+    public function confirmEmailChange(ChangeEmailRequest $request, EmailChangeService $service): JsonResponse
+    {
+        $user = $service->confirm($request->user(), $request->validated('email'), $request->validated('code'));
+
+        return response()->json(['user' => new UserResource($user)]);
     }
 
     /**

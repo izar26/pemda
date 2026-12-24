@@ -8,6 +8,8 @@ import { useQuery } from '@tanstack/react-query'
 import { Building2, Loader2, Save, ShieldCheck, User } from 'lucide-react'
 import { toast } from 'sonner'
 import { isAxiosError } from 'axios'
+import { EmailChangeForm } from './email-change-form'
+import { userHasRole } from '@/hooks/use-permissions'
 import { useAuthStore } from '@/stores/auth-store'
 import { authService } from '@/services/auth-service'
 import { opdService } from '@/services/opd-service'
@@ -182,6 +184,10 @@ export function ProfileForm() {
         </div>
       </div>
 
+      {userHasRole(currentUser, 'Superadmin') && (
+        <EmailChangeForm key={currentUser?.id} onVerified={setUser} />
+      )}
+
       <Form {...form}>
         <form onSubmit={form.handleSubmit(onSubmit)} className='space-y-5'>
           {/* Nama Lengkap */}
@@ -220,7 +226,8 @@ export function ProfileForm() {
                 className='bg-muted/50 cursor-not-allowed text-muted-foreground'
               />
               <p className='text-[11px] text-muted-foreground'>
-                Email terdaftar digunakan untuk akses login portal. Hubungi Administrator jika ingin mengubah email.
+                Email ini digunakan untuk login.
+                {!userHasRole(currentUser, 'Superadmin') && ' Hubungi administrator untuk mengubahnya.'}
               </p>
             </div>
 

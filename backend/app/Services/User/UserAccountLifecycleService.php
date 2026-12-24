@@ -7,6 +7,7 @@ namespace App\Services\User;
 use App\Models\Pengawasan\AuditorOpdAssignment;
 use App\Models\User;
 use App\Services\Audit\AuditLogService;
+use App\Services\Auth\EmailChangeService;
 use App\Services\Rbac\RoleService;
 use App\Services\User\Concerns\GuardsUserDeletion;
 use Illuminate\Support\Facades\DB;
@@ -157,6 +158,8 @@ class UserAccountLifecycleService
                 'status' => ['Anda tidak dapat menonaktifkan akun Anda sendiri demi alasan keamanan.'],
             ]);
         }
+
+        EmailChangeService::guardAdminEdit($user, $data['email'] ?? null);
 
         $isDeactivating = isset($data['status']) && $data['status'] !== 'active';
         $isLeavingEvaluatorRole = ! in_array($data['role'], ['Evaluator / Reviewer', 'Auditor'], true);

@@ -6,7 +6,6 @@ namespace Database\Seeders;
 
 use App\Models\Permission;
 use App\Models\Role;
-use App\Models\User;
 use Illuminate\Database\Seeder;
 use Spatie\Permission\PermissionRegistrar;
 
@@ -457,12 +456,6 @@ class RbacSeeder extends Seeder
 
             // Sync permissions to ensure role permissions match the exact definition
             $role->syncPermissions($info['permissions'] ?? []);
-        }
-
-        // 3. Assign Superadmin to Default Superadmin User if already created
-        $superadmin = User::where('email', 'superadmin@pemda.go.id')->first();
-        if ($superadmin) {
-            $superadmin->syncRoles(['Superadmin']);
         }
 
         // Clear cache again after seeding

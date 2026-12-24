@@ -3,6 +3,7 @@
 use App\Models\User;
 
 return [
+    'initial_admin_password' => env('INITIAL_ADMIN_PASSWORD'),
 
     /*
     |--------------------------------------------------------------------------

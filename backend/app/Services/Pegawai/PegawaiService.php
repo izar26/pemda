@@ -7,6 +7,7 @@ namespace App\Services\Pegawai;
 use App\Models\Opd;
 use App\Models\User;
 use App\Services\Audit\AuditLogService;
+use App\Services\Auth\EmailChangeService;
 use App\Services\Export\ExcelExportService;
 use App\Services\User\Concerns\GuardsUserDeletion;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
@@ -288,6 +289,8 @@ class PegawaiService
         if ($pegawai->hasRole('Superadmin') && ! $actor?->hasRole('Superadmin')) {
             abort(404, 'Data pegawai tidak ditemukan.');
         }
+
+        EmailChangeService::guardAdminEdit($pegawai, $data['email'] ?? null);
 
         $newOpdId = (string) $data['opd_id'];
         $newJabatan = (string) $data['jabatan'];

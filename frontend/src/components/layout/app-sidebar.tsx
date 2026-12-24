@@ -40,8 +40,8 @@ export function AppSidebar() {
   })
 
   const currentUser = {
-    name: authUser?.name || 'Superadmin',
-    email: authUser?.email || 'superadmin@pemda.go.id',
+    name: authUser?.name || 'Pengguna',
+    email: authUser?.email || '',
     avatar: '',
   }
 

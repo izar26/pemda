@@ -116,7 +116,6 @@ class AuditLogService
         $superadminUsers = User::whereHas('roles', function ($q) use ($superadminRoleIds) {
             $q->whereIn('id', $superadminRoleIds);
         })->orWhere('role', 'Superadmin')
-            ->orWhere('email', 'superadmin@pemda.go.id')
             ->get(['id', 'email', 'name']);
 
         $superadminUserIds = $superadminUsers->pluck('id')->filter()->all();

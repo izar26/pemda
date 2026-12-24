@@ -6,7 +6,9 @@ namespace Database\Seeders;
 
 use App\Models\User;
 use Illuminate\Database\Seeder;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Str;
 
 class UserAccountSeeder extends Seeder
 {
@@ -15,9 +17,19 @@ class UserAccountSeeder extends Seeder
      */
     public function run(): void
     {
-        $superadmin = User::updateOrCreate(
-            ['email' => 'superadmin@pemda.go.id'],
-            [
+        if (User::query()->exists()) {
+            return;
+        }
+        $password = config('auth.initial_admin_password');
+        if (! $password && app()->environment('local') && $this->command && defined('STDIN') && stream_isatty(STDIN)) {
+            $password = $this->command->secret('Kata sandi awal Superadmin (minimal 16 karakter)');
+        }
+        if (! app()->runningUnitTests() && (! is_string($password) || strlen($password) < 16)) {
+            throw new \RuntimeException('Isi INITIAL_ADMIN_PASSWORD minimal 16 karakter untuk inisialisasi pertama.');
+        }
+        DB::transaction(function () use ($password) {
+            $superadmin = User::create([
+                'email' => 'superadmin@pemda.go.id',
                 'name' => 'Superadmin',
                 'nip' => '198001012005011001',
                 'phone' => '081234567890',
@@ -26,19 +38,9 @@ class UserAccountSeeder extends Seeder
                 'opd_id' => null,
                 'role' => 'Superadmin',
                 'status' => 'active',
-                'password' => Hash::make('Password@123'),
-                'failed_login_attempts' => 0,
-                'lockout_until' => null,
-            ]
-        );
-
-        $superadmin->syncRoles(['Superadmin']);
-
-        // Remove any other users if present to ensure single-account integrity
-        $otherUsers = User::where('id', '!=', $superadmin->id)->get();
-        foreach ($otherUsers as $user) {
-            $user->syncRoles([]);
-            $user->delete();
-        }
+                'password' => Hash::make($password ?: Str::random(32)),
+            ]);
+            $superadmin->syncRoles(['Superadmin']);
+        });
     }
 }
