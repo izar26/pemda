@@ -24,18 +24,18 @@ class ChangeEmailRequest extends FormRequest
     {
         return [
             'email' => ['required', 'string', 'max:100', 'email', 'unique:users,email'],
-            ...($this->isMethod('post')
-                ? ['current_password' => ['required', 'string', 'current_password:sanctum']]
-                : ['code' => ['required', 'string', 'regex:/^[0-9]{8}$/']]),
+            'current_password' => ['required', 'string', 'current_password:sanctum'],
         ];
     }
 
     public function messages(): array
     {
         return [
+            'current_password.required' => 'Kata sandi saat ini wajib diisi.',
             'current_password.current_password' => 'Kata sandi saat ini salah.',
+            'email.required' => 'Alamat email baru wajib diisi.',
+            'email.email' => 'Format alamat email tidak valid.',
             'email.unique' => 'Alamat email sudah digunakan.',
-            'code.regex' => 'Masukkan 8 digit kode verifikasi.',
         ];
     }
 }

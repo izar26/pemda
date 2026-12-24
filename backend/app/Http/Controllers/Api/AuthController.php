@@ -390,18 +390,14 @@ class AuthController extends Controller
         ]);
     }
 
-    public function requestEmailChange(ChangeEmailRequest $request, EmailChangeService $service): JsonResponse
+    public function changeEmail(ChangeEmailRequest $request, EmailChangeService $service): JsonResponse
     {
-        $service->send($request->user(), $request->validated('email'));
+        $user = $service->changeEmail($request->user(), $request->validated('email'));
 
-        return response()->json(['message' => 'Kode dikirim ke email baru.']);
-    }
-
-    public function confirmEmailChange(ChangeEmailRequest $request, EmailChangeService $service): JsonResponse
-    {
-        $user = $service->confirm($request->user(), $request->validated('email'), $request->validated('code'));
-
-        return response()->json(['user' => new UserResource($user)]);
+        return response()->json([
+            'message' => 'Email login berhasil diubah.',
+            'user' => new UserResource($user),
+        ]);
     }
 
     /**

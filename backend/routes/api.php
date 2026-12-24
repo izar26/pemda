@@ -85,8 +85,7 @@ Route::prefix('auth')->group(function () {
         Route::post('/logout-all', [AuthController::class, 'logoutAll']);
 
         Route::middleware('forbid.regional_leader')->group(function () {
-            Route::post('/profile/email', [AuthController::class, 'requestEmailChange'])->middleware('throttle:3,10,email-send');
-            Route::put('/profile/email', [AuthController::class, 'confirmEmailChange'])->middleware('throttle:5,10,email-confirm');
+            Route::put('/profile/email', [AuthController::class, 'changeEmail'])->middleware('throttle:5,10,email-confirm');
             Route::put('/profile', [AuthController::class, 'updateProfile']);
             Route::put('/password', [AuthController::class, 'changePassword']);
 
