@@ -1,4 +1,5 @@
 /// <reference types="vitest/config" />
+import { existsSync } from 'node:fs'
 import path from 'path'
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
@@ -8,6 +9,12 @@ import { playwright } from '@vitest/browser-playwright'
 
 // https://vite.dev/config/
 export default defineConfig({
+  build: {
+    // aaPanel manages protected files and ACME challenges in the live document root.
+    emptyOutDir: ['.user.ini', '.well-known'].some((name) =>
+      existsSync(path.resolve(__dirname, 'dist', name))
+    ) ? false : undefined,
+  },
   plugins: [
     tanstackRouter({
       target: 'react',
